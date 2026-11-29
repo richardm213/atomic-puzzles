@@ -404,7 +404,10 @@ const historyFiltersFromSearch = (
   return {
     bettor: view === "all" ? (searchParams.get("bettor") ?? "") : "",
     market: searchParams.get("strike") ?? "all",
-    status: requestedStatus && historyStatusFilters.has(requestedStatus) ? requestedStatus : "open",
+    status:
+      view === "mine" && requestedStatus && historyStatusFilters.has(requestedStatus)
+        ? requestedStatus
+        : "open",
   };
 };
 
@@ -439,6 +442,7 @@ export const BettingHistory = ({
     [predictionMarketGroups],
   );
   const marketFilter = awc2027MarketIds.has(filters.market) ? awc2027WinnerGroupId : filters.market;
+  const mine = view === "mine";
   const marketOptions = useMemo(() => {
     const options = new Map<string, string>();
     const stateByMarketId = new Map(marketSummaries.map((market) => [market.id, { market }]));
@@ -450,6 +454,7 @@ export const BettingHistory = ({
       const roundTitle = awcBettingRoundTitle(group.id);
       for (const market of sortPredictionMarketsByChance(group.markets, stateByMarketId)) {
         const state = stateByMarketId.get(market.id);
+        if (!mine && !state && !marketsWithBets.has(market.id)) continue;
         if (resolvedOnly && state?.market.status !== "resolved") continue;
         if (
           filters.status === "open" &&
@@ -480,8 +485,7 @@ export const BettingHistory = ({
     }
 
     return [...options].map(([id, label]) => ({ id, label }));
-  }, [allBets, filters.status, myBets, predictionMarketGroups, marketSummaries]);
-  const mine = view === "mine";
+  }, [allBets, filters.status, mine, myBets, predictionMarketGroups, marketSummaries]);
   const bets = mine ? myBets : allBets;
   const visibleBets = useMemo(
     () =>
@@ -506,7 +510,7 @@ export const BettingHistory = ({
     };
     setOrDelete("bettor", filters.bettor.trim(), "");
     setOrDelete("strike", marketFilter, "all");
-    setOrDelete("status", filters.status, "open");
+    nextUrl.searchParams.delete("status");
     window.history.replaceState({}, "", `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
   }, [filters, marketFilter, view]);
 
@@ -594,17 +598,19 @@ export const BettingHistory = ({
             ))}
           </select>
         </label>
-        <label>
-          <span>Status</span>
-          <select
-            value={filters.status}
-            onChange={(event) => setFilter("status", event.target.value)}
-          >
-            <option value="all">All statuses</option>
-            <option value="open">Open</option>
-            <option value="resolved">Resolved</option>
-          </select>
-        </label>
+        {mine ? (
+          <label>
+            <span>Status</span>
+            <select
+              value={filters.status}
+              onChange={(event) => setFilter("status", event.target.value)}
+            >
+              <option value="all">All statuses</option>
+              <option value="open">Open</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </label>
+        ) : null}
         <label>
           <span>Display</span>
           <select

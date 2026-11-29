@@ -6,14 +6,19 @@ import { bettingQueryKeys, refreshPredictionPositions } from "../betting/betting
 import { coinQueryKeys } from "../coins/coinQueries";
 import { getSupabaseClient } from "../supabase/client";
 import {
-  patchPredictionMarketState,
-  predictionMarketBatchQueryOptions,
+  patchPredictionMarketBooks,
+  patchPredictionMarketDetails,
   predictionMarketCatalogQueryOptions,
+  predictionMarketDetailsQueryOptions,
 } from "./predictionMarketQueries";
-import { fetchPredictionMarkets, type PredictionMarketId } from "./predictionMarkets";
+import {
+  fetchPredictionMarketBooks,
+  fetchPredictionMarketDetails,
+  type PredictionMarketId,
+} from "./predictionMarkets";
 
-const LIVE_RECOVERY_MS = 5_000;
-const OFFLINE_RECOVERY_MS = 2_000;
+const LIVE_RECOVERY_MS = 2_000;
+const OFFLINE_RECOVERY_MS = 1_000;
 const FULL_VERSION_CHECK_MS = 60_000;
 const VERSION_OVERLAP_MS = 10_000;
 const QUOTA_BACKOFF_MS = 60_000;
@@ -67,9 +72,16 @@ export const usePredictionMarketRealtime = (
   queryClient: QueryClient,
   marketIds: readonly PredictionMarketId[],
   {
+    groupId,
+    recentTrades = false,
     trackHistory = false,
     username,
-  }: { trackHistory?: boolean; username?: string | undefined } = {},
+  }: {
+    groupId: string;
+    recentTrades?: boolean;
+    trackHistory?: boolean;
+    username?: string | undefined;
+  },
 ) => {
   const channelId = useId();
   const activeIds = useRef(marketIds);
@@ -77,8 +89,10 @@ export const usePredictionMarketRealtime = (
   useEffect(() => {
     activeIds.current = marketIds;
   }, [marketIds]);
+  const enabled = Boolean(groupId) || trackHistory;
 
   useEffect(() => {
+    if (!enabled) return;
     const supabase = getSupabaseClient();
     const controller = new AbortController();
     const { signal } = controller;
@@ -99,27 +113,30 @@ export const usePredictionMarketRealtime = (
 
     const invalidate = (queryKey: readonly unknown[]) =>
       queryClient.invalidateQueries({ queryKey, exact: true }, { throwOnError: true });
-    const historyActive = () =>
-      trackHistory ||
-      queryClient
-        .getQueryCache()
-        .find({ queryKey: bettingQueryKeys.predictionPositions })
-        ?.isActive();
     const refreshBalance = () =>
       username ? invalidate(coinQueryKeys.summary(username)) : Promise.resolve();
 
     const refreshBooks = async (ids: readonly string[]) => {
-      const options = predictionMarketBatchQueryOptions(activeIds.current);
-      if (queryClient.getQueryState(options.queryKey)?.fetchStatus === "fetching") {
-        await queryClient.fetchQuery({ ...options, staleTime: 0 });
-      }
-      if (signal.aborted) return;
-      const tracked = new Set(activeIds.current);
-      const changed = ids.filter((id) => tracked.has(id));
+      const tracked = activeIds.current;
+      const changed = ids.filter((id) => tracked.includes(id));
       if (!changed.length) return;
-      const states = await fetchPredictionMarkets(changed, signal);
-      if (!signal.aborted)
-        states.forEach((state) => patchPredictionMarketState(queryClient, state));
+      const books = await fetchPredictionMarketBooks({ marketIds: changed }, signal);
+      if (!signal.aborted) patchPredictionMarketBooks(queryClient, books);
+    };
+
+    const refreshDetails = async (ids: readonly string[]) => {
+      const tracked = activeIds.current;
+      if ((!username && !recentTrades) || !tracked.length) return;
+      const changed = ids.filter((id) => tracked.includes(id));
+      if (!changed.length) return;
+      const options = predictionMarketDetailsQueryOptions(tracked, username, recentTrades);
+      const existing = queryClient.getQueryState(options.queryKey);
+      if (!existing?.data) {
+        await queryClient.fetchQuery(options);
+        if (signal.aborted) return;
+      }
+      const details = await fetchPredictionMarketDetails(changed, recentTrades, signal);
+      if (!signal.aborted) patchPredictionMarketDetails(queryClient, details);
     };
 
     const retryOnFailure = (refresh: (ids: readonly string[]) => Promise<unknown>) =>
@@ -139,9 +156,12 @@ export const usePredictionMarketRealtime = (
       const changedCatalog = ids.filter((id) => catalogChanges.delete(id));
       try {
         await Promise.all([
-          refreshBalance(),
+          trackHistory || ids.some((id) => activeIds.current.includes(id))
+            ? refreshBalance()
+            : undefined,
+          refreshDetails(ids),
           ...ids.map((id) => invalidate(bettingQueryKeys.strikePositions(id))),
-          historyActive() ? refreshPredictionPositions(queryClient, ids, signal) : undefined,
+          trackHistory ? refreshPredictionPositions(queryClient, ids, signal, username) : undefined,
           changedCatalog.length
             ? invalidate(predictionMarketCatalogQueryOptions().queryKey)
             : undefined,
@@ -159,10 +179,9 @@ export const usePredictionMarketRealtime = (
         refreshTimer = undefined;
         const ids = [...queuedIds];
         queuedIds.clear();
-        const active = new Set(activeIds.current);
-        books.request(ids.filter((marketId) => active.has(marketId)));
+        books.request(ids);
         account.request(ids);
-      }, 32);
+      }, 8);
     };
     refreshMarket.current = queue;
 
@@ -183,7 +202,8 @@ export const usePredictionMarketRealtime = (
         document.visibilityState !== "visible"
       )
         return;
-      if (!trackHistory && !activeIds.current.length) return;
+      const marketIds = activeIds.current;
+      if (!trackHistory && !marketIds.length) return;
       checkingVersions = true;
       lastVersionCheck = now;
       try {
@@ -198,7 +218,7 @@ export const usePredictionMarketRealtime = (
           .from("prediction_market_updates")
           .select("market_id,version,change_scope,updated_at")
           .abortSignal(signal);
-        if (!trackHistory) versions = versions.in("market_id", [...activeIds.current]);
+        if (!trackHistory) versions = versions.in("market_id", [...marketIds]);
         // Overlap the cursor for transactions that commit out of order. A periodic full
         // check also catches delayed transactions and strikes added to the visible list.
         if (!fullCheck)
@@ -229,12 +249,14 @@ export const usePredictionMarketRealtime = (
         }
         baselineReady = true;
       } catch {
-        if (signal.aborted || performance.now() - lastFallback < 10_000) return;
+        if (signal.aborted || performance.now() - lastFallback < 5_000) return;
         lastFallback = performance.now();
         books.request(activeIds.current);
         await Promise.allSettled([
           refreshBalance(),
-          historyActive() ? invalidate(bettingQueryKeys.predictionPositions) : undefined,
+          trackHistory
+            ? queryClient.invalidateQueries({ queryKey: bettingQueryKeys.predictionPositions })
+            : undefined,
           invalidate(predictionMarketCatalogQueryOptions().queryKey),
         ]);
       } finally {
@@ -277,7 +299,7 @@ export const usePredictionMarketRealtime = (
       });
 
     resume();
-    const versionTimer = window.setInterval(poll, 1_000);
+    const versionTimer = window.setInterval(poll, 500);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
 
@@ -292,7 +314,7 @@ export const usePredictionMarketRealtime = (
       window.removeEventListener("online", resume);
       void supabase.removeChannel(channel);
     };
-  }, [channelId, queryClient, trackHistory, username]);
+  }, [channelId, enabled, queryClient, recentTrades, trackHistory, username]);
 
   return useCallback((id: string) => refreshMarket.current(id), []);
 };

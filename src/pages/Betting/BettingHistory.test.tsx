@@ -192,6 +192,7 @@ describe("BettingHistory", () => {
 
   it("keeps all-bets filters in the URL", async () => {
     const user = userEvent.setup();
+    window.history.replaceState({}, "", "/betting?view=all&status=resolved");
     const candidates = ["alice", "beta"];
     const candidateMarkets = candidates.map((username) => ({
       id: `awc-2027-champion-${username}`,
@@ -261,7 +262,7 @@ describe("BettingHistory", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Status")).toHaveValue("open");
+    expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
     const marketFilter = screen.getByLabelText("Market");
     expect(screen.getByRole("option", { name: "Who will win AWC 2027" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /champion · (alice|beta)/i })).toBeNull();
@@ -273,40 +274,16 @@ describe("BettingHistory", () => {
 
     await user.type(screen.getByLabelText("Bettor"), "buyer");
     await user.selectOptions(screen.getByLabelText("Market"), "awc-r16-natso-crepuscular");
-    await user.selectOptions(screen.getByLabelText("Status"), "resolved");
-
-    let searchParams = new URLSearchParams(window.location.search);
+    const searchParams = new URLSearchParams(window.location.search);
     expect(searchParams.get("view")).toBe("all");
     expect(searchParams.get("bettor")).toBe("buyer");
-    expect(searchParams.has("strike")).toBe(false);
-    expect(searchParams.get("status")).toBe("resolved");
-    expect(screen.queryByRole("option", { name: /natso vs crepuscular/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /rechesster vs renaudmerle/i })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /goro to get banned/i })).not.toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText("Market"), "awc-r16-rechesster-renaudmerle");
-    searchParams = new URLSearchParams(window.location.search);
-    expect(searchParams.get("strike")).toBe("awc-r16-rechesster-renaudmerle");
-
-    await user.selectOptions(screen.getByLabelText("Status"), "open");
-    searchParams = new URLSearchParams(window.location.search);
+    expect(searchParams.get("strike")).toBe("awc-r16-natso-crepuscular");
     expect(searchParams.has("status")).toBe(false);
     expect(
       screen.queryByRole("option", { name: /rechesster vs renaudmerle/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Market")).toHaveValue("all");
-
-    for (const status of ["all", "open", "resolved"]) {
-      await user.selectOptions(screen.getByLabelText("Status"), status);
-      expect(screen.queryByRole("option", { name: /goro to get banned/i })).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("option", { name: /closed without bets/i }),
-      ).not.toBeInTheDocument();
-      if (status !== "resolved") {
-        expect(
-          screen.getByRole("option", { name: /closed awaiting settlement/i }),
-        ).toBeInTheDocument();
-      }
-    }
+    expect(screen.queryByRole("option", { name: /goro to get banned/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /closed without bets/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /closed awaiting settlement/i })).toBeInTheDocument();
   });
 });

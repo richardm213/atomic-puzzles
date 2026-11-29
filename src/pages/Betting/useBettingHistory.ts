@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { allPredictionPositionsQueryOptions } from "../../lib/betting/bettingQueries";
+import {
+  livePredictionPositionsQueryOptions,
+  myPredictionPositionsQueryOptions,
+} from "../../lib/betting/bettingQueries";
 import type { PredictionMarketGroup } from "../../lib/predictionMarkets/predictionMarkets";
 import { buildBetHistory } from "./bettingHistoryModel";
 
@@ -9,30 +12,38 @@ export const useBettingHistory = (
   predictionMarketGroups: PredictionMarketGroup[],
   catalog: { isPending: boolean; error: Error | null },
   username: string | undefined,
+  view: "markets" | "mine" | "all" | "suggestions",
 ) => {
-  const { data, isPending, error } = useQuery(allPredictionPositionsQueryOptions());
+  const live = useQuery({ ...livePredictionPositionsQueryOptions(), enabled: view === "all" });
+  const mine = useQuery({
+    ...myPredictionPositionsQueryOptions(username ?? ""),
+    enabled: view === "mine" && Boolean(username),
+  });
   const allHistoryBets = useMemo(
     () =>
       buildBetHistory({
-        predictionPositions: data?.positions ?? [],
-        marketSummaries: data?.markets ?? [],
+        predictionPositions: live.data?.positions ?? [],
+        marketSummaries: live.data?.markets ?? [],
         predictionMarketGroups,
-      }),
-    [data, predictionMarketGroups],
+      }).filter((bet) => bet.status === "open"),
+    [live.data, predictionMarketGroups],
   );
   const myBets = useMemo(
     () =>
-      username
-        ? allHistoryBets.filter((bet) => bet.username.toLowerCase() === username.toLowerCase())
-        : [],
-    [allHistoryBets, username],
+      buildBetHistory({
+        predictionPositions: mine.data?.positions ?? [],
+        marketSummaries: mine.data?.markets ?? [],
+        predictionMarketGroups,
+      }),
+    [mine.data, predictionMarketGroups],
   );
+  const active = view === "mine" ? mine : live;
   return {
-    historyLoading: catalog.isPending || isPending,
-    historyError: catalog.error ?? error,
-    marketSummaries: data?.markets ?? [],
+    historyLoading: catalog.isPending || active.isPending,
+    historyError: catalog.error ?? active.error,
+    marketSummaries: active.data?.markets ?? [],
     allHistoryBets,
-    pendingBetCount: allHistoryBets.filter((bet) => bet.status === "open").length,
+    pendingBetCount: live.data && !catalog.isPending ? allHistoryBets.length : undefined,
     myBets,
     myPendingBetCount: myBets.filter((bet) => bet.status === "open").length,
   };

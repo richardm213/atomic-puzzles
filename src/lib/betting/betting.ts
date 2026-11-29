@@ -95,10 +95,11 @@ export type BettingMarketSummary = z.infer<
 export const fetchPredictionPositions = async (
   marketIds?: readonly string[],
   signal?: AbortSignal,
+  scope?: "live" | "mine",
 ): Promise<{ positions: PredictionHistoryPosition[]; markets: BettingMarketSummary[] }> => {
   const response = await postApi(
     "/api/betting",
-    { action: "predictionPositions", marketIds },
+    { action: "predictionPositions", marketIds, scope },
     {
       schema: predictionPositionsResponseSchema,
       errorMessage: "Unable to load prediction positions.",

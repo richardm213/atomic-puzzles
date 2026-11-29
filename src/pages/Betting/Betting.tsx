@@ -1,17 +1,26 @@
 import "./Betting.css";
 
 import { Link } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
 import { InlineState } from "../../components/InlineState/InlineState";
 import { PredictionOrderEditor } from "../../components/PredictionOrderEditor/PredictionOrderEditor";
 import { BettingAccountSummary } from "../../components/PredictionTrading/BettingAccountSummary";
+import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
 import { getErrorMessage } from "../../utils/errors";
-import { BettingHistory } from "./BettingHistory";
 import { BettingMarketBrowser } from "./BettingMarketBrowser";
 import { BettingOrderTicket } from "./BettingOrderTicket";
-import { BettingSuggestions } from "./BettingSuggestions";
 import { useBettingWorkspace } from "./useBettingWorkspace";
+
+const BettingHistory = lazy(() =>
+  import("./BettingHistory").then(({ BettingHistory }) => ({ default: BettingHistory })),
+);
+const BettingSuggestions = lazy(() =>
+  import("./BettingSuggestions").then(({ BettingSuggestions }) => ({
+    default: BettingSuggestions,
+  })),
+);
 
 export const BettingPage = () => {
   const {
@@ -81,7 +90,7 @@ export const BettingPage = () => {
             onClick={() => selectView("all")}
           >
             All bets
-            {!historyLoading && !historyError ? ` (${pendingBetCount})` : ""}
+            {pendingBetCount !== undefined ? ` (${pendingBetCount})` : ""}
           </button>
           <button
             type="button"
@@ -93,7 +102,7 @@ export const BettingPage = () => {
           </button>
         </div>
 
-        {predictionCatalogQuery.error ? (
+        {view === "markets" && predictionCatalogQuery.error ? (
           <InlineState kind="error">
             {getErrorMessage(predictionCatalogQuery.error, "Unable to load markets.")}
           </InlineState>
@@ -104,27 +113,31 @@ export const BettingPage = () => {
             <BettingMarketBrowser {...browser} />
             <BettingOrderTicket {...ticket} />
           </section>
-        ) : view === "suggestions" ? (
-          <BettingSuggestions
-            isAuthenticated={isAuthenticated}
-            authLoading={authLoading}
-            onLogin={() => void login("/betting")}
-          />
         ) : (
-          <BettingHistory
-            key={view}
-            view={view}
-            isAuthenticated={isAuthenticated}
-            authLoading={authLoading}
-            onLogin={() => void login("/betting")}
-            myBets={myBets}
-            allBets={allHistoryBets}
-            predictionMarketGroups={predictionMarketGroups}
-            marketSummaries={marketSummaries}
-            countryByPlayer={countryByPlayer}
-            loading={historyLoading}
-            error={historyError}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            {view === "suggestions" ? (
+              <BettingSuggestions
+                isAuthenticated={isAuthenticated}
+                authLoading={authLoading}
+                onLogin={() => void login("/betting")}
+              />
+            ) : (
+              <BettingHistory
+                key={view}
+                view={view}
+                isAuthenticated={isAuthenticated}
+                authLoading={authLoading}
+                onLogin={() => void login("/betting")}
+                myBets={myBets}
+                allBets={allHistoryBets}
+                predictionMarketGroups={predictionMarketGroups}
+                marketSummaries={marketSummaries}
+                countryByPlayer={countryByPlayer}
+                loading={historyLoading}
+                error={historyError}
+              />
+            )}
+          </Suspense>
         )}
       </div>
       {editingOrderContext ? (

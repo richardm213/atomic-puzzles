@@ -77,9 +77,11 @@ export const loadPredictionPositions = async (
   username?: string,
   {
     verifyHoldings = false,
+    liveOnly = false,
     realizedPnlMarkets,
   }: {
     verifyHoldings?: boolean;
+    liveOnly?: boolean;
     realizedPnlMarkets?: ReadonlyMap<string, PredictionTraderMarket>;
   } = {},
 ): Promise<PredictionHistoryRow[]> => {
@@ -248,6 +250,7 @@ export const loadPredictionPositions = async (
           ? "no"
           : replay.lastOutcome;
     const position = replay.positions[outcome];
+    if (liveOnly && position.quantity <= 0) continue;
     if (
       position.quantity === 0 &&
       replay.closed.quantity === 0 &&

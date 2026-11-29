@@ -469,6 +469,8 @@ const marketStateSchema = z.object({
         exchangeVolumeCoins: market.exchange_volume_coins,
       })),
     nextOrderExpiry: z.number().nullable().optional(),
+    bookReadAt: z.number().optional(),
+    detailsReadAt: z.number().optional(),
     book: z.object({
       yes: z.object({ bids: z.array(levelSchema), asks: z.array(levelSchema) }),
       no: z.object({ bids: z.array(levelSchema), asks: z.array(levelSchema) }),
@@ -483,6 +485,18 @@ const marketStateSchema = z.object({
 export const predictionMarketStateResultSchema = marketStateSchema.shape.result;
 
 export type PredictionMarketState = z.infer<typeof marketStateSchema>["result"];
+const marketBookSchema = marketStateSchema.shape.result.pick({
+  market: true,
+  book: true,
+  nextOrderExpiry: true,
+  bookReadAt: true,
+  fills: true,
+});
+const marketDetailsSchema = marketStateSchema.shape.result
+  .pick({ positions: true, historyPositions: true, orders: true, fills: true, detailsReadAt: true })
+  .extend({ marketId: z.string() });
+export type PredictionMarketBook = z.infer<typeof marketBookSchema>;
+export type PredictionMarketDetails = z.infer<typeof marketDetailsSchema>;
 export type PredictionOrder = PredictionMarketState["orders"][number];
 export type PredictionPosition = PredictionMarketState["positions"][number];
 
@@ -590,19 +604,34 @@ export const formatPredictionAveragePrice = (
   return `${price}¢`;
 };
 
-const marketStatesSchema = z.object({ result: z.array(marketStateSchema.shape.result) });
-
-export const fetchPredictionMarkets = async (
-  marketIds: readonly PredictionMarketId[],
+export const fetchPredictionMarketBooks = async (
+  scope: { groupId: string } | { marketIds: readonly PredictionMarketId[] },
   signal?: AbortSignal,
-): Promise<PredictionMarketState[]> => {
+): Promise<PredictionMarketBook[]> => {
   const response = await postApi(
     "/api/betting",
-    { action: "exchangeMarketBatch", marketIds },
+    { action: "exchangeMarketBooks", ...scope },
     {
-      schema: marketStatesSchema,
+      schema: z.object({ result: z.array(marketBookSchema) }),
       errorMessage: "Unable to load prediction markets.",
       invalidMessage: "The markets returned invalid order book data.",
+      ...(signal ? { signal } : {}),
+    },
+  );
+  return response.result;
+};
+
+export const fetchPredictionMarketDetails = async (
+  marketIds: readonly PredictionMarketId[],
+  recentTrades: boolean,
+  signal?: AbortSignal,
+): Promise<PredictionMarketDetails[]> => {
+  const response = await postApi(
+    "/api/betting",
+    { action: "exchangeMarketDetails", marketIds, recentTrades },
+    {
+      schema: z.object({ result: z.array(marketDetailsSchema) }),
+      errorMessage: "Unable to load orders and trades.",
       ...(signal ? { signal } : {}),
     },
   );

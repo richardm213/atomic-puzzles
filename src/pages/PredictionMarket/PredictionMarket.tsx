@@ -31,8 +31,8 @@ import { updateCachedCoinBalance } from "../../lib/coins/coinQueries";
 import { tournamentBracketQueryOptions } from "../../lib/matches/tournamentQueries";
 import {
   patchPredictionMarketState,
-  predictionMarketBatchQueryOptions,
   predictionMarketCatalogQueryOptions,
+  usePredictionMarketData,
 } from "../../lib/predictionMarkets/predictionMarketQueries";
 import { usePredictionMarketRealtime } from "../../lib/predictionMarkets/predictionMarketRealtime";
 import {
@@ -71,15 +71,13 @@ export const PredictionMarketPage = () => {
   const [activeMarketId, setActiveMarketId] = useState<PredictionMarketId>("");
   const [expandedMarketId, setExpandedMarketId] = useState<PredictionMarketId | null>(null);
   const [editingOrderIds, setEditingOrderIds] = useState<number[]>([]);
-  const marketIds = useMemo(
-    () => marketDefinitions.map((market) => market.id),
-    [marketDefinitions],
-  );
-  const marketsQuery = useQuery({
-    ...predictionMarketBatchQueryOptions(marketIds),
-    enabled: marketIds.length > 0,
+  const groupId = marketGroup?.id ?? pathname.split("/").filter(Boolean).at(-1) ?? "";
+  const marketsQuery = usePredictionMarketData(groupId, user?.username, true);
+  usePredictionMarketRealtime(queryClient, marketsQuery.marketIds, {
+    groupId,
+    recentTrades: true,
+    username: user?.username,
   });
-  usePredictionMarketRealtime(queryClient, marketIds, { username: user?.username });
   const marketStates = useMemo(() => marketsQuery.data ?? [], [marketsQuery.data]);
   const marketStateById = useMemo(
     () => new Map(marketStates.map((state) => [state.market.id, state])),

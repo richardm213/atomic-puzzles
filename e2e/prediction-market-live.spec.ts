@@ -2,9 +2,15 @@ import type { WebSocketRoute } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
+const requestedMarkets = (
+  body: { groupId?: string; marketIds?: string[] },
+  catalog: { id: string; group_id: string }[],
+) =>
+  body.marketIds ?? catalog.filter((entry) => entry.group_id === body.groupId).map(({ id }) => id);
+
 test("Betting categories show active groups and omit retired markets", async ({ page }) => {
   const initialMarketId = "awc-2026-semifinal-jude-3-plus-points";
-  const bettingRequests: { action: string; marketIds?: string[] }[] = [];
+  const bettingRequests: { action: string; marketIds?: string[]; scope?: string }[] = [];
   const groups = [
     ["awc-2026-finals", "AWC 2026 Finals"],
     ["awc-2026-semifinals", "AWC 2026 Semifinals"],
@@ -16,7 +22,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
     ["november-atomic-shield-2026", "November Atomic Shield"],
     ["awc-2026-champion", "Who will win 2026 AWC"],
     ["awc-2027-champion", "Who will win 2027 AWC"],
-  ];
+  ] as const;
   const catalog = groups.map(([id, title], index) => ({
     id: id === "awc-2026-semifinals" ? initialMarketId : `${id}-strike`,
     group_id: id,
@@ -40,13 +46,14 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await page.route("**/api/betting", (route) => {
     const body = route.request().postDataJSON();
     bettingRequests.push(body);
-    if (["markets", "bets", "allBets", "predictionPositions"].includes(body.action))
+    if (["markets", "bets", "allBets", "predictionPositions", "suggestions"].includes(body.action))
       return route.fulfill({ json: { result: [] } });
     if (body.action === "exchangeMarkets") return route.fulfill({ json: { result: catalog } });
-    if (body.action === "exchangeMarketBatch")
+    if (body.action === "exchangeMarketBooks" || body.action === "exchangeMarketDetails")
       return route.fulfill({
         json: {
-          result: body.marketIds.map((id: string) => ({
+          result: requestedMarkets(body, catalog).map((id) => ({
+            marketId: id,
             market: {
               id,
               question: "Will there be Armageddon?",
@@ -89,11 +96,12 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await page.getByRole("button", { name: /jude less than 3 pts vs max/ }).click();
   await expect(page.locator(".betSlipContract strong")).toHaveText("jude less than 3 pts vs max");
   expect(bettingRequests).toContainEqual({
-    action: "exchangeMarketBatch",
-    marketIds: [initialMarketId],
+    action: "exchangeMarketBooks",
+    groupId: "awc-2026-semifinals",
   });
-  await expect(page.getByRole("tab", { name: "All bets (0)", exact: true })).toBeVisible();
-  expect(bettingRequests).toContainEqual({ action: "predictionPositions" });
+  const allBets = page.getByRole("tab", { name: "All bets", exact: true });
+  await expect(allBets).toBeVisible();
+  expect(bettingRequests.some(({ action }) => action === "predictionPositions")).toBe(false);
   expect(
     bettingRequests.filter(
       ({ action, marketIds }) =>
@@ -107,11 +115,21 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await page.getByRole("button", { name: "Order book view", exact: true }).click();
   await expect(page.getByText("jude 3+ pts vs max", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /jude less than 3 pts vs max/ })).toHaveCount(0);
-  await page.getByRole("tab", { name: "All bets (0)", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toBeVisible();
+  await allBets.click();
+  await expect(page.getByRole("tab", { name: "All bets (0)", exact: true })).toBeVisible();
+  expect(bettingRequests).toContainEqual({ action: "predictionPositions", scope: "live" });
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveCount(0);
   expect(
     bettingRequests.filter(({ marketIds }) => marketIds?.some((id) => id !== initialMarketId)),
   ).toEqual([]);
+  await page.getByRole("tab", { name: "My bets", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toBeVisible();
+  await expect
+    .poll(() => bettingRequests)
+    .toContainEqual({ action: "predictionPositions", scope: "mine" });
+  expect(bettingRequests.some(({ action }) => action === "suggestions")).toBe(false);
+  await page.getByRole("tab", { name: "Suggestions", exact: true }).click();
+  await expect.poll(() => bettingRequests).toContainEqual({ action: "suggestions" });
   await page.getByRole("tab", { name: "Markets", exact: true }).click();
 
   const ban = categories.getByRole("button", { name: "Ban", exact: true });
@@ -289,11 +307,12 @@ test("completed strike opens on P&L and loads chart history only when selected",
         },
       });
     }
-    if (body.action === "exchangeMarketBatch")
+    if (body.action === "exchangeMarketBooks" || body.action === "exchangeMarketDetails")
       return route.fulfill({
         json: {
           result: [
             {
+              marketId,
               market: {
                 id: marketId,
                 question: "Who will win?",
@@ -428,6 +447,8 @@ test("live book updates render promptly and missed events recover without idle b
   let failNextCancel = false;
   const cancelledOrderIds: number[] = [];
   const batches: string[][] = [];
+  const positionScopes: string[] = [];
+  const slowDetails: { wait?: Promise<void>; release?: () => void } = {};
   let versionReads = 0;
   let incrementalReads = 0;
   const initialUpdateAt = new Date(Date.now() - 10_000).toISOString();
@@ -435,9 +456,9 @@ test("live book updates render promptly and missed events recover without idle b
   let websocketAvailable = true;
   let bookUpdatedAt = initialUpdateAt;
   let topic = "";
-  await page.routeWebSocket(/\/realtime\/v1\/websocket/, (connection) => {
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, async (connection) => {
     if (!websocketAvailable) {
-      connection.close();
+      await connection.close();
       return;
     }
     socket = connection;
@@ -471,7 +492,9 @@ test("live book updates render promptly and missed events recover without idle b
   });
   await page.route("**/rest/v1/prediction_market_updates?**", (route) => {
     versionReads++;
-    const since = new URL(route.request().url()).searchParams.get("updated_at");
+    const params = new URL(route.request().url()).searchParams;
+    const since = params.get("updated_at");
+    const marketScope = params.get("market_id");
     if (since) incrementalReads++;
     return route.fulfill({
       json: [
@@ -487,7 +510,11 @@ test("live book updates render promptly and missed events recover without idle b
           change_scope: "book",
           updated_at: initialUpdateAt,
         },
-      ].filter((row) => !since || Date.parse(row.updated_at) >= Date.parse(since.slice(4))),
+      ].filter(
+        (row) =>
+          (!marketScope || marketScope.includes(row.market_id)) &&
+          (!since || Date.parse(row.updated_at) >= Date.parse(since.slice(4))),
+      ),
     });
   });
   const catalog = ["natso", "rabbier"].map((username, index) => ({
@@ -593,7 +620,10 @@ test("live book updates render promptly and missed events recover without idle b
     if (body.action === "exchangeMarkets")
       return route.fulfill({ json: { result: [...catalog, inactiveMarket] } });
     if (body.action === "predictionPositions") {
-      const ids = body.marketIds ?? [marketId, inactiveId];
+      positionScopes.push(body.scope);
+      const ids = (body.marketIds ?? [marketId, inactiveId]).filter(
+        (id: string) => body.scope !== "live" || id !== inactiveId || !paidOut,
+      );
       return route.fulfill({
         json: {
           result:
@@ -625,11 +655,20 @@ test("live book updates render promptly and missed events recover without idle b
         },
       });
     }
-    if (body.action === "exchangeMarketBatch") {
-      batches.push(body.marketIds);
+    if (body.action === "exchangeMarketBooks") {
+      const ids = requestedMarkets(body, [...catalog, inactiveMarket]);
+      batches.push(ids);
       return route.fulfill({
         json: {
-          result: body.marketIds.map(marketState),
+          result: ids.map(marketState),
+        },
+      });
+    }
+    if (body.action === "exchangeMarketDetails") {
+      await slowDetails.wait;
+      return route.fulfill({
+        json: {
+          result: body.marketIds.map((id: string) => ({ ...marketState(id), marketId: id })),
         },
       });
     }
@@ -692,17 +731,22 @@ test("live book updates render promptly and missed events recover without idle b
   positionQuantity = 8;
   balance = 192;
   inBets = 33;
+  slowDetails.wait = new Promise((resolve) => {
+    slowDetails.release = resolve;
+  });
   const realtimeStart = performance.now();
   emitUpdate(marketId, ++version);
   await expect(
     page.getByRole("button", { name: /Ask 31 cents, 100 contracts/ }).first(),
   ).toBeVisible({ timeout: 1_000 });
   const realtimeMs = Math.round(performance.now() - realtimeStart);
+  slowDetails.release?.();
   expect(realtimeMs).toBeLessThan(1_000);
   expect(batches.at(-1)).toEqual([marketId]);
   const account = page.getByLabel("Betting account", { exact: true });
   const allBets = page.getByRole("tab", { name: /All bets/ });
-  await expect(allBets).toHaveText("All bets (1)");
+  await expect(allBets).toHaveText("All bets");
+  expect(positionScopes).toEqual([]);
   await expect(account).toHaveText("Net worth225In bets33Balance192");
   await page
     .getByRole("button", { name: /Ask 31 cents, 100 contracts/ })
@@ -720,7 +764,9 @@ test("live book updates render promptly and missed events recover without idle b
 
   const previousBookCount = batches.length;
   emitUpdate(inactiveId, ++inactiveVersion);
+  await allBets.click();
   await expect(allBets).toHaveText("All bets (2)");
+  expect(positionScopes).toContain("live");
   expect(batches).toHaveLength(previousBookCount);
   paidOut = true;
   balance = 200;
@@ -732,6 +778,10 @@ test("live book updates render promptly and missed events recover without idle b
   await expect(account).toHaveText("Net worth225In bets25Balance200");
   expect(batches).toHaveLength(previousBookCount);
 
+  await page.getByRole("tab", { name: "Markets", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Ask 31 cents, 100 contracts/ }).first(),
+  ).toBeVisible();
   ask = null;
   version++;
   recoveryVersion = version;
@@ -750,7 +800,7 @@ test("live book updates render promptly and missed events recover without idle b
   bookUpdatedAt = new Date(Date.parse(initialUpdateAt) - 60_000).toISOString();
   websocketAvailable = false;
   const disconnectTime = performance.now();
-  socket!.close();
+  await socket!.close();
   await expect(pending).toBeVisible({ timeout: 3_500 });
   const disconnectedRecoveryMs = Math.round(performance.now() - disconnectTime);
   expect(batches.at(-1)).toEqual([marketId]);
@@ -896,8 +946,8 @@ test("betting order-book ticket sells only unreserved owned shares", async ({ pa
           ],
         },
       });
-    if (body.action === "exchangeMarketBatch")
-      return route.fulfill({ json: { result: [state()] } });
+    if (body.action === "exchangeMarketBooks" || body.action === "exchangeMarketDetails")
+      return route.fulfill({ json: { result: [{ ...state(), marketId }] } });
     if (body.action === "placeExchangeOrder") {
       orders.push(body);
       quantity = 3;

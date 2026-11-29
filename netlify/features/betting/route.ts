@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { MAX_PREDICTION_ORDER_QUANTITY } from "../../../shared/domain/betting";
-import { isPublicBettor } from "../../../shared/domain/bettorProfile";
+import { isPublicBettor, privateBettorUsernames } from "../../../shared/domain/bettorProfile";
 import type { PredictionPositionFill } from "../../../shared/domain/predictionAccounting";
 import {
   buildPredictionPriceHistory,
@@ -24,6 +24,7 @@ import {
 import type { FunctionEvent } from "../../platform/defineFunction";
 import { createServerSupabase } from "../../platform/environment";
 import { HttpError } from "../../platform/errors";
+import { jsonResponse } from "../../platform/response";
 import { parseJsonBody } from "../../platform/validation";
 import { loadBettorProfile, loadTraderActivity, traderMarketColumns } from "./bettorProfile";
 import { buildPredictionBook, type PredictionBookOrder } from "./predictionBook";
@@ -34,6 +35,7 @@ const exchangeMarketIdSchema = z
   .min(1)
   .max(100)
   .regex(/^[a-z0-9-]+$/);
+const exchangeMarketIdsSchema = z.array(exchangeMarketIdSchema).min(1).max(100);
 
 const bettorUsernameSchema = z
   .string()
@@ -48,6 +50,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("exchangeMarkets") }),
   z.object({
     action: z.literal("predictionPositions"),
+    scope: z.enum(["live", "mine"]).optional(),
     marketIds: z.array(exchangeMarketIdSchema).min(1).max(100).optional(),
   }),
   z.object({
@@ -67,7 +70,17 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("suggestions") }),
   z.object({
     action: z.literal("exchangeMarketBatch"),
-    marketIds: z.array(exchangeMarketIdSchema).min(1).max(100),
+    marketIds: exchangeMarketIdsSchema,
+  }),
+  z.object({
+    action: z.literal("exchangeMarketBooks"),
+    groupId: exchangeMarketIdSchema.optional(),
+    marketIds: exchangeMarketIdsSchema.optional(),
+  }),
+  z.object({
+    action: z.literal("exchangeMarketDetails"),
+    marketIds: exchangeMarketIdsSchema,
+    recentTrades: z.boolean().optional(),
   }),
   z.object({
     action: z.literal("placeExchangeOrder"),
@@ -201,6 +214,7 @@ type ExchangeOrderRow = PredictionBookOrder & {
 };
 
 type ExchangeFillRow = PredictionPositionFill & { market_id: string };
+type Client = ReturnType<typeof createServerSupabase>;
 
 const groupByMarketId = <Row extends { market_id: string }>(rows: readonly Row[]) => {
   const grouped = new Map<string, Row[]>();
@@ -212,77 +226,145 @@ const groupByMarketId = <Row extends { market_id: string }>(rows: readonly Row[]
   return grouped;
 };
 
-const loadPredictionMarketStates = async (
-  supabase: ReturnType<typeof createServerSupabase>,
-  requestedMarketIds: readonly string[],
-  username: string | null,
+const activeOrderColumns = "outcome,side,price_cents,remaining_quantity,status,expires_at";
+const embeddedOrderLimit = 1_000;
+
+const loadPredictionMarketBooks = async (
+  supabase: Client,
+  scope: { marketIds?: string[] | undefined; groupId?: string | undefined },
 ) => {
-  const marketIds = [...new Set(requestedMarketIds)];
-  if (!marketIds.length) return [];
-  const [marketResult, bookOrdersResult, fillsResult, historyPositions, userOrdersResult] =
-    await Promise.all([
-      supabase.from("prediction_markets").select(exchangeMarketColumns).in("id", marketIds),
-      supabase
+  const now = new Date();
+  const liveExpiry = `expires_at.is.null,expires_at.gt.${now.toISOString()}`;
+  let query = supabase
+    .from("prediction_markets")
+    .select(
+      `${exchangeMarketColumns},prediction_orders(${activeOrderColumns}),prediction_fills!prediction_fills_market_id_fkey(${predictionFillColumns})`,
+    )
+    .in("prediction_orders.status", ["open", "partial"])
+    .gt("prediction_orders.remaining_quantity", 0)
+    .or(liveExpiry, { referencedTable: "prediction_orders" })
+    .limit(embeddedOrderLimit, { referencedTable: "prediction_orders" })
+    .order("created_at", { referencedTable: "prediction_fills", ascending: false })
+    .order("id", { referencedTable: "prediction_fills", ascending: false })
+    .limit(1, { referencedTable: "prediction_fills" });
+  if (scope.marketIds) query = query.in("id", scope.marketIds);
+  else if (scope.groupId) query = query.eq("group_id", scope.groupId);
+  else return [];
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Unable to load prediction books: ${error.message}`);
+  const rows = (data ?? []) as unknown as Array<
+    ExchangeMarketRow & {
+      prediction_orders: PredictionBookOrder[];
+      prediction_fills: ExchangeFillRow[];
+    }
+  >;
+  return Promise.all(
+    rows.map(async ({ prediction_orders, prediction_fills, ...market }) => {
+      const orders =
+        prediction_orders.length < embeddedOrderLimit
+          ? prediction_orders
+          : ((await readPredictionRows(
+              () =>
+                supabase
+                  .from("prediction_orders")
+                  .select(activeOrderColumns)
+                  .eq("market_id", market.id)
+                  .in("status", ["open", "partial"])
+                  .gt("remaining_quantity", 0)
+                  .or(liveExpiry)
+                  .order("id"),
+              "prediction book orders",
+            )) as PredictionBookOrder[]);
+      const nextExpiry = orders.reduce((deadline, order) => {
+        const expires = order.expires_at ? Date.parse(order.expires_at) : NaN;
+        return expires > now.getTime() ? Math.min(deadline, expires) : deadline;
+      }, Infinity);
+      return {
+        market,
+        book: buildPredictionBook(orders, now),
+        bookReadAt: now.getTime(),
+        nextOrderExpiry: Number.isFinite(nextExpiry) ? nextExpiry : null,
+        fills: prediction_fills,
+      };
+    }),
+  );
+};
+
+const loadPredictionMarketDetails = async (
+  supabase: Client,
+  marketIds: string[],
+  username: string | null,
+  { recentTrades, compact = false }: { recentTrades: boolean; compact?: boolean },
+) => {
+  const detailsReadAt = Date.now();
+  const baseFills = supabase
+    .from("prediction_fills")
+    .select(predictionFillColumns)
+    .in("market_id", marketIds)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  const orders = username
+    ? supabase
         .from("prediction_orders")
         .select(exchangeOrderColumns)
         .in("market_id", marketIds)
-        .in("status", ["open", "partial"])
+        .eq("username", username)
         .order("created_at", { ascending: false })
-        .limit(10_000),
-      supabase
-        .from("prediction_fills")
-        .select(predictionFillColumns)
-        .in("market_id", marketIds)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(Math.min(10_000, marketIds.length * 100)),
-      username ? loadPredictionPositions(supabase, marketIds, username) : [],
-      username
-        ? supabase
-            .from("prediction_orders")
-            .select(exchangeOrderColumns)
-            .in("market_id", marketIds)
-            .eq("username", username)
-            .order("created_at", { ascending: false })
-            .limit(5_000)
-        : null,
-    ]);
-  if (marketResult.error)
-    throw new Error(`Unable to load prediction markets: ${marketResult.error.message}`);
-  if (bookOrdersResult.error)
-    throw new Error(`Unable to load prediction orders: ${bookOrdersResult.error.message}`);
-  if (fillsResult.error)
+        .limit(5_000)
+    : null;
+  const [fillsResult, historyPositions, userOrdersResult] = await Promise.all([
+    recentTrades
+      ? compact
+        ? baseFills.not("buyer_username", "in", `(${privateBettorUsernames.join(",")})`).limit(20)
+        : baseFills.limit(Math.min(10_000, marketIds.length * 100))
+      : null,
+    username ? loadPredictionPositions(supabase, marketIds, username) : [],
+    compact && !recentTrades && orders
+      ? orders.in("status", ["open", "partial"]).gt("remaining_quantity", 0)
+      : orders,
+  ]);
+  if (fillsResult?.error)
     throw new Error(`Unable to load prediction fills: ${fillsResult.error.message}`);
   if (userOrdersResult?.error)
     throw new Error(`Unable to load your prediction orders: ${userOrdersResult.error.message}`);
 
-  const markets = (marketResult.data ?? []) as unknown as ExchangeMarketRow[];
-  const bookOrders = (bookOrdersResult.data ?? []) as unknown as ExchangeOrderRow[];
-  const recentFills = (fillsResult.data ?? []) as unknown as ExchangeFillRow[];
+  const recentFills = (fillsResult?.data ?? []) as unknown as ExchangeFillRow[];
   const userOrders = (userOrdersResult?.data ?? []) as unknown as ExchangeOrderRow[];
-  const bookOrdersByMarket = groupByMarketId(bookOrders);
   const recentFillsByMarket = groupByMarketId(recentFills);
   const positionsByMarket = groupByMarketId(historyPositions);
   const userOrdersByMarket = groupByMarketId(userOrders);
-  const now = new Date();
-  return markets.map((market) => {
-    const marketOrders = bookOrdersByMarket.get(market.id) ?? [];
-    const nextExpiry = marketOrders.reduce((deadline, order) => {
-      const expires = order.expires_at ? Date.parse(order.expires_at) : NaN;
-      return order.remaining_quantity > 0 && expires > now.getTime()
-        ? Math.min(deadline, expires)
-        : deadline;
-    }, Infinity);
-    const marketRecentFills = (recentFillsByMarket.get(market.id) ?? []).slice(0, 100);
-    const history = positionsByMarket.get(market.id) ?? [];
+  return marketIds.map((marketId) => {
+    const history = positionsByMarket.get(marketId) ?? [];
     return {
-      market,
-      book: buildPredictionBook(marketOrders, now),
-      nextOrderExpiry: Number.isFinite(nextExpiry) ? nextExpiry : null,
-      fills: marketRecentFills,
+      marketId,
+      detailsReadAt,
+      fills: (recentFillsByMarket.get(marketId) ?? []).slice(0, 100),
       positions: history.filter((position) => position.quantity > 0),
       historyPositions: history,
-      orders: userOrdersByMarket.get(market.id) ?? [],
+      orders: userOrdersByMarket.get(marketId) ?? [],
+    };
+  });
+};
+
+const loadPredictionMarketStates = async (
+  supabase: Client,
+  requestedIds: readonly string[],
+  username: string | null,
+  recentTrades = true,
+) => {
+  const marketIds = [...new Set(requestedIds)];
+  const [books, details] = await Promise.all([
+    loadPredictionMarketBooks(supabase, { marketIds }),
+    loadPredictionMarketDetails(supabase, marketIds, username, { recentTrades }),
+  ]);
+  const detailsById = new Map(details.map((detail) => [detail.marketId, detail]));
+  return books.map((book) => {
+    const details = detailsById.get(book.market.id);
+    return {
+      ...book,
+      ...details,
+      fills: recentTrades ? (details?.fills ?? book.fills) : book.fills,
     };
   });
 };
@@ -293,7 +375,7 @@ const presentOrderMutation = async (
   username: string,
   result: unknown,
 ) => {
-  const [state] = await loadPredictionMarketStates(supabase, [marketId], username);
+  const [state] = await loadPredictionMarketStates(supabase, [marketId], username, false);
   if (!state) throw new Error("Unable to load the updated prediction market.");
   const mutation = result && typeof result === "object" ? result : {};
   return { ...mutation, marketId, state };
@@ -325,17 +407,26 @@ export const bettingRoute = async (event: FunctionEvent) => {
   ) {
     requireSameOrigin(event.headers, "Cross-site betting requests are not allowed.");
   }
+  const supabase = createServerSupabase("Tournament betting service");
+  if (input.action === "exchangeMarketBooks") {
+    if (Boolean(input.marketIds) === Boolean(input.groupId)) {
+      throw new HttpError(400, "Choose a market group or market IDs.");
+    }
+    return jsonResponse(200, { result: await loadPredictionMarketBooks(supabase, input) });
+  }
+  if (input.action === "exchangeMarkets") {
+    return jsonResponse(200, { result: await loadExchangeMarketCatalog(supabase) });
+  }
   const identity = await authenticateRequest(
     event.headers,
-    input.action === "exchangeMarkets" ||
-      input.action === "predictionPositions" ||
+    input.action === "predictionPositions" ||
       input.action === "suggestions" ||
       input.action === "exchangeMarketBatch" ||
+      input.action === "exchangeMarketDetails" ||
       input.action === "exchangeTraderHistory" ||
       input.action === "bettorProfile" ||
       input.action === "exchangePriceHistory",
   );
-  const supabase = createServerSupabase("Tournament betting service");
 
   if (input.action === "bettorProfile") {
     return identityResponse(identity, 200, {
@@ -396,24 +487,50 @@ export const bettingRoute = async (event: FunctionEvent) => {
     });
   }
 
-  if (input.action === "exchangeMarkets") {
-    return identityResponse(identity, 200, { result: await loadExchangeMarketCatalog(supabase) });
+  if (input.action === "exchangeMarketDetails") {
+    return identityResponse(identity, 200, {
+      result: await loadPredictionMarketDetails(
+        supabase,
+        [...new Set(input.marketIds)],
+        identity.username,
+        { recentTrades: input.recentTrades ?? false, compact: true },
+      ),
+    });
   }
 
   if (input.action === "predictionPositions") {
-    const markets = supabase
+    const username =
+      input.scope === "mine" ? requireUsername(identity, "Log in to view your bets.") : undefined;
+    let markets = supabase
       .from("prediction_markets")
       .select(
         "id,status,outcome,settlement_price_cents,sportsbook_volume_coins,exchange_volume_coins",
       )
       .not("group_id", "is", null);
-    const [result, summaries] = await Promise.all([
-      loadPredictionPositions(supabase, input.marketIds),
-      input.marketIds ? markets.in("id", input.marketIds) : markets,
-    ]);
+    if (input.marketIds) markets = markets.in("id", input.marketIds);
+    const liveOnly = input.scope === "live";
+    if (liveOnly) markets = markets.in("status", ["open", "closed"]);
+    // The live view only replays ledgers for markets whose bets are still unsettled.
+    const history = liveOnly
+      ? undefined
+      : loadPredictionPositions(supabase, input.marketIds, username);
+    const [summaries, result] = await Promise.all([markets, history]);
     if (summaries.error)
       throw new Error(`Unable to load market settlements: ${summaries.error.message}`);
-    return identityResponse(identity, 200, { result, markets: summaries.data ?? [] });
+    const marketRows = summaries.data ?? [];
+    const livePositions =
+      liveOnly && marketRows.length
+        ? await loadPredictionPositions(
+            supabase,
+            marketRows.map(({ id }) => id),
+            undefined,
+            { liveOnly },
+          )
+        : [];
+    return identityResponse(identity, 200, {
+      result: result ?? livePositions,
+      markets: marketRows,
+    });
   }
 
   if (input.action === "exchangeMarketBatch") {

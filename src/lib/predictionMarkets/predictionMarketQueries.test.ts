@@ -2,15 +2,16 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
 import {
+  patchPredictionMarketBooks,
   patchPredictionMarketState,
-  predictionMarketBatchQueryKey,
-  predictionMarketQueryKey,
+  predictionMarketBooksQueryOptions,
 } from "./predictionMarketQueries";
 import type { PredictionMarketState } from "./predictionMarkets";
 
-const state = (id: string, exchangeVolumeCoins: number) =>
+const state = (id: string, exchangeVolumeCoins: number, bookReadAt: number) =>
   ({
     market: { id, exchangeVolumeCoins },
+    bookReadAt,
     book: { yes: { bids: [], asks: [] }, no: { bids: [], asks: [] } },
     fills: [],
     positions: [],
@@ -18,17 +19,20 @@ const state = (id: string, exchangeVolumeCoins: number) =>
   }) as unknown as PredictionMarketState;
 
 describe("patchPredictionMarketState", () => {
-  it("patches only the changed market in active market caches", () => {
+  it("keeps a newer order book when an older read returns after an order confirmation", () => {
     const queryClient = new QueryClient();
-    const marketA = state("market-a", 1);
-    const marketB = state("market-b", 2);
-    const updatedMarketA = state("market-a", 3);
-    const batchKey = predictionMarketBatchQueryKey(["market-a", "market-b"]);
+    const marketA = state("market-a", 1, 10);
+    const marketB = state("market-b", 2, 10);
+    const updatedMarketA = state("market-a", 3, 20);
+    const batchKey = predictionMarketBooksQueryOptions("group").queryKey;
     queryClient.setQueryData(batchKey, [marketA, marketB]);
 
     patchPredictionMarketState(queryClient, updatedMarketA);
+    patchPredictionMarketBooks(queryClient, [marketA]);
 
-    expect(queryClient.getQueryData(batchKey)).toEqual([updatedMarketA, marketB]);
-    expect(queryClient.getQueryData(predictionMarketQueryKey("market-a"))).toEqual(updatedMarketA);
+    expect(queryClient.getQueryData(batchKey)).toMatchObject([
+      { market: updatedMarketA.market },
+      { market: marketB.market },
+    ]);
   });
 });

@@ -1,7 +1,8 @@
 import { z } from "zod";
 
+export const privateBettorUsernames: readonly string[] = ["admin", "prediction_admin"];
 export const isPublicBettor = (username: string) =>
-  !["admin", "prediction_admin"].includes(username.toLowerCase());
+  !privateBettorUsernames.includes(username.toLowerCase());
 
 export const bettorProfileSchema = z.object({
   username: z.string(),

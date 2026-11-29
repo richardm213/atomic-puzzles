@@ -443,13 +443,17 @@ describe("betting function", () => {
       },
     );
     const scopedReads: Record<string, string[]> = {};
+    let marketRows: unknown[] = [];
     mocks.createClient.mockReturnValue({
       from: (table: string) => {
         const query = {
           select: () => query,
           not: () => query,
           then: (resolve: (value: unknown) => unknown) =>
-            Promise.resolve({ data: [], error: null }).then(resolve),
+            Promise.resolve({
+              data: table === "prediction_markets" ? marketRows : [],
+              error: null,
+            }).then(resolve),
           order: () => query,
           gt: () => query,
           neq: () => query,
@@ -505,6 +509,19 @@ describe("betting function", () => {
       prediction_position_nettings: ["strike"],
       coin_transactions: ["strike"],
     });
+
+    marketRows = [{ id: "strike", status: "closed" }];
+    const live = await handler({
+      httpMethod: "POST",
+      headers: {},
+      body: JSON.stringify({ action: "predictionPositions", scope: "live" }),
+    });
+    expect(live.statusCode).toBe(200);
+    expect(scopedReads.prediction_markets).toEqual(["open", "closed"]);
+    expect(scopedReads.prediction_fills).toEqual(["strike"]);
+    expect(JSON.parse(live.body).result).toEqual([
+      expect.objectContaining({ username: "switched", quantity: 1000 }),
+    ]);
   });
 
   it("publishes suggestion vote totals without exposing voter identities", async () => {
@@ -565,6 +582,8 @@ describe("betting function", () => {
       prediction_markets: [
         {
           id: "natso-ban-2026",
+          prediction_orders: [],
+          prediction_fills: [],
           question: "Will natso be banned?",
           resolution_rules: "Resolves from the official account status.",
           resolution_source_url: "https://lichess.org/@/natso",

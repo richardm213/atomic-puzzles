@@ -1,4 +1,5 @@
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { z } from "zod";
 
 import { bettorProfileSchema } from "../../../shared/domain/bettorProfile";
@@ -9,9 +10,11 @@ import {
 import { predictionTraderHistorySchema } from "../../../shared/domain/predictionTraderHistory";
 import { ApiError, postApi } from "../api/postApi";
 import {
+  fetchPredictionMarketBooks,
+  fetchPredictionMarketDetails,
   fetchPredictionMarketGroups,
-  fetchPredictionMarkets,
-  type PredictionMarketId,
+  type PredictionMarketBook,
+  type PredictionMarketDetails,
   type PredictionMarketState,
 } from "./predictionMarkets";
 
@@ -78,17 +81,27 @@ export const predictionMarketCatalogQueryOptions = () =>
     queryFn: fetchPredictionMarketGroups,
     staleTime: 60_000,
   });
-export const predictionMarketQueryKey = (marketId: PredictionMarketId) =>
-  [...predictionMarketQueryRoot, marketId] as const;
+const bookQueryRoot = [...predictionMarketQueryRoot, "books"] as const;
+const detailsQueryRoot = [...predictionMarketQueryRoot, "details"] as const;
+const latestBook = (previous: PredictionMarketBook | undefined, next: PredictionMarketBook) =>
+  previous && (previous.bookReadAt ?? 0) > (next.bookReadAt ?? 0) ? previous : next;
+const latestDetails = (
+  previous: PredictionMarketDetails | undefined,
+  next: PredictionMarketDetails,
+) => (previous && (previous.detailsReadAt ?? 0) > (next.detailsReadAt ?? 0) ? previous : next);
 
-export const predictionMarketBatchQueryKey = (marketIds: readonly PredictionMarketId[]) =>
-  [...predictionMarketQueryRoot, "batch", [...new Set(marketIds)].sort()] as const;
-
-export const predictionMarketBatchQueryOptions = (marketIds: readonly PredictionMarketId[]) => {
-  const uniqueMarketIds = [...new Set(marketIds)].sort();
-  return queryOptions({
-    queryKey: predictionMarketBatchQueryKey(uniqueMarketIds),
-    queryFn: ({ signal }) => fetchPredictionMarkets(uniqueMarketIds, signal),
+export const predictionMarketBooksQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: [...bookQueryRoot, groupId] as const,
+    queryFn: async ({ signal, client, queryKey }) => {
+      const books = await fetchPredictionMarketBooks({ groupId }, signal);
+      const current = new Map(
+        client
+          .getQueryData<PredictionMarketBook[]>(queryKey)
+          ?.map((book) => [book.market.id, book]),
+      );
+      return books.map((book) => latestBook(current.get(book.market.id), book));
+    },
     staleTime: 1_000,
     refetchInterval: ({ state }) => {
       if (state.error instanceof ApiError && state.error.retryAfterMs > 0) {
@@ -103,18 +116,117 @@ export const predictionMarketBatchQueryOptions = (marketIds: readonly Prediction
     },
     refetchIntervalInBackground: false,
   });
+
+export const predictionMarketDetailsQueryOptions = (
+  marketIds: readonly string[],
+  username: string | undefined,
+  recentTrades: boolean,
+) =>
+  queryOptions({
+    queryKey: [
+      ...detailsQueryRoot,
+      username ?? "",
+      recentTrades,
+      [...new Set(marketIds)].sort(),
+    ] as const,
+    queryFn: async ({ queryKey, signal, client }) => {
+      const details = await fetchPredictionMarketDetails(queryKey[4], recentTrades, signal);
+      const current = new Map(
+        client
+          .getQueryData<PredictionMarketDetails[]>(queryKey)
+          ?.map((detail) => [detail.marketId, detail]),
+      );
+      return details.map((detail) => latestDetails(current.get(detail.marketId), detail));
+    },
+    staleTime: 2_000,
+  });
+
+export const usePredictionMarketData = (
+  groupId: string,
+  username: string | undefined,
+  recentTrades = false,
+) => {
+  const books = useQuery({
+    ...predictionMarketBooksQueryOptions(groupId),
+    enabled: Boolean(groupId),
+  });
+  const marketIds = useMemo(() => books.data?.map(({ market }) => market.id) ?? [], [books.data]);
+  const details = useQuery({
+    ...predictionMarketDetailsQueryOptions(marketIds, username, recentTrades),
+    enabled: Boolean(groupId && marketIds.length && (username || recentTrades)),
+  });
+  const data = useMemo(() => {
+    const byId = new Map(details.data?.map((detail) => [detail.marketId, detail]));
+    return books.data?.map((book): PredictionMarketState => {
+      const detail = byId.get(book.market.id);
+      const latest = book.fills[0];
+      const fills = detail?.fills ?? [];
+      return {
+        ...book,
+        fills:
+          latest && !fills.some((fill) => fill.id === latest.id)
+            ? [latest, ...fills].sort(
+                (left, right) =>
+                  right.createdAt.localeCompare(left.createdAt) || right.id - left.id,
+              )
+            : fills,
+        positions: detail?.positions ?? [],
+        historyPositions: detail?.historyPositions ?? [],
+        orders: detail?.orders ?? [],
+        detailsReadAt: detail?.detailsReadAt,
+      };
+    });
+  }, [books.data, details.data]);
+  return { data, marketIds, isPending: books.isPending, error: books.error ?? details.error };
+};
+
+export const patchPredictionMarketBooks = (
+  queryClient: QueryClient,
+  books: PredictionMarketBook[],
+) => {
+  const changed = new Map(books.map((book) => [book.market.id, book]));
+  queryClient.setQueriesData<PredictionMarketBook[]>({ queryKey: bookQueryRoot }, (current) =>
+    current?.map((book) => latestBook(book, changed.get(book.market.id) ?? book)),
+  );
+};
+
+export const patchPredictionMarketDetails = (
+  queryClient: QueryClient,
+  details: PredictionMarketDetails[],
+) => {
+  const changed = new Map(details.map((detail) => [detail.marketId, detail]));
+  queryClient.setQueriesData<PredictionMarketDetails[]>(
+    { queryKey: detailsQueryRoot, type: "active" },
+    (current) =>
+      current?.map((detail) => latestDetails(detail, changed.get(detail.marketId) ?? detail)),
+  );
 };
 
 export const patchPredictionMarketState = (
   queryClient: QueryClient,
   state: PredictionMarketState,
 ) => {
-  queryClient.setQueryData(predictionMarketQueryKey(state.market.id), state);
-  queryClient.setQueriesData<PredictionMarketState[]>(
-    { queryKey: [...predictionMarketQueryRoot, "batch"] },
+  const {
+    market,
+    book,
+    nextOrderExpiry,
+    fills,
+    positions,
+    historyPositions,
+    orders,
+    bookReadAt,
+    detailsReadAt,
+  } = state;
+  patchPredictionMarketBooks(queryClient, [
+    { market, book, nextOrderExpiry, fills: fills.slice(0, 1), bookReadAt },
+  ]);
+  queryClient.setQueriesData<PredictionMarketDetails[]>(
+    { queryKey: detailsQueryRoot, type: "active" },
     (current) =>
-      current?.map((marketState) =>
-        marketState.market.id === state.market.id ? state : marketState,
+      current?.map((detail) =>
+        detail.marketId === market.id
+          ? latestDetails(detail, { ...detail, positions, historyPositions, orders, detailsReadAt })
+          : detail,
       ),
   );
 };

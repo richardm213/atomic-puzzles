@@ -15,8 +15,8 @@ import {
 } from "../../lib/matches/tournamentQueries";
 import {
   patchPredictionMarketState,
-  predictionMarketBatchQueryOptions,
   predictionMarketCatalogQueryOptions,
+  usePredictionMarketData,
 } from "../../lib/predictionMarkets/predictionMarketQueries";
 import { usePredictionMarketRealtime } from "../../lib/predictionMarkets/predictionMarketRealtime";
 import {
@@ -162,7 +162,10 @@ export const useBettingWorkspace = () => {
   const betSlipRef = useRef<HTMLElement>(null);
   const predictionStakeRef = useRef<HTMLInputElement>(null);
 
-  const predictionCatalogQuery = useQuery(predictionMarketCatalogQueryOptions());
+  const predictionCatalogQuery = useQuery({
+    ...predictionMarketCatalogQueryOptions(),
+    enabled: view !== "suggestions",
+  });
   const predictionMarketGroups = useMemo(
     () => predictionCatalogQuery.data ?? [],
     [predictionCatalogQuery.data],
@@ -176,23 +179,17 @@ export const useBettingWorkspace = () => {
   });
   const countriesQuery = useQuery({
     ...tournamentPlayerCountriesQueryOptions(),
-    enabled: view !== "suggestions",
+    enabled: view === "mine" || view === "all",
   });
   const awcBracketQuery = useQuery({
     ...tournamentBracketQueryOptions("awc2026"),
     enabled: view === "markets" && isAuthenticated && marketCategory === "2026 AWC Champion",
   });
-  const predictionMarketIds = useMemo(
-    () =>
-      view === "markets" ? (activePredictionGroup?.markets.map((market) => market.id) ?? []) : [],
-    [activePredictionGroup, view],
-  );
-  const predictionMarketQuery = useQuery({
-    ...predictionMarketBatchQueryOptions(predictionMarketIds),
-    enabled: predictionMarketIds.length > 0,
-  });
-  const refreshMarket = usePredictionMarketRealtime(queryClient, predictionMarketIds, {
-    trackHistory: true,
+  const groupId = view === "markets" ? predictionGroupIdByCategory[marketCategory] : "";
+  const predictionMarketQuery = usePredictionMarketData(groupId, user?.username);
+  const refreshMarket = usePredictionMarketRealtime(queryClient, predictionMarketQuery.marketIds, {
+    groupId,
+    trackHistory: view === "mine" || view === "all",
     username: user?.username,
   });
   const predictionMarketStates = useMemo(
@@ -209,7 +206,12 @@ export const useBettingWorkspace = () => {
     [predictionMarketStates],
   );
   const currentTime = useMarketDeadlineClock(deadlines);
-  const history = useBettingHistory(predictionMarketGroups, predictionCatalogQuery, user?.username);
+  const history = useBettingHistory(
+    predictionMarketGroups,
+    predictionCatalogQuery,
+    user?.username,
+    view,
+  );
   const predictionMarketOnlyCategory = marketCategory === "Ban";
   const activePredictionDisplayMode: PredictionDisplayMode = predictionMarketOnlyCategory
     ? "market"
