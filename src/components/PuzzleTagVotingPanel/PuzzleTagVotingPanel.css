@@ -52,17 +52,12 @@
 }
 
 .puzzleTagVoteAppliedTag {
-  --motif-tone: var(--color-muted);
-  --motif-bg: var(--color-surface-inset);
+  --motif-tone: var(--color-accent-soft-text);
+  --motif-bg: var(--color-accent-soft-bg);
 
   position: relative;
   display: inline-flex;
   max-width: 100%;
-}
-
-.puzzleTagVoteAppliedTag[data-status="confirmed"] {
-  --motif-tone: var(--color-motif-confirmed);
-  --motif-bg: var(--color-success-soft-bg);
 }
 
 .puzzleTagVotesPanel button,
