@@ -30,7 +30,7 @@ test("Red Charcoal unlocks once and ownership is checked only when explicitly se
     }
     if (body.action === "summary")
       return route.fulfill({
-        json: { result: { balance: purchased ? 100 : 200, dailyClaimAvailable: false } },
+        json: { result: { balance: purchased ? 100 : 300, dailyClaimAvailable: false } },
       });
     if (body.action === "history")
       return route.fulfill({
@@ -40,7 +40,7 @@ test("Red Charcoal unlocks once and ownership is checked only when explicitly se
                 {
                   id: 8,
                   item_key: "theme_red_charcoal",
-                  cost: 100,
+                  cost: 200,
                   status: "fulfilled",
                   created_at: "2026-11-08T00:00:00Z",
                   fulfilled_at: "2026-11-08T00:00:00Z",
@@ -72,15 +72,15 @@ test("Red Charcoal unlocks once and ownership is checked only when explicitly se
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await expect(page.getByLabel("Theme", { exact: true }).getByRole("option")).toHaveCount(2);
   await page.getByLabel("Theme", { exact: true }).selectOption("ruby");
-  await expect(page.getByRole("link", { name: "Unlock Red Charcoal · 100 coins" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Unlock Red Charcoal · 200 coins" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "default");
   expect(accessChecks).toBe(1);
-  await page.getByRole("link", { name: "Unlock Red Charcoal · 100 coins" }).click();
+  await page.getByRole("link", { name: "Unlock Red Charcoal · 200 coins" }).click();
 
   const item = page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "Red Charcoal theme", exact: true }) });
-  await expect(item).toContainText("100");
+  await expect(item).toContainText("200");
   await item.getByRole("button", { name: "Buy", exact: true }).click();
   await page
     .getByRole("dialog")
@@ -94,11 +94,11 @@ test("Red Charcoal unlocks once and ownership is checked only when explicitly se
   await expect(
     page
       .getByRole("region", { name: "Coin balance and daily bonus" })
-      .getByText("200", { exact: true }),
+      .getByText("300", { exact: true }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "default");
   await expect(item).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Buy for 100", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Buy for 200", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "ruby");
   await expect(item).toHaveCount(0);
   await expect(

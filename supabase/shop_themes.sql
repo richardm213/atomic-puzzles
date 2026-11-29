@@ -13,10 +13,11 @@ begin
     if old_expression is null then
       raise exception 'Missing shop constraint %', constraint_name;
     end if;
-    if strpos(old_expression, 'theme_red_charcoal') = 0 then
+    -- Existing redemptions keep their original price.
+    if strpos(old_expression, 'cost = ANY (ARRAY[100, 200])') = 0 then
       execute format('alter table public.shop_redemptions drop constraint %I', constraint_name);
       execute format(
-        'alter table public.shop_redemptions add constraint %I check ((item_key = ''theme_red_charcoal'' and cost = 100) or (item_key <> ''theme_red_charcoal'' and (%s)))',
+        'alter table public.shop_redemptions add constraint %I check ((item_key = ''theme_red_charcoal'' and cost in (100, 200)) or (item_key <> ''theme_red_charcoal'' and (%s)))',
         constraint_name, old_expression
       );
     end if;
@@ -52,12 +53,12 @@ begin
   end if;
 
   insert into public.shop_redemptions (username, item_key, cost, status, fulfilled_at, fulfilled_by)
-  values (normalized_username, p_item_key, 100, 'fulfilled', now(), normalized_username)
+  values (normalized_username, p_item_key, 200, 'fulfilled', now(), normalized_username)
   returning * into redemption;
 
   current_balance := public.apply_coin_transaction(
-    normalized_username, -100::numeric, 'shop_redemption', 'redemption:' || redemption.id,
-    jsonb_build_object('redemptionId', redemption.id, 'itemKey', p_item_key, 'cost', 100), redemption.created_at
+    normalized_username, -200::numeric, 'shop_redemption', 'redemption:' || redemption.id,
+    jsonb_build_object('redemptionId', redemption.id, 'itemKey', p_item_key, 'cost', 200), redemption.created_at
   );
   return jsonb_build_object('balance', current_balance, 'redemptionId', redemption.id, 'status', redemption.status);
 end;

@@ -4,17 +4,20 @@ do $$
 declare
   buyer text := 'theme_test_' || substr(md5(txid_current()::text), 1, 12);
   poor_buyer text := buyer || '_poor';
+  legacy_buyer text := buyer || '_legacy';
+  legacy_redemption_id bigint;
   first_purchase jsonb;
   second_purchase jsonb;
 begin
-  insert into public.coin_accounts (username, balance) values (buyer, 200), (poor_buyer, 99);
+  insert into public.coin_accounts (username, balance)
+  values (buyer, 300), (poor_buyer, 199), (legacy_buyer, 50);
   first_purchase := public.purchase_shop_theme(buyer, 'theme_red_charcoal');
   second_purchase := public.purchase_shop_theme(buyer, 'theme_red_charcoal');
   if first_purchase->>'status' <> 'fulfilled'
     or (first_purchase->>'balance')::numeric <> 100
     or second_purchase is distinct from first_purchase
-    or (select count(*) from public.shop_redemptions where username = buyer) <> 1
-    or (select count(*) from public.coin_transactions where username = buyer and amount = -100) <> 1 then
+    or (select count(*) from public.shop_redemptions where username = buyer and cost = 200) <> 1
+    or (select count(*) from public.coin_transactions where username = buyer and amount = -200) <> 1 then
     raise exception 'A theme purchase must fulfill immediately and charge exactly once';
   end if;
   begin
@@ -23,10 +26,17 @@ begin
   exception when others then
     if sqlerrm <> 'Not enough coins' then raise; end if;
   end;
-  if (select balance from public.coin_accounts where username = poor_buyer) <> 99
+  if (select balance from public.coin_accounts where username = poor_buyer) <> 199
     or exists (select 1 from public.shop_redemptions where username = poor_buyer)
     or exists (select 1 from public.coin_transactions where username = poor_buyer) then
     raise exception 'A failed purchase must not charge coins or unlock the theme';
+  end if;
+  insert into public.shop_redemptions (username, item_key, cost, status)
+  values (legacy_buyer, 'theme_red_charcoal', 100, 'fulfilled')
+  returning id into legacy_redemption_id;
+  if public.purchase_shop_theme(legacy_buyer, 'theme_red_charcoal') is distinct from
+    jsonb_build_object('balance', 50, 'redemptionId', legacy_redemption_id, 'status', 'fulfilled') then
+    raise exception 'Existing 100-coin purchases must retain ownership without another charge';
   end if;
   if has_function_privilege('anon', 'public.purchase_shop_theme(text,text)', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.purchase_shop_theme(text,text)', 'EXECUTE') then
@@ -34,5 +44,5 @@ begin
   end if;
 end;
 $$;
-select 'Theme purchase, repeat purchase, insufficient funds, and permissions passed' as result;
+select 'Theme price, repeat purchase, legacy ownership, insufficient funds, and permissions passed' as result;
 rollback;

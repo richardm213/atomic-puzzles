@@ -20,7 +20,7 @@ export const SHOP_REDEMPTION_STATUSES = ["pending", "fulfilled", "cancelled"] as
 export type ShopRedemptionStatus = (typeof SHOP_REDEMPTION_STATUSES)[number];
 
 export const SHOP_ITEM_COSTS = {
-  theme_red_charcoal: 100,
+  theme_red_charcoal: 200,
   username_change: 100,
   atomicdb_analysis_12h: 200,
   discord_nitro_month: 400,

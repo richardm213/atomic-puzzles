@@ -979,7 +979,7 @@ export const TopNav = () => {
                     </select>
                     {themeAccess.data === false ? (
                       <Link to="/shop" onClick={() => setOpenPanel(null)}>
-                        Unlock Red Charcoal · 100 coins
+                        Unlock Red Charcoal · 200 coins
                       </Link>
                     ) : null}
                     {themeAccess.error ? (
