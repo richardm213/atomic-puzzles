@@ -3,7 +3,9 @@ import { makeSquare, squareFromCoords } from "elephantops/util";
 import type { Xiangqi } from "elephantops/xiangqi";
 import { useRef, useState } from "react";
 
-const chinese: Record<Role, [string, string]> = {
+import type { defaultXiangqiSettings } from "../../context/VariantBoardSettings";
+
+const traditional: Record<Role, [string, string]> = {
   king: ["帥", "將"],
   advisor: ["仕", "士"],
   elephant: ["相", "象"],
@@ -13,18 +15,40 @@ const chinese: Record<Role, [string, string]> = {
   pawn: ["兵", "卒"],
 };
 
+const simplified: Record<Role, [string, string]> = {
+  king: ["帅", "将"],
+  advisor: ["仕", "士"],
+  elephant: ["相", "象"],
+  horse: ["马", "马"],
+  chariot: ["车", "车"],
+  cannon: ["炮", "炮"],
+  pawn: ["兵", "卒"],
+};
+const western: Record<Role, [string, string]> = {
+  king: ["K", "K"],
+  advisor: ["A", "A"],
+  elephant: ["E", "E"],
+  horse: ["H", "H"],
+  chariot: ["R", "R"],
+  cannon: ["C", "C"],
+  pawn: ["P", "P"],
+};
+const pieceSets = { traditional, simplified, western };
+
 const squares = Array.from({ length: 90 }, (_, index) =>
   squareFromCoords(index % 9, 9 - Math.floor(index / 9))!,
 );
 
 export const XiangqiBoard = ({
   position,
+  settings,
   flipped,
   last,
   preview,
   onMove,
 }: {
   position: Xiangqi;
+  settings: typeof defaultXiangqiSettings;
   flipped: boolean;
   last: Move | undefined;
   preview: Move | undefined;
@@ -97,23 +121,25 @@ export const XiangqiBoard = ({
               aria-pressed={selected === square}
               data-last={last?.from === square || last?.to === square || undefined}
               data-preview={preview?.from === square || preview?.to === square || undefined}
-              data-legal={destinations?.has(square) || undefined}
+              data-legal={(settings.legalMoves && destinations?.has(square)) || undefined}
               onClick={() => select(square, piece)}
             >
               {piece ? (
                 <span className="xiangqiPiece" data-color={piece.color} aria-hidden="true">
-                  {chinese[piece.role][piece.color === "red" ? 0 : 1]}
+                  {pieceSets[settings.pieces][piece.role][piece.color === "red" ? 0 : 1]}
                 </span>
               ) : null}
             </button>
           );
         })}
       </div>
-      <div className="xiangqiFiles" aria-hidden="true">
-        {Array.from(flipped ? "ihgfedcba" : "abcdefghi", (file) => (
-          <span key={file}>{file}</span>
-        ))}
-      </div>
+      {settings.coordinates ? (
+        <div className="xiangqiFiles" aria-hidden="true">
+          {Array.from(flipped ? "ihgfedcba" : "abcdefghi", (file) => (
+            <span key={file}>{file}</span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 };

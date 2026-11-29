@@ -25,6 +25,11 @@ import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "reac
 
 import { MAX_BLIND_PUZZLE_PLIES } from "../../../shared/domain/puzzles/gameHistory";
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
+import {
+  CONNECT_FOUR_ANALYSIS_PATH,
+  XIANGQI_ANALYSIS_ALIAS,
+  XIANGQI_ANALYSIS_PATH,
+} from "../../../shared/seo";
 import { atomic960Enabled, modeLabels, publicModeOptions } from "../../constants/matches";
 import {
   type ColorMode,
@@ -57,6 +62,7 @@ import { NavBrandMark } from "./NavBrandMark";
 import { NavNotificationsPanel } from "./NavNotificationsPanel";
 import { NavPlayerSearch } from "./NavPlayerSearch";
 import { navItems } from "./topNavItems";
+import { VariantBoardSettingsPanel } from "./VariantBoardSettingsPanel";
 
 type OpenPanel =
   | { type: "navDropdown"; navItemTo: string }
@@ -201,7 +207,15 @@ export const TopNav = () => {
   const isPuzzleTestPage =
     normalizedAuthUsername === PUZZLE_ADMIN_USERNAME &&
     /^\/admin\/puzzle-test(?:\/[^/]+)?\/?$/.test(pathname);
+  const boardPath = pathname.replace(/\/$/, "");
+  const boardVariant =
+    boardPath === CONNECT_FOUR_ANALYSIS_PATH
+      ? "connectFour"
+      : boardPath === XIANGQI_ANALYSIS_PATH || boardPath === XIANGQI_ANALYSIS_ALIAS
+        ? "xiangqi"
+        : null;
   const showBoardSettings =
+    boardVariant !== null ||
     isPuzzleTestPage ||
     pathname === "/solve" ||
     /^\/solve\/[^/]+$/.test(pathname) ||
@@ -214,6 +228,19 @@ export const TopNav = () => {
     pathname.startsWith("/practice/") ||
     pathname === "/puzzles/endgames" ||
     pathname === "/puzzles/submit";
+  const boardSettingsHeader = (
+    <div className="navSettingsPageHeader">
+      <button
+        className="navSettingsBackButton"
+        type="button"
+        onClick={() => setSettingsPage("main")}
+        aria-label="Back to site settings"
+      >
+        <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
+      </button>
+      <span>Board settings</span>
+    </div>
+  );
   const showPuzzleTimerSetting =
     pathname === "/solve" ||
     (/^\/solve\/[^/]+$/.test(pathname) &&
@@ -765,19 +792,15 @@ export const TopNav = () => {
                   </div>
                 </div>
               ) : null}
-              {settingsPage === "board" ? (
+              {settingsPage === "board" && boardVariant ? (
                 <div className="navSettingsBoardPage">
-                  <div className="navSettingsPageHeader">
-                    <button
-                      className="navSettingsBackButton"
-                      type="button"
-                      onClick={() => setSettingsPage("main")}
-                      aria-label="Back to site settings"
-                    >
-                      <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
-                    </button>
-                    <span>Board settings</span>
-                  </div>
+                  {boardSettingsHeader}
+                  <VariantBoardSettingsPanel variant={boardVariant} />
+                </div>
+              ) : null}
+              {settingsPage === "board" && !boardVariant ? (
+                <div className="navSettingsBoardPage">
+                  {boardSettingsHeader}
                   <div className="navSettingsSection navSettingsStack">
                     <label className="navSettingsCheckbox">
                       <span>Coordinates</span>
@@ -1241,14 +1264,16 @@ export const TopNav = () => {
                       <span>Board settings</span>
                       <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      className="navSettingsPageLink"
-                      onClick={() => setSettingsPage("engine")}
-                    >
-                      <span>Engine settings</span>
-                      <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
-                    </button>
+                    {boardVariant ? null : (
+                      <button
+                        type="button"
+                        className="navSettingsPageLink"
+                        onClick={() => setSettingsPage("engine")}
+                      >
+                        <span>Engine settings</span>
+                        <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="navSettingsPageLink"

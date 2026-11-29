@@ -6,7 +6,7 @@ import type { Move } from "elephantops/types";
 import { Xiangqi } from "elephantops/xiangqi";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { XIANGQI_ANALYSIS_PATH,XIANGQI_ANALYSIS_TITLE } from "../../../shared/seo";
+import { XIANGQI_ANALYSIS_PATH, XIANGQI_ANALYSIS_TITLE } from "../../../shared/seo";
 import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
 import {
   AnalysisEvaluationBar,
@@ -14,6 +14,7 @@ import {
 } from "../../components/AtomicDbEngine/AnalysisEvaluation";
 import { useBoardShortcuts } from "../../components/Chessboard/boardShortcuts";
 import { Seo } from "../../components/Seo/Seo";
+import { useVariantBoardSettings } from "../../context/VariantBoardSettings";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
 import {
@@ -52,6 +53,7 @@ const redEvaluationPercent = (evaluation: AtomicDbEvaluation) => {
 };
 
 export const XiangqiPage = () => {
+  const { xiangqi: settings } = useVariantBoardSettings();
   const [start, setStart] = useState(() => Xiangqi.default());
   const [history, setHistory] = useState(initialHistory);
   const [flipped, setFlipped] = useState(false);
@@ -147,7 +149,12 @@ export const XiangqiPage = () => {
     : `${redTurn ? "Red" : "Black"} to move${position.isCheck() ? " · Check" : ""}`;
 
   return (
-    <AnalysisWorkspaceLayout className="xiangqiPage" aria-labelledby="xiangqi-title">
+    <AnalysisWorkspaceLayout
+      className="xiangqiPage"
+      data-board-style={settings.board}
+      data-coordinates={settings.coordinates}
+      aria-labelledby="xiangqi-title"
+    >
       <Seo
         title={XIANGQI_ANALYSIS_TITLE}
         description="Analyze a Xiangqi position."
@@ -162,7 +169,8 @@ export const XiangqiPage = () => {
           <XiangqiBoard
             position={position}
             flipped={flipped}
-            last={last ? parseEngineMove(last) : undefined}
+            settings={settings}
+            last={settings.lastMove && last ? parseEngineMove(last) : undefined}
             preview={preview?.position === position ? parseEngineMove(preview.uci) : undefined}
             onMove={(move: Move) => play([makeEngineMove(move)])}
           />
@@ -290,7 +298,7 @@ export const XiangqiPage = () => {
                     ) : null}
                     {engineError ? (
                       <p role="status">
-                        Pikafish unavailable. 
+                        Pikafish unavailable.
                         <button type="button" onClick={analysis.retry}>
                           Retry
                         </button>

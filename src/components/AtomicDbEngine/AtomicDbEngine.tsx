@@ -1,4 +1,3 @@
-import { AnalysisEvaluationBar, AnalysisEvaluationLine } from "./AnalysisEvaluation";
 import "./AtomicDbEngine.css";
 
 import { faAlignLeft, faArrowsRotate, faGear } from "@fortawesome/free-solid-svg-icons";
@@ -20,6 +19,7 @@ import {
   getAtomicDbMoveEvaluation,
 } from "../../utils/atomicDb";
 import { numberedSanLineFromUci } from "../../utils/chessNotation";
+import { AnalysisEvaluationBar, AnalysisEvaluationLine } from "./AnalysisEvaluation";
 
 type AtomicDbEngineProps = {
   fen: string;

@@ -7,6 +7,18 @@
   --xiangqi-black: oklch(25% 0.029 57);
 }
 
+.xiangqiPage[data-board-style="paper"] {
+  --xiangqi-board: oklch(91% 0.027 83);
+  --xiangqi-ink: oklch(30% 0.038 60);
+  --xiangqi-disc: oklch(97% 0.013 84);
+}
+
+.xiangqiPage[data-board-style="jade"] {
+  --xiangqi-board: oklch(79% 0.061 155);
+  --xiangqi-ink: oklch(31% 0.056 161);
+  --xiangqi-disc: oklch(93% 0.026 156);
+}
+
 .xiangqiBoard {
   position: relative;
   isolation: isolate;
@@ -153,7 +165,7 @@
   font: 650 var(--text-xs) / 1 var(--font-mono);
 }
 
-.xiangqiPage .analysisBoardPanel {
+.xiangqiPage[data-coordinates="true"] .analysisBoardPanel {
   margin-block-end: var(--space-4);
 }
 

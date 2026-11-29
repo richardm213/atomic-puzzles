@@ -14,6 +14,24 @@
   );
 }
 
+.connectFourPage[data-board-style="slate"] {
+  --connect-four-plate: var(--color-panel-strong);
+}
+
+.connectFourPage[data-board-style="forest"] {
+  --connect-four-plate: color-mix(in srgb, var(--color-success) 55%, var(--color-player-black));
+}
+
+.connectFourPage[data-disc-style="cyan"] {
+  --connect-four-red: var(--color-cyan-bright);
+  --connect-four-yellow: var(--color-accent-warm);
+}
+
+.connectFourPage[data-disc-style="monochrome"] {
+  --connect-four-red: var(--color-player-white);
+  --connect-four-yellow: var(--color-player-black);
+}
+
 .connectFourPage .analysisBoardPanel {
   width: 100%;
 }
@@ -28,6 +46,15 @@
   grid-template-rows: auto var(--space-5);
   color: var(--color-muted);
   font: 650 var(--text-sm) / 1 var(--font-mono);
+}
+
+.connectFourBoard[data-coordinates="false"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+}
+
+.connectFourBoard[data-coordinates="false"] .atomicDbEvalBar {
+  bottom: 0;
 }
 
 .connectFourRanks,
@@ -160,7 +187,13 @@
 }
 
 .connectFourSolvedMoves .atomicDbEngineLine {
-  grid-template-columns: 9ch minmax(0, 1fr) 0;
+  grid-template-columns: 11ch minmax(0, 1fr) 0;
+}
+
+.connectFourSolvedMoves .atomicDbEngineScore.mate {
+  width: auto;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .connectFourBoard .atomicDbEvalBar {

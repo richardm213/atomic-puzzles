@@ -18,6 +18,7 @@ import {
   AnalysisEvaluationLine,
 } from "../../components/AtomicDbEngine/AnalysisEvaluation";
 import { Seo } from "../../components/Seo/Seo";
+import { useVariantBoardSettings } from "../../context/VariantBoardSettings";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
 import {
@@ -56,6 +57,7 @@ const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
 };
 
 export const ConnectFourPage = () => {
+  const { connectFour: settings } = useVariantBoardSettings();
   const [history, setHistory] = useState(initialHistory);
   const { lines, lineIndex, ply } = history;
   const line = lines[lineIndex]!;
@@ -157,6 +159,8 @@ export const ConnectFourPage = () => {
   return (
     <AnalysisWorkspaceLayout
       className="connectFourPage"
+      data-board-style={settings.board}
+      data-disc-style={settings.discs}
       aria-labelledby="connectFour-title"
       onKeyDown={handleKeys}
     >
@@ -173,6 +177,7 @@ export const ConnectFourPage = () => {
         <div
           ref={boardRef}
           className="analysisBoardPanel connectFourBoard"
+          data-coordinates={settings.coordinates}
           role="group"
           aria-label="Connect Four board"
           tabIndex={0}
@@ -182,11 +187,13 @@ export const ConnectFourPage = () => {
             percent={redPercent}
             loading={!outcome && solution.isPending}
           />
-          <div className="connectFourRanks" aria-hidden="true">
-            {ranks.map((rank) => (
-              <span key={rank}>{rank + 1}</span>
-            ))}
-          </div>
+          {settings.coordinates ? (
+            <div className="connectFourRanks" aria-hidden="true">
+              {ranks.map((rank) => (
+                <span key={rank}>{rank + 1}</span>
+              ))}
+            </div>
+          ) : null}
           <div className="connectFourGrid">
             {CONNECT_FOUR_FILES.map((name, file) => {
               const column = columns[file]!;
@@ -217,9 +224,11 @@ export const ConnectFourPage = () => {
                           className="connectFourDisc"
                           data-disc={disc?.toLowerCase()}
                           data-preview={
-                            legal && square === landing ? turn.toLowerCase() : undefined
+                            settings.landingPreview && legal && square === landing
+                              ? turn.toLowerCase()
+                              : undefined
                           }
-                          data-last={square === lastMove || undefined}
+                          data-last={(settings.lastMove && square === lastMove) || undefined}
                           data-win={winningCells.has(square) || undefined}
                         />
                       </span>
@@ -236,11 +245,13 @@ export const ConnectFourPage = () => {
               );
             })}
           </div>
-          <div className="connectFourFiles" aria-hidden="true">
-            {CONNECT_FOUR_FILES.map((file) => (
-              <span key={file}>{file}</span>
-            ))}
-          </div>
+          {settings.coordinates ? (
+            <div className="connectFourFiles" aria-hidden="true">
+              {CONNECT_FOUR_FILES.map((file) => (
+                <span key={file}>{file}</span>
+              ))}
+            </div>
+          ) : null}
         </div>
         <p className="connectFourTurn" role="status">
           {outcome !== "Draw" ? (
