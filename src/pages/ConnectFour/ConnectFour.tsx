@@ -13,6 +13,10 @@ import {
 } from "../../../shared/domain/connectFour";
 import { CONNECT_FOUR_ANALYSIS_PATH, CONNECT_FOUR_ANALYSIS_TITLE } from "../../../shared/seo";
 import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
+import {
+  AnalysisEvaluationBar,
+  AnalysisEvaluationLine,
+} from "../../components/AtomicDbEngine/AnalysisEvaluation";
 import { Seo } from "../../components/Seo/Seo";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
@@ -36,6 +40,14 @@ const playbackKeys: Partial<Record<string, PlaybackCommand>> = {
   ArrowRight: "next",
   Home: "start",
   End: "end",
+};
+
+const solvedEvaluation = (score: number, ply: number): string => {
+  if (score === 0) return "Draw";
+  // The solver subtracts the winner's final disc count from 22.
+  const winnerDiscs = Math.floor((ply + (score > 0 ? 1 : 0)) / 2);
+  const distance = 22 - Math.abs(score) - winnerDiscs;
+  return score > 0 ? `Mate in ${distance}` : `Mated in ${distance}`;
 };
 
 const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
@@ -64,8 +76,13 @@ export const ConnectFourPage = () => {
     .flatMap((score, file) => (score === null ? [] : [{ file, score }]))
     .sort((left, right) => right.score - left.score);
   const bestScore = solvedMoves[0]?.score;
-  const opponent = turn === "Red" ? "Yellow" : "Red";
-  const bestOutcome = bestScore === 0 ? "Draw" : `${(bestScore ?? 0) > 0 ? turn : opponent} wins`;
+  const evaluation =
+    bestScore === undefined ? positionStatus(position) : solvedEvaluation(bestScore, ply);
+  const redAdvantage =
+    outcome === "Red" ||
+    (bestScore !== undefined && bestScore !== 0 && bestScore > 0 === (turn === "Red"));
+  const decisive = outcome === "Red" || outcome === "Yellow" || Boolean(bestScore);
+  const redPercent = decisive ? (redAdvantage ? 100 : 0) : 50;
 
   const play = (file: number) => {
     if (outcome || columns[file]?.length === CONNECT_FOUR_HEIGHT) return;
@@ -92,8 +109,7 @@ export const ConnectFourPage = () => {
   };
   const engineShortcuts: BoardActions = { playBestMove: () => playSolvedMove(0) };
   for (const index of solvedMoves.keys()) {
-    engineShortcuts[`explorerMove${index + 1}` as keyof BoardActions] = () =>
-      playSolvedMove(index);
+    engineShortcuts[`explorerMove${index + 1}` as keyof BoardActions] = () => playSolvedMove(index);
   }
   useBoardActionShortcuts(engineShortcuts);
 
@@ -159,6 +175,11 @@ export const ConnectFourPage = () => {
           aria-label="Connect Four board"
           tabIndex={0}
         >
+          <AnalysisEvaluationBar
+            label={`Connect Four evaluation: ${evaluation}`}
+            percent={redPercent}
+            loading={!outcome && solution.isPending}
+          />
           <div className="connectFourRanks" aria-hidden="true">
             {ranks.map((rank) => (
               <span key={rank}>{rank + 1}</span>
@@ -243,9 +264,9 @@ export const ConnectFourPage = () => {
                 aria-labelledby="connectFour-engine"
               >
                 <div className="connectFourEngineHeader">
-                  <h2 id="connectFour-engine">{outcome ? "Moves" : "Solved moves"}</h2>
+                  <h2 id="connectFour-engine">{outcome ? "Moves" : "Move evaluations"}</h2>
                   {bestScore !== undefined && !outcome ? (
-                    <span>{bestOutcome} with best play</span>
+                    <span>{evaluation} with best play</span>
                   ) : null}
                 </div>
                 {outcome ? null : solution.isError ? (
@@ -260,26 +281,28 @@ export const ConnectFourPage = () => {
                     Loading moves…
                   </p>
                 ) : (
-                  <ol className="connectFourSolvedMoves">
-                    {solvedMoves.map(({ file, score }) => {
+                  <ol className="atomicDbEngineLines connectFourSolvedMoves">
+                    {solvedMoves.map(({ file, score }, index) => {
                       const square = connectFourSquare(file, columns[file]!.length);
-                      const best = score === bestScore;
+                      const label = solvedEvaluation(score, ply);
                       return (
-                        <li key={file}>
+                        <AnalysisEvaluationLine
+                          key={file}
+                          evaluation={label}
+                          mate={score !== 0}
+                          label={`Evaluation ${label}, move ${square}`}
+                        >
                           <button
                             type="button"
-                            className="analysisExplorerMoveButton"
-                            data-best={best || undefined}
+                            className="atomicDbEngineMoveButton first"
                             onClick={() => {
-                              play(file);
+                              playSolvedMove(index);
                               boardRef.current?.focus({ preventScroll: true });
                             }}
                           >
-                            <strong>{square}</strong>
-                            <span>{score > 0 ? "Win" : score < 0 ? "Loss" : "Draw"}</span>
-                            <span>{score > 0 ? `+${score}` : score}</span>
+                            {square}
                           </button>
-                        </li>
+                        </AnalysisEvaluationLine>
                       );
                     })}
                   </ol>

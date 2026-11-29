@@ -1,3 +1,4 @@
+import { AnalysisEvaluationBar, AnalysisEvaluationLine } from "./AnalysisEvaluation";
 import "./AtomicDbEngine.css";
 
 import { faAlignLeft, faArrowsRotate, faGear } from "@fortawesome/free-solid-svg-icons";
@@ -417,48 +418,41 @@ export const AtomicDbEngine = ({
             const evaluation = formatAtomicDbEvaluation(moveEvaluation);
             const displayedLine = lineTokens.map((token) => token.value).join(" ");
             return (
-              <li
+              <AnalysisEvaluationLine
                 key={move.uci}
-                className="atomicDbEngineLine"
-                aria-label={`Evaluation ${evaluation}${support}, line ${displayedLine}`}
+                label={`Evaluation ${evaluation}${support}, line ${displayedLine}`}
+                evaluation={evaluation}
+                mate={moveEvaluation.type === "mate"}
+                depth={depthLabel}
+                depthTitle={depthTitle || undefined}
               >
-                <span
-                  className={`atomicDbEngineScore ${moveEvaluation.type === "mate" ? "mate" : ""}`}
-                >
-                  {evaluation}
-                </span>
-                <span className="atomicDbEngineMove">
-                  {lineTokens.map((token, index) =>
-                    token.type === "moveNumber" ? (
-                      <span className="atomicDbEngineMoveNumber" key={`number-${index}`}>
-                        {token.value}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={`atomicDbEngineMoveButton ${token.ply === 0 ? "first" : ""}`}
-                        disabled={showingPreviousPosition || disabled}
-                        aria-label={`Play variation through ${token.value}`}
-                        key={`move-${token.ply}`}
-                        onPointerEnter={() =>
-                          onHoverMove(token.ply === 0 ? (displayedUcis[0] ?? null) : null)
-                        }
-                        onPointerLeave={() => onHoverMove(null)}
-                        onFocus={() =>
-                          onHoverMove(token.ply === 0 ? (displayedUcis[0] ?? null) : null)
-                        }
-                        onBlur={() => onHoverMove(null)}
-                        onClick={() => onPlayLine(displayedUcis.slice(0, token.ply + 1))}
-                      >
-                        {token.value}
-                      </button>
-                    ),
-                  )}
-                </span>
-                <span className="atomicDbEngineDepth" title={depthTitle || undefined}>
-                  {depthLabel}
-                </span>
-              </li>
+                {lineTokens.map((token, index) =>
+                  token.type === "moveNumber" ? (
+                    <span className="atomicDbEngineMoveNumber" key={`number-${index}`}>
+                      {token.value}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`atomicDbEngineMoveButton ${token.ply === 0 ? "first" : ""}`}
+                      disabled={showingPreviousPosition || disabled}
+                      aria-label={`Play variation through ${token.value}`}
+                      key={`move-${token.ply}`}
+                      onPointerEnter={() =>
+                        onHoverMove(token.ply === 0 ? (displayedUcis[0] ?? null) : null)
+                      }
+                      onPointerLeave={() => onHoverMove(null)}
+                      onFocus={() =>
+                        onHoverMove(token.ply === 0 ? (displayedUcis[0] ?? null) : null)
+                      }
+                      onBlur={() => onHoverMove(null)}
+                      onClick={() => onPlayLine(displayedUcis.slice(0, token.ply + 1))}
+                    >
+                      {token.value}
+                    </button>
+                  ),
+                )}
+              </AnalysisEvaluationLine>
             );
           })}
         </ol>
@@ -494,29 +488,17 @@ export const AtomicDbEvalBar = ({
   const whitePercent = neutral ? 50 : view.whitePercent;
 
   return (
-    <div
-      className={`atomicDbEvalBar ${enabled ? "expanded" : "collapsed"} ${
-        orientation === "black" ? "flipped" : ""
-      } ${displayedStatus === "loading" ? "loading" : ""}`}
-      role={enabled ? "meter" : undefined}
-      aria-hidden={!enabled}
-      aria-label={
-        enabled
-          ? `${sourceLabel} evaluation ${displayedStatus === "loading" ? "loading" : displayedEvaluation}`
-          : undefined
-      }
-      aria-valuemin={enabled ? 0 : undefined}
-      aria-valuemax={enabled ? 100 : undefined}
-      aria-valuenow={enabled ? whitePercent : undefined}
+    <AnalysisEvaluationBar
+      enabled={enabled}
+      flipped={orientation === "black"}
+      loading={displayedStatus === "loading"}
+      label={`${sourceLabel} evaluation ${displayedStatus === "loading" ? "loading" : displayedEvaluation}`}
       title={
-        enabled
-          ? displayedStatus === "loading"
-            ? `Loading ${sourceLabel} evaluation`
-            : `${sourceLabel}: ${displayedEvaluation}`
-          : undefined
+        displayedStatus === "loading"
+          ? `Loading ${sourceLabel} evaluation`
+          : `${sourceLabel}: ${displayedEvaluation}`
       }
-    >
-      <span className="atomicDbEvalWhite" style={{ height: `${whitePercent}%` }} />
-    </div>
+      percent={whitePercent}
+    />
   );
 };
