@@ -1364,12 +1364,30 @@ const BracketTournamentPage = ({
         path={`/tournaments/${bracket.id}`}
       />
 
-      <section className="tournamentPageHero">
-        <div className="tournamentPageHeroCopy">
-          <div className="tournamentHeroTopRow">
-            <Link className="tournamentBackLink" to="/tournaments">
-              All tournaments
-            </Link>
+      <header className="tournamentHeading">
+        <h1>{heading}</h1>
+        {bracket.startDate ||
+        bracket.timeControl ||
+        bracket.hostNames?.length ||
+        bracket.id === "awc2026" ? (
+          <div className="tournamentHeadingDetails">
+            {bracket.startDate ? (
+              <span>{formatCalendarDateRange(bracket.startDate, bracket.endDate)}</span>
+            ) : null}
+            {bracket.timeControl ? (
+              <span className="timeControlValue">
+                {bracket.matchMode ? `${modeLabels[bracket.matchMode]} ` : null}
+                {formatTimeControl(bracket.timeControl)}
+              </span>
+            ) : null}
+            {bracket.hostNames?.length ? (
+              <span>Hosted by {bracket.hostNames.join(" · ")}</span>
+            ) : null}
+            {bracket.id === "awc2026" ? <Link to="/betting">Betting</Link> : null}
+          </div>
+        ) : null}
+        <div className="tournamentHeadingAside">
+          {tournamentYears.length > 1 ? (
             <select
               className="tournamentYearSelect"
               aria-label="Tournament year"
@@ -1390,45 +1408,12 @@ const BracketTournamentPage = ({
                 </option>
               ))}
             </select>
-          </div>
-          <h1>{heading}</h1>
-          {bracket.startDate || bracket.timeControl || bracket.hostNames?.length ? (
-            <div className="tournamentHeroDetails">
-              {bracket.startDate ? (
-                <span className="tournamentStartDate">
-                  {formatCalendarDateRange(bracket.startDate, bracket.endDate)}
-                </span>
-              ) : null}
-              {bracket.timeControl ? (
-                <span className="tournamentTimeControl timeControlValue">
-                  {bracket.matchMode ? `${modeLabels[bracket.matchMode]} ` : null}
-                  {formatTimeControl(bracket.timeControl)}
-                </span>
-              ) : null}
-              {bracket.hostNames?.length ? (
-                <span className="tournamentHosts">Hosted by {bracket.hostNames.join(" · ")}</span>
-              ) : null}
-              {bracket.id === "awc2026" ? (
-                <Link className="tournamentBettingLink" to="/betting">
-                  Betting
-                </Link>
-              ) : null}
-            </div>
+          ) : null}
+          {bracket.trophyAssetPath ? (
+            <img src={appAssetPath(bracket.trophyAssetPath)} alt="" width="56" height="56" />
           ) : null}
         </div>
-        {bracket.trophyAssetPath ? (
-          <img
-            className="tournamentPageTrophy"
-            src={appAssetPath(bracket.trophyAssetPath)}
-            alt=""
-            width="152"
-            height="152"
-            loading="eager"
-            decoding="async"
-            aria-hidden="true"
-          />
-        ) : null}
-      </section>
+      </header>
 
       <div className="tournamentBracketToolbar">
         {bracket.stages.length > 1 || seedEntries.length ? (
