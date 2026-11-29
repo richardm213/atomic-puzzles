@@ -251,17 +251,17 @@
 .xiangqiFiles {
   position: absolute;
   inset-inline: 0;
-  bottom: calc(-1 * var(--space-4));
+  inset-block-start: calc(100% + var(--space-2));
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   pointer-events: none;
   color: var(--color-muted);
   text-align: center;
-  font: 650 var(--text-xs) / 1 var(--font-mono);
+  font: 650 var(--text-sm) / 1.25 var(--font-mono);
 }
 
 .xiangqiPage[data-coordinates="true"] .analysisBoardPanel {
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-6);
 }
 
 .xiangqiPage .atomicDbEvalBar {
