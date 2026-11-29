@@ -64,12 +64,21 @@
 }
 
 .xiangqiPage[data-board-style="neon"] {
-  --xiangqi-board: oklch(31% 0.086 293);
-  --xiangqi-board-edge: oklch(20% 0.062 283);
-  --xiangqi-ink: oklch(76% 0.158 318);
-  --xiangqi-disc: oklch(88% 0.065 223);
-  --xiangqi-red: oklch(39% 0.218 352);
-  --xiangqi-black: oklch(30% 0.122 257);
+  --xiangqi-neon-accent: var(--color-primary);
+  --xiangqi-board: oklch(from var(--xiangqi-neon-accent) 0.3 0.082 h);
+  --xiangqi-board-edge: oklch(from var(--xiangqi-neon-accent) 0.19 0.05 h);
+  --xiangqi-ink: oklch(from var(--xiangqi-neon-accent) 0.81 0.12 h);
+  --xiangqi-disc: oklch(from var(--xiangqi-neon-accent) 0.92 0.034 h);
+}
+
+:root[data-palette="black"] .xiangqiPage[data-board-style="neon"] {
+  --xiangqi-neon-accent: oklch(67% 0.15 195);
+}
+
+.xiangqiPage[data-board-style="neon"] .xiangqiBoard {
+  box-shadow:
+    var(--shadow-panel),
+    0 0 14px color-mix(in srgb, var(--xiangqi-ink) 26%, transparent);
 }
 
 .xiangqiPage[data-board-style="wwii"] {

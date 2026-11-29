@@ -35,7 +35,10 @@ export const xiangqiPieceOptions = {
 
 const xiangqiSchema = z.object({
   board: z.enum(Object.keys(xiangqiBoardOptions) as (keyof typeof xiangqiBoardOptions)[]),
-  pieces: z.enum(Object.keys(xiangqiPieceOptions) as (keyof typeof xiangqiPieceOptions)[]),
+  pieces: z.preprocess(
+    (value) => (value === "neon" ? "traditional" : value),
+    z.enum(Object.keys(xiangqiPieceOptions) as (keyof typeof xiangqiPieceOptions)[]),
+  ),
   coordinates: z.boolean(),
   legalMoves: z.boolean(),
   lastMove: z.boolean(),
@@ -50,7 +53,7 @@ export const defaultConnectFourSettings: z.infer<typeof connectFourSchema> = {
 };
 
 export const defaultXiangqiSettings: z.infer<typeof xiangqiSchema> = {
-  board: "simple",
+  board: "neon",
   pieces: "traditional",
   coordinates: true,
   legalMoves: true,
