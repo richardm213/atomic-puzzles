@@ -20,6 +20,7 @@ import {
   AnalysisWorkspaceLayout,
   AnalysisWorkspacePanel,
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
+import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { useConnectFourSolution } from "./useConnectFourSolution";
@@ -84,6 +85,17 @@ export const ConnectFourPage = () => {
       setHistory({ lines: [...lines, next], lineIndex: lines.length, ply: next.length });
     }
   };
+  const playSolvedMove = (index: number) => {
+    const move = solvedMoves[index];
+    if (outcome || !move) return false;
+    play(move.file);
+  };
+  const engineShortcuts: BoardActions = { playBestMove: () => playSolvedMove(0) };
+  for (const index of solvedMoves.keys()) {
+    engineShortcuts[`explorerMove${index + 1}` as keyof BoardActions] = () =>
+      playSolvedMove(index);
+  }
+  useBoardActionShortcuts(engineShortcuts);
 
   const navigate = useCallback((command: PlaybackCommand) => {
     setHistory((current) => {
@@ -260,7 +272,7 @@ export const ConnectFourPage = () => {
                             data-best={best || undefined}
                             onClick={() => {
                               play(file);
-                              boardRef.current?.focus();
+                              boardRef.current?.focus({ preventScroll: true });
                             }}
                           >
                             <strong>{square}</strong>
