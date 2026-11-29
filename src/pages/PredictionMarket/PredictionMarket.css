@@ -147,7 +147,7 @@
   clip: rect(0, 0, 0, 0);
 }
 
-.predictionTicket form {
+.predictionTicket form:not([hidden]) {
   display: grid;
   gap: 14px;
   margin-top: 0;
@@ -427,7 +427,7 @@
 }
 
 @media (max-height: 720px) {
-  .predictionTicket form {
+  .predictionTicket form:not([hidden]) {
     gap: 6px;
     padding: 8px 14px 12px;
   }

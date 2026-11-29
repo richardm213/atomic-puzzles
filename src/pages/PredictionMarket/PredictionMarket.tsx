@@ -20,6 +20,7 @@ import { PredictionPrice } from "../../components/PredictionTrading/PredictionPr
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
 import { useAuth } from "../../context/AuthContext";
+import { useMarketDeadlineClock } from "../../hooks/useMarketDeadlineClock";
 import { usePredictionOrderSide } from "../../hooks/usePredictionOrderSide";
 import {
   findCurrentTournamentOpponent,
@@ -41,6 +42,7 @@ import {
   formatPredictionShares,
   isPendingPredictionOrder,
   isPredictionPrice,
+  isPredictionTradingOpen,
   placePredictionOrder,
   type PredictionMarketDefinition,
   type PredictionMarketId,
@@ -84,11 +86,12 @@ export const PredictionMarketPage = () => {
     () => new Map(marketStates.map((state) => [state.market.id, state])),
     [marketStates],
   );
+  const deadlines = useMemo(() => marketStates.map(({ market }) => market), [marketStates]);
+  const currentTime = useMarketDeadlineClock(deadlines);
   const pnl = useMemo(
     () => personalMarketPnl(isAuthenticated ? marketGroup : undefined, marketStates, username),
     [isAuthenticated, marketGroup, marketStates, username],
   );
-  const activeMarketIndex = marketDefinitions.findIndex((market) => market.id === activeMarketId);
   const awcBracketQuery = useQuery({
     ...tournamentBracketQueryOptions("awc2026"),
     enabled: isAuthenticated && marketGroup?.id === "awc-2026-champion",
@@ -105,16 +108,20 @@ export const PredictionMarketPage = () => {
 
   useEffect(() => {
     const requestedMarket = marketDefinitions.find((market) => market.id === requestedMarketId);
-    const initialMarketId = requestedMarket?.id ?? marketDefinitions[0]?.id;
-    if (!initialMarketId) return;
-    setActiveMarketId(initialMarketId);
+    setActiveMarketId(requestedMarket?.id ?? "");
     setExpandedMarketId(requestedMarket?.id ?? null);
     setOutcome("yes");
     setSuccessMessage("");
   }, [marketDefinitions, requestedMarketId]);
 
-  const marketState =
-    marketStateById.get(activeMarketId) ?? marketStateById.get(marketDefinitions[0]?.id ?? "");
+  const activeMarketDefinition =
+    marketDefinitions.find((market) => market.id === activeMarketId) ??
+    marketDefinitions.find((market) =>
+      isPredictionTradingOpen(marketStateById.get(market.id)?.market, currentTime),
+    ) ??
+    marketDefinitions[0];
+  const selectedMarketId = activeMarketDefinition?.id ?? "";
+  const marketState = marketStateById.get(selectedMarketId);
   const editingOrders = marketState?.orders.filter(
     (order) => editingOrderIds.includes(order.id) && isPendingPredictionOrder(order),
   );
@@ -146,11 +153,7 @@ export const PredictionMarketPage = () => {
     action,
     sellQuote,
   } = quotePredictionOrder(marketState?.book[outcome], side, price, validQuantity ? quantity : 0);
-  const marketOpen =
-    marketState?.market.status === "open" && Date.parse(marketState.market.closesAt) > Date.now();
-  const marketGroupOpen = marketStates.some(
-    (state) => state.market.status === "open" && Date.parse(state.market.closesAt) > Date.now(),
-  );
+  const marketOpen = isPredictionTradingOpen(marketState?.market, currentTime);
 
   const askPrices = useMemo(() => {
     if (!marketState) return { yes: undefined, no: undefined };
@@ -159,7 +162,6 @@ export const PredictionMarketPage = () => {
       no: marketState.book.no.asks[0]?.priceCents,
     };
   }, [marketState]);
-  const activeMarketDefinition = marketDefinitions[activeMarketIndex] ?? marketDefinitions[0];
   const currentAwcOpponent = findCurrentTournamentOpponent(
     (awcBracketQuery.data?.matches ?? []).map((match) => ({
       p1: match.p1,
@@ -245,10 +247,10 @@ export const PredictionMarketPage = () => {
   const submitOrder = (event: FormEvent) => {
     event.preventDefault();
     setSuccessMessage("");
-    if (!canSubmit || !marketState || Date.parse(marketState.market.closesAt) <= Date.now()) return;
+    if (!canSubmit || !isPredictionTradingOpen(marketState?.market)) return;
     placeMutation.mutate({
       username,
-      marketId: activeMarketId,
+      marketId: selectedMarketId,
       outcome,
       side,
       priceCents: price,
@@ -276,7 +278,7 @@ export const PredictionMarketPage = () => {
 
   const toggleOutcome = (marketId: PredictionMarketId, nextOutcome: PredictionOutcome) => {
     const isOpenSelection =
-      expandedMarketId === marketId && activeMarketId === marketId && outcome === nextOutcome;
+      expandedMarketId === marketId && selectedMarketId === marketId && outcome === nextOutcome;
 
     setActiveMarketId(marketId);
     setExpandedMarketId(isOpenSelection ? null : marketId);
@@ -285,7 +287,7 @@ export const PredictionMarketPage = () => {
   };
 
   const activeMarketPanel =
-    marketState && activeMarketDefinition ? (
+    marketState && activeMarketDefinition && marketOpen ? (
       <section className="predictionBookPanel" aria-labelledby="order-book-title">
         <PredictionOrderBook
           outcome={outcome}
@@ -307,7 +309,8 @@ export const PredictionMarketPage = () => {
     marketState && activeMarketDefinition ? (
       <aside className="predictionTicket" aria-labelledby="order-ticket-title">
         <h2 id="order-ticket-title">Order ticket</h2>
-        <form onSubmit={submitOrder}>
+        {!marketOpen ? <InlineState>Trading is closed for this market.</InlineState> : null}
+        <form onSubmit={submitOrder} hidden={!marketOpen && !placeMutation.error}>
           <PredictionOrderComposer
             definition={activeMarketDefinition}
             idPrefix="prediction-market-order"
@@ -379,7 +382,7 @@ export const PredictionMarketPage = () => {
             </InlineState>
           ) : null}
           {successMessage ? <InlineState kind="success">{successMessage}</InlineState> : null}
-          {isAuthenticated ? (
+          {!marketOpen ? null : isAuthenticated ? (
             <button className="predictionSubmit" type="submit" disabled={!canSubmit}>
               {placeMutation.isPending ? (
                 "Placing order…"
@@ -434,10 +437,13 @@ export const PredictionMarketPage = () => {
             <div className="predictionMarketMeta">
               <PredictionMarketStatus
                 density="comfortable"
-                status={marketGroupOpen ? "open" : "closed"}
+                status={marketOpen ? "open" : "closed"}
               />
               {marketState ? (
-                <span>Closes {formatLocalDateTime(marketState.market.closesAt)}</span>
+                <span>
+                  {marketOpen ? "Closes" : "Closed"}
+                  {formatLocalDateTime(marketState.market.closesAt)}
+                </span>
               ) : null}
               <span>Volume {formatCoinVolume(marketVolume)} coins</span>
               {pnl.total !== null ? <PredictionMarketRoi value={pnl.total} /> : null}
@@ -464,7 +470,8 @@ export const PredictionMarketPage = () => {
                     Market outcomes
                   </h2>
                   <PredictionMarketTable
-                    activeMarketId={activeMarketId}
+                    activeMarketId={selectedMarketId}
+                    currentTime={currentTime}
                     definitions={marketDefinitions}
                     expandedMarketId={expandedMarketId}
                     expandedOutcome={outcome}
@@ -571,7 +578,7 @@ export const PredictionMarketPage = () => {
       </section>
       {editingOrders?.length ? (
         <PredictionOrderEditor
-          marketId={activeMarketId}
+          marketId={selectedMarketId}
           outcome={outcome}
           orders={editingOrders}
           onClose={() => setEditingOrderIds([])}

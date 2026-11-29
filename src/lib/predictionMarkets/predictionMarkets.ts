@@ -489,6 +489,12 @@ const marketStateSchema = z.object({
 export const predictionMarketStateResultSchema = marketStateSchema.shape.result;
 
 export type PredictionMarketState = z.infer<typeof marketStateSchema>["result"];
+
+export const isPredictionTradingOpen = (
+  market: Pick<PredictionMarketState["market"], "status" | "closesAt"> | undefined,
+  now = Date.now(),
+): boolean => market?.status === "open" && Date.parse(market.closesAt) > now;
+
 const marketBookSchema = marketStateSchema.shape.result.pick({
   market: true,
   book: true,

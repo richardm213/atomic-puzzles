@@ -18,6 +18,7 @@ import {
 import { formatCoinVolume } from "../../lib/coins/coinDisplay";
 import {
   formatPredictionChance,
+  isPredictionTradingOpen,
   predictionMarketClinchNote,
   predictionMarketDisplayOutcomes,
   predictionOutcomeCountryCode,
@@ -50,6 +51,7 @@ export const BettingMarketBrowser = ({
   activePredictionDisplayMode,
   activePredictionGroupLoading,
   activePredictionGroupOpen,
+  currentTime,
   winnerPosition,
   selectWinnerPosition,
   activePredictionGroupPnl,
@@ -173,8 +175,7 @@ export const BettingMarketBrowser = ({
               const clinchNote = predictionMarketClinchNote(definition.id);
               const displayOutcomes = predictionMarketDisplayOutcomes(definition.id);
               const sportsbookOutcomes = winnerMarket ? [winnerPosition] : displayOutcomes;
-              const isCompleted = state !== undefined && state.market.status !== "open";
-              if (isCompleted) {
+              if (state && !isPredictionTradingOpen(state.market, currentTime)) {
                 const resolvedOutcome = state.market.outcome ?? "no";
                 const settlementPrice = state.market.settlementPriceCents;
                 const invertChampionOutcome = winnerMarket && winnerPosition === "no";
@@ -292,6 +293,7 @@ export const BettingMarketBrowser = ({
               <PredictionMarketGroupHeader {...groupHeader} />
               <PredictionMarketTable
                 activeMarketId={predictionSelection?.marketId}
+                currentTime={currentTime}
                 definitions={activePredictionGroup.markets}
                 density="compact"
                 expandedMarketId={expandedStrike?.marketId ?? null}

@@ -10,6 +10,7 @@ const requestedMarkets = (
 
 test("Betting categories show active groups and omit retired markets", async ({ page }) => {
   const initialMarketId = "awc-2026-semifinal-jude-3-plus-points";
+  const expiredMarketId = "expired-fixture-strike";
   const bettingRequests: { action: string; marketIds?: string[]; scope?: string }[] = [];
   const groups = [
     ["awc-2026-finals", "AWC 2026 Finals"],
@@ -39,6 +40,12 @@ test("Betting categories show active groups and omit retired markets", async ({ 
     outcome_yes_country_code: null,
     outcome_no_country_code: null,
   }));
+  catalog.unshift({
+    ...catalog[0]!,
+    id: expiredMarketId,
+    display_name: "Expired fixture",
+    display_order: 0,
+  });
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (socket) => socket.close());
   await page.route("**/api/coins", (route) =>
     route.fulfill({ json: { result: { balance: 200, dailyClaimAvailable: false } } }),
@@ -59,7 +66,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
               question: "Will there be Armageddon?",
               resolution_rules: "Official AWC results.",
               resolution_source_url: "https://lichess.org/team/atomic-wc",
-              closes_at: "2099-01-01T00:00:00Z",
+              closes_at: id === expiredMarketId ? "2000-01-01T00:00:00Z" : "2099-01-01T00:00:00Z",
               status: "open",
               outcome: null,
               resolved_at: null,
@@ -183,6 +190,14 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await page.getByRole("link", { name: /Open market/ }).click();
   await expect(page).toHaveURL(/\/betting\/awc-2026-finals$/);
   await expect(page.getByRole("heading", { name: "AWC 2026 Finals", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Order ticket" }).getByRole("button", {
+      name: /(?:Buy|Bid) Yes/,
+    }),
+  ).toBeEnabled();
+  await page.goto(`/betting/awc-2026-finals?market=${expiredMarketId}`);
+  await expect(page.getByText("Trading is closed for this market.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Expired fixture.*%/ })).toHaveCount(0);
   for (const round of [1, 2, 3]) {
     await page.goto(`/betting?market=losers-${round}`);
     await page.getByRole("link", { name: /Open market/ }).click();

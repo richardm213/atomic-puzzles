@@ -9,6 +9,7 @@ import type {
   PredictionOutcome,
 } from "../../lib/predictionMarkets/predictionMarkets";
 import {
+  isPredictionTradingOpen,
   predictionMarketClinchNote,
   predictionMarketDisplayOutcomes,
   predictionOutcomeAbbreviation,
@@ -32,6 +33,7 @@ type OutcomeAvailability = {
 
 type PredictionMarketTableProps = {
   activeMarketId?: PredictionMarketId | null | undefined;
+  currentTime: number;
   density?: "compact" | "comfortable";
   definitions: readonly PredictionMarketDefinition[];
   expandedOutcome?: PredictionOutcome;
@@ -60,6 +62,7 @@ type PredictionMarketTableProps = {
 
 export const PredictionMarketTable = ({
   activeMarketId,
+  currentTime,
   density = "comfortable",
   definitions,
   expandedOutcome = "yes",
@@ -81,7 +84,8 @@ export const PredictionMarketTable = ({
   >
     {sortPredictionMarketsByChance(definitions, states).map((definition) => {
       const state = states.get(definition.id);
-      const isCompleted = state !== undefined && state.market.status !== "open";
+      const isCompleted =
+        state !== undefined && !isPredictionTradingOpen(state.market, currentTime);
       const isExpanded = expandedMarketId === definition.id && !isCompleted;
       const chance = predictionYesChance(definition, state);
       const selectedMarket = activeMarketId === definition.id;

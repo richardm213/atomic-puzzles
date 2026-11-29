@@ -24,6 +24,11 @@ unscheduled players are left alone. New admin orders are also capped at their
 related kickoff, preserving an explicitly earlier expiration. Side bets are linked explicitly
 in `prediction_market_fixture_links`; ordinary match markets are identified by their fixture ID.
 
+Keep the market's trading deadline separate from kickoff. At kickoff the related
+`prediction_admin` quotes expire, and players can still submit orders until the market
+deadline or settlement. A database guard rejects setting an open match market or linked
+prop deadline to its scheduled kickoff.
+
 The deployed bracket and linked countdown page already read `scheduled_at`. The
 worker cannot publish scores, advancement, archived match IDs, tour points, market
 resolutions, payouts, or bettor notifications.

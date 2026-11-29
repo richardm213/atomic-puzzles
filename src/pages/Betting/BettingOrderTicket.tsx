@@ -8,6 +8,7 @@ import { formatCoinValue } from "../../lib/coins/coinDisplay";
 import {
   isPredictionOrderQuantity,
   isPredictionPrice,
+  isPredictionTradingOpen,
   MAX_PREDICTION_ORDER_QUANTITY,
   predictionOutcomeCountryCode,
   predictionSportsbookOutcomeLabel,
@@ -89,8 +90,7 @@ export const BettingOrderTicket = ({
   const fills = validPayout && quote.restingQuantity === 0;
   const insufficientBalance = isAuthenticated && cost > balance;
   const restriction = definition && restrictionFor(definition, outcome, sportsbook ? "buy" : side);
-  const closesAt = Date.parse(state?.market.closesAt ?? "");
-  const open = state?.market.status === "open" && closesAt > currentTime;
+  const open = isPredictionTradingOpen(state?.market, currentTime);
   const canSubmit =
     isAuthenticated &&
     open &&
@@ -103,7 +103,7 @@ export const BettingOrderTicket = ({
     event.preventDefault();
     clearSuccess();
     if (sportsbook) setStakeTouched(true);
-    if (!selection || !canSubmit || closesAt <= Date.now()) return;
+    if (!selection || !canSubmit || !isPredictionTradingOpen(state?.market)) return;
 
     mutation.mutate({
       username,
@@ -136,7 +136,9 @@ export const BettingOrderTicket = ({
         {group && sportsbook ? "Sportsbook bet" : "Bet slip"}
       </h2>
       {group ? (
-        definition && selection ? (
+        definition && selection && state && !open ? (
+          <InlineState>Trading is closed for this market.</InlineState>
+        ) : definition && selection ? (
           <form onSubmit={submit}>
             {sportsbook ? (
               <div className="betSlipSelection">
@@ -211,7 +213,7 @@ export const BettingOrderTicket = ({
                 ) : null}
                 {validStake && validPrice && !validPayout ? (
                   <InlineState kind="error">
-                    A single bet can include up to {MAX_PREDICTION_ORDER_QUANTITY.toLocaleString()}{" "}
+                    A single bet can include up to {MAX_PREDICTION_ORDER_QUANTITY.toLocaleString()}
                     contracts.
                   </InlineState>
                 ) : null}

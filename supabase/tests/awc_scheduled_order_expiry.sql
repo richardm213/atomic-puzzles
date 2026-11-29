@@ -49,6 +49,16 @@ begin
 
   -- Announcing a match changes both sides and each player's championship quotes only.
   update public.tournament_matches set scheduled_at=kickoff where tournament='awc2026' and id='expiry-test';
+  if exists (
+    select 1 from public.prediction_markets
+    where id in ('awc2026-expiry-test', 'awc-expiry-prop') and closes_at <> now()+interval '7 days'
+  ) then raise exception 'Kickoff changed a market trading deadline'; end if;
+  begin
+    update public.prediction_markets set closes_at=kickoff where id='awc-expiry-prop';
+    raise exception 'Expected the trading cutoff to reject kickoff';
+  exception when check_violation then
+    null;
+  end;
   if (select count(*) from public.prediction_orders where id in (-90001,-90002,-90003,-90009) and expires_at=kickoff) <> 4 then
     raise exception 'Schedule failed to synchronize related active quotes'; end if;
   if exists(select 1 from public.prediction_orders where id in (-90004,-90005,-90007) and expires_at is not null)

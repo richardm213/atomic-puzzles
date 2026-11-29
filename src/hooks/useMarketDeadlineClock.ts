@@ -5,7 +5,7 @@ type MarketDeadline = {
   closesAt: string | null;
 };
 
-export const useMarketDeadlineClock = (markets: MarketDeadline[]): number => {
+export const useMarketDeadlineClock = (markets: readonly MarketDeadline[]): number => {
   const [currentTime, setCurrentTime] = useState(() => Date.now());
 
   useEffect(() => {

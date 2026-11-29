@@ -13,6 +13,34 @@ alter table public.prediction_market_fixture_links enable row level security;
 revoke all on public.prediction_market_fixture_links from public, anon, authenticated;
 grant all on public.prediction_market_fixture_links to service_role;
 
+create or replace function public.reject_awc_market_cutoff_at_kickoff()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if new.status = 'open' and exists (
+    select 1 from public.tournament_matches f
+    where f.tournament = 'awc2026' and f.scheduled_at = new.closes_at
+      and f.played_on is null and coalesce(f.match_id, '') = ''
+      and (new.id = 'awc2026-' || f.id or exists (
+        select 1 from public.prediction_market_fixture_links l
+        where l.tournament = f.tournament and l.fixture_id = f.id and l.market_id = new.id
+      ))
+  ) then
+    raise exception 'Use order expiry for AWC kickoff and keep the market trading deadline separate'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace trigger prediction_markets_guard_awc_kickoff
+before insert or update of closes_at on public.prediction_markets
+for each row execute function public.reject_awc_market_cutoff_at_kickoff();
+revoke all on function public.reject_awc_market_cutoff_at_kickoff()
+  from public, anon, authenticated;
+
 drop trigger if exists prediction_orders_cap_awc_champion_expiry on public.prediction_orders;
 drop trigger if exists tournament_matches_refresh_awc_champion_expiry on public.tournament_matches;
 drop function if exists public.cap_awc_champion_admin_quote_expiry();
@@ -118,7 +146,8 @@ select m.id, f.tournament, f.id
 from (values
   ('awc-2026-semifinal-jude-3-plus-points', 'wb-r3-m2'),
   ('awc2026-lb-r3-m1-quasabianth-plus-2', 'lb-r3-m1'),
-  ('awc2026-lb-r3-m1-rechesster-6-0', 'lb-r3-m1')
+  ('awc2026-lb-r3-m1-rechesster-6-0', 'lb-r3-m1'),
+  ('awc2026-lb-r3-m2-rabbier-plus-3', 'lb-r3-m2')
 ) as links(market_id, fixture_id)
 join public.prediction_markets m on m.id = links.market_id
 join public.tournament_matches f on f.tournament = 'awc2026' and f.id = links.fixture_id

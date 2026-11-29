@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { useAuth } from "../../context/AuthContext";
+import { useMarketDeadlineClock } from "../../hooks/useMarketDeadlineClock";
 import { usePersistedState } from "../../hooks/usePersistedState";
 import {
   findCurrentTournamentOpponent,
@@ -32,6 +33,7 @@ import {
   availablePredictionContracts,
   comparePredictionMarketPriority,
   isPendingPredictionOrder,
+  isPredictionTradingOpen,
   placePredictionOrder,
   type PredictionMarketDefinition,
   type PredictionMarketState,
@@ -43,7 +45,6 @@ import {
 } from "../../lib/predictionMarkets/predictionMarkets";
 import { personalMarketPnl } from "./bettingHistoryModel";
 import { useBettingHistory } from "./useBettingHistory";
-import { useMarketDeadlineClock } from "./useMarketDeadlineClock";
 
 type PredictionDisplayMode = "book" | "market";
 type PredictionSelection = { marketId: string; outcome: PredictionOutcome };
@@ -129,10 +130,9 @@ export const useBettingWorkspace = () => {
     ? "market"
     : predictionDisplayMode;
   const activePredictionGroupOpen =
-    activePredictionGroup?.markets.some((definition) => {
-      const state = predictionStateByMarketId.get(definition.id);
-      return state?.market.status === "open" && Date.parse(state.market.closesAt) > currentTime;
-    }) ?? false;
+    activePredictionGroup?.markets.some((definition) =>
+      isPredictionTradingOpen(predictionStateByMarketId.get(definition.id)?.market, currentTime),
+    ) ?? false;
   const activePredictionGroupLoading =
     Boolean(activePredictionGroup) &&
     predictionMarketQuery.isPending &&
@@ -366,6 +366,7 @@ export const useBettingWorkspace = () => {
       activePredictionDisplayMode,
       activePredictionGroupLoading,
       activePredictionGroupOpen,
+      currentTime,
       winnerPosition,
       selectWinnerPosition,
       activePredictionGroupPnl: pnl.total,
