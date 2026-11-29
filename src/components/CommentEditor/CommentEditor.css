@@ -14,7 +14,7 @@
   padding-inline-end: calc(var(--control-height-touch) + var(--space-2));
   border: 1px solid var(--color-border-strong);
   border-radius: 9px;
-  background: var(--color-panel-deep);
+  background: var(--comment-editor-background, var(--color-panel-deep));
   color: var(--color-text);
   font-size: 14px;
   line-height: 1.45;
@@ -28,7 +28,10 @@
 
 :root[data-theme="light"] .commentEditorInput {
   border-color: color-mix(in srgb, var(--color-border-strong) 68%, var(--color-border));
-  background: color-mix(in srgb, var(--color-panel-strong) 94%, var(--color-surface-soft));
+  background: var(
+    --comment-editor-background,
+    color-mix(in srgb, var(--color-panel-strong) 94%, var(--color-surface-soft))
+  );
 }
 
 @media (max-width: 680px) {

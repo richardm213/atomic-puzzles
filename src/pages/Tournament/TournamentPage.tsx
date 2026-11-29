@@ -1,10 +1,10 @@
 import "./TournamentPage.css";
 
-import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarDays, faCheck } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -57,6 +57,7 @@ import {
   CARD_WIDTH,
   clampZoom,
   DEFAULT_STAGE_ZOOM,
+  getAwcDisplayStage,
   getAwcRoundView,
   getRoundSlug,
   getStageRoundShortLabel,
@@ -783,6 +784,7 @@ const TournamentStageSection = ({
   showMatchDates,
   layout,
   zoomLevel,
+  zoomControls,
   startRoundName,
   currentRoundName,
   topSeedMap,
@@ -791,6 +793,7 @@ const TournamentStageSection = ({
   countryMap,
   trophyAssetPath,
   decisiveMatchId,
+  placeTrophyOnSide,
   hideStartRoundControls,
   shouldSuppressMatchClick,
   onStartRoundChange,
@@ -801,6 +804,7 @@ const TournamentStageSection = ({
   showMatchDates: boolean;
   layout: StageLayout;
   zoomLevel: number;
+  zoomControls: ReactNode;
   startRoundName: string;
   currentRoundName: string | undefined;
   topSeedMap: Map<string, number>;
@@ -809,6 +813,7 @@ const TournamentStageSection = ({
   countryMap: Map<string, string>;
   trophyAssetPath: string | undefined;
   decisiveMatchId: string;
+  placeTrophyOnSide: boolean;
   hideStartRoundControls?: boolean;
   shouldSuppressMatchClick: () => boolean;
   onStartRoundChange: (roundName: string) => void;
@@ -819,14 +824,17 @@ const TournamentStageSection = ({
   const startRoundOptions = getStartRoundOptions(stage, currentRoundName, startRoundName);
   const trophyMatchId = trophyAssetPath ? getStageTrophyMatchId(stage, decisiveMatchId) : "";
   const roundRobinGroups = isRoundRobinQualifyingStage(stage) ? buildRoundRobinGroups(stage) : null;
+  const showRoundTabs =
+    !roundRobinGroups && !hideStartRoundControls && startRoundOptions.length > 1;
 
   return (
     <section className="tournamentStageSection" aria-labelledby={`${stage.key}-heading`}>
       <div className="tournamentStageHeader">
         <h2 id={`${stage.key}-heading`}>{stage.label}</h2>
+        {!roundRobinGroups && !showRoundTabs ? zoomControls : null}
       </div>
-      {!roundRobinGroups && !hideStartRoundControls && startRoundOptions.length > 1 ? (
-        <div className="tournamentRoundNavigator" aria-label={`Starting round for ${stage.label}`}>
+      {showRoundTabs ? (
+        <div className="tournamentRoundNavigator">
           <div className="tournamentRoundTabs" role="tablist" aria-label={`${stage.label} rounds`}>
             {startRoundOptions.map((round) => {
               const isSelected = round.roundName === startRoundName;
@@ -846,6 +854,7 @@ const TournamentStageSection = ({
               );
             })}
           </div>
+          {zoomControls}
         </div>
       ) : null}
       {roundRobinGroups ? (
@@ -966,6 +975,10 @@ const TournamentStageSection = ({
           layout={layout}
           zoomLevel={zoomLevel}
           startRoundName={startRoundName}
+          hasSideTrophy={
+            placeTrophyOnSide &&
+            Boolean(layout?.positionedMatches.some((match) => match.id === trophyMatchId))
+          }
           viewport={viewport}
         >
           {layout?.positionedMatches.map((match) => (
@@ -979,7 +992,7 @@ const TournamentStageSection = ({
               countryMap={countryMap}
               trophyAssetPath={trophyAssetPath}
               showTrophy={match.id === trophyMatchId}
-              placeTrophyOnSide={startRoundName === "Semifinals" || startRoundName === "Finals"}
+              placeTrophyOnSide={placeTrophyOnSide}
               shouldSuppressClick={shouldSuppressMatchClick}
               loserSources={loserSourcesByMatchId.get(match.id) ?? []}
             />
@@ -1011,7 +1024,10 @@ const BracketTournamentPage = ({
     enabled: Boolean(tournamentId),
     refetchInterval: tournamentId === "awc2026" ? AWC_BRACKET_REFRESH_MS : false,
   });
-  const bracket: TournamentBracket | null = bracketQuery.data ?? null;
+  const bracket = useMemo(() => {
+    const data = bracketQuery.data ?? null;
+    return data?.id === "awc2026" ? { ...data, stages: data.stages.map(getAwcDisplayStage) } : data;
+  }, [bracketQuery.data]);
   const bracketLoading = bracketQuery.isPending;
   const bracketError =
     !bracket && bracketQuery.error
@@ -1021,11 +1037,11 @@ const BracketTournamentPage = ({
   const [activeStageKey, setActiveStageKey] = useState<string>("main");
   const viewport = useTournamentBracketViewport();
   const { scrollerRefs, syncRoundHeaderTrack } = viewport;
-  const restoredViewKeyRef = useRef<string | null>(null);
+  const restoredViewRef = useRef<{ tournamentId: string; tab: string | undefined } | null>(null);
   const previousStartRoundsRef = useRef<Record<string, string>>({});
   const pendingRestoreRef = useRef<{
     scrollPositions: Record<string, { left?: number; top?: number }>;
-    pageScrollY: number;
+    pageScrollY: number | undefined;
   } | null>(null);
 
   const awcRoundViews = useMemo(
@@ -1088,9 +1104,10 @@ const BracketTournamentPage = ({
   useEffect(() => {
     if (!bracket) return;
 
-    const viewKey = `${bracket.id}:${tournamentTab ?? ""}`;
-    if (restoredViewKeyRef.current === viewKey) return;
-    restoredViewKeyRef.current = viewKey;
+    const previousView = restoredViewRef.current;
+    const isSameTournament = previousView?.tournamentId === bracket.id;
+    if (isSameTournament && previousView.tab === tournamentTab) return;
+    restoredViewRef.current = { tournamentId: bracket.id, tab: tournamentTab };
 
     const savedView = readSavedTournamentView(bracket.id);
     const availableStageKeys = new Set((bracket.stages || []).map((stage) => stage.key));
@@ -1118,7 +1135,8 @@ const BracketTournamentPage = ({
               ([key]) => savedView.startRounds?.[key] === displayedStartRounds[key],
             ),
           ),
-          pageScrollY: Number(savedView.pageScrollY) || 0,
+          // Tab switches restore bracket scroll; opening a tournament also restores window scroll.
+          pageScrollY: isSameTournament ? undefined : Number(savedView.pageScrollY) || 0,
         }
       : null;
 
@@ -1132,6 +1150,7 @@ const BracketTournamentPage = ({
         search: { round: tournamentRound },
         hash: true,
         replace: true,
+        resetScroll: false,
       });
     }
   }, [bracket, displayedStartRounds, navigate, tournamentRound, tournamentTab]);
@@ -1161,11 +1180,9 @@ const BracketTournamentPage = ({
         syncRoundHeaderTrack(stageKey, scroller.scrollLeft);
       });
 
-      window.scrollTo({
-        top: pendingRestore.pageScrollY || 0,
-        left: 0,
-        behavior: "auto",
-      });
+      if (pendingRestore.pageScrollY !== undefined) {
+        window.scrollTo({ top: pendingRestore.pageScrollY, left: 0, behavior: "auto" });
+      }
 
       pendingRestoreRef.current = null;
     });
@@ -1230,7 +1247,11 @@ const BracketTournamentPage = ({
         (left, right) => left.seed - right.seed || left.playerName.localeCompare(right.playerName),
       );
   }, [bracket]);
-  const decisiveMatchId = useMemo(() => getTournamentDecisiveMatch(bracket)?.id || "", [bracket]);
+  // The AWC trophy marks the end of the active draw even while its last final is unplayed.
+  const decisiveMatchId = useMemo(
+    () => (bracket?.id === "awc2026" ? "" : (getTournamentDecisiveMatch(bracket)?.id ?? "")),
+    [bracket],
+  );
   const visibleStages = useMemo(
     () => bracket?.stages?.filter((stage) => stage.key === activeStageKey) || [],
     [bracket, activeStageKey],
@@ -1262,6 +1283,7 @@ const BracketTournamentPage = ({
         tournamentTab: stageKey,
       },
       search: {},
+      resetScroll: false,
     });
 
     // The view-state effect cleans up after the tab change; persist afterward so its
@@ -1304,6 +1326,7 @@ const BracketTournamentPage = ({
       resetScroll: false,
       hashScrollIntoView: false,
     });
+    commentsSection.focus({ preventScroll: true });
     commentsSection.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "start",
@@ -1438,34 +1461,24 @@ const BracketTournamentPage = ({
             ) : null}
           </div>
         ) : null}
-        <div className="tournamentBracketControls">
-          {activeStage && !isRoundRobinQualifyingStage(activeStage) ? (
-            <TournamentZoomControls
-              stageLabel={activeStage.label}
-              zoomLevel={clampZoom(zoomLevels[activeStage.key] || DEFAULT_STAGE_ZOOM)}
-              onZoomOut={() => updateStageZoom(activeStage.key, -1)}
-              onZoomReset={() => resetStageZoom(activeStage.key)}
-              onZoomIn={() => updateStageZoom(activeStage.key, 1)}
-            />
+        <div className="tournamentBracketOptions">
+          {activeStage ? (
+            <button
+              type="button"
+              className="tournamentDateSetting"
+              aria-pressed={showMatchDates}
+              onClick={() => setShowMatchDates((current) => !current)}
+            >
+              <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" />
+              Show dates
+            </button>
           ) : null}
-          <div className="tournamentBracketOptions">
-            {activeStage ? (
-              <label className="tournamentDateSetting">
-                <input
-                  type="checkbox"
-                  checked={showMatchDates}
-                  onChange={(event) => setShowMatchDates(event.target.checked)}
-                />
-                Show dates
-              </label>
-            ) : null}
-            <CommunityCommentsLink
-              target={{ type: "tournament", id: bracket.id }}
-              className="tournamentCommentsLink"
-              href="#tournament-comments"
-              onClick={scrollToComments}
-            />
-          </div>
+          <CommunityCommentsLink
+            target={{ type: "tournament", id: bracket.id }}
+            className="tournamentCommentsLink"
+            href="#tournament-comments"
+            onClick={scrollToComments}
+          />
         </div>
       </div>
 
@@ -1481,6 +1494,15 @@ const BracketTournamentPage = ({
               showMatchDates={showMatchDates}
               layout={stageLayouts.get(stage.key)}
               zoomLevel={zoomLevel}
+              zoomControls={
+                <TournamentZoomControls
+                  stageLabel={stage.label}
+                  zoomLevel={zoomLevel}
+                  onZoomOut={() => updateStageZoom(stage.key, -1)}
+                  onZoomReset={() => resetStageZoom(stage.key)}
+                  onZoomIn={() => updateStageZoom(stage.key, 1)}
+                />
+              }
               startRoundName={startRoundName}
               currentRoundName={awcRoundViews.get(stage.key)?.currentRound}
               topSeedMap={topSeedMap}
@@ -1489,6 +1511,11 @@ const BracketTournamentPage = ({
               countryMap={countryMap}
               trophyAssetPath={bracket.trophyAssetPath}
               decisiveMatchId={decisiveMatchId}
+              placeTrophyOnSide={
+                bracket.id === "awc2026" ||
+                startRoundName === "Semifinals" ||
+                startRoundName === "Finals"
+              }
               hideStartRoundControls={Boolean(bracket.hideStartRoundControls)}
               shouldSuppressMatchClick={viewport.shouldSuppressMatchClick}
               onStartRoundChange={(roundName) => setStageStartRound(stage.key, roundName)}
@@ -1502,8 +1529,12 @@ const BracketTournamentPage = ({
         ) : null}
       </div>
 
-      <div id="tournament-comments" className="tournamentCommentsSection">
-        <CommunityDiscussion target={{ type: "tournament", id: bracket.id }} />
+      <div
+        id="tournament-comments"
+        className="tournamentCommentsSection tournamentBracketDiscussion"
+        tabIndex={-1}
+      >
+        <CommunityDiscussion target={{ type: "tournament", id: bracket.id }} heading="Comments" />
       </div>
     </div>
   );

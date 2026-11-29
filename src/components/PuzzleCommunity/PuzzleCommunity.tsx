@@ -9,7 +9,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
 
@@ -49,6 +49,7 @@ type PuzzleCommunityProps = {
 
 type CommunityDiscussionProps = {
   target: CommunityTarget;
+  heading?: string;
   voteTargetId?: string;
   deferUntilVisible?: boolean;
   allowCommentVotes?: boolean;
@@ -83,10 +84,12 @@ const applyVote = (
 
 export const CommunityDiscussion = ({
   target,
+  heading,
   voteTargetId,
   deferUntilVisible = false,
   allowCommentVotes = true,
 }: CommunityDiscussionProps) => {
+  const headingId = useId();
   const targetType = target.type;
   const targetId = target.id;
   const targetContext = target.context;
@@ -664,6 +667,24 @@ export const CommunityDiscussion = ({
   if (!target.id) return null;
   const data = community ?? emptyCommunity(target);
   const rootComments = childrenByParent.get(null) ?? [];
+  const commentSortControls =
+    target.type === "tournament" && allowCommentVotes && data.comments.length > 0 ? (
+      <div className="puzzleCommentSort">
+        <span>Sort by</span>
+        <div role="group" aria-label="Sort comments">
+          {(["recent", "top"] as const).map((sort) => (
+            <button
+              key={sort}
+              type="button"
+              aria-pressed={commentSort === sort}
+              onClick={() => setCommentSort(sort)}
+            >
+              {sort === "recent" ? "Recent" : "Top"}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null;
   const puzzleVoteControls =
     target.type === "puzzle" && data.counts ? (
       <div className="puzzleVotePrompt">
@@ -703,30 +724,21 @@ export const CommunityDiscussion = ({
         ref={communityRef}
         id={`${target.type}-community`}
         className="puzzleCommunity"
-        aria-label="Comments"
+        aria-label={heading ? undefined : "Comments"}
+        aria-labelledby={heading ? headingId : undefined}
       >
+        {heading ? (
+          <header className="puzzleCommunityHeader">
+            <h2 id={headingId}>{heading}</h2>
+            {commentSortControls}
+          </header>
+        ) : null}
         {target.type === "profile" ? (
           <ProfileReactions key={target.id} username={target.id} />
         ) : null}
         {!replyingTo ? renderCommentComposer(false) : null}
 
-        {target.type === "tournament" && allowCommentVotes && data.comments.length > 0 ? (
-          <div className="puzzleCommentSort">
-            <span>Sort by</span>
-            <div role="group" aria-label="Sort comments">
-              {(["recent", "top"] as const).map((sort) => (
-                <button
-                  key={sort}
-                  type="button"
-                  aria-pressed={commentSort === sort}
-                  onClick={() => setCommentSort(sort)}
-                >
-                  {sort === "recent" ? "Recent" : "Top"}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        {heading ? null : commentSortControls}
 
         {error ? (
           <p className="puzzleCommunityError" role="alert">

@@ -25,7 +25,8 @@
 
 .tournamentPageHeroCopy,
 .tournamentStageSection,
-.tournamentSeedsSection {
+.tournamentSeedsSection,
+.tournamentBracketDiscussion {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-panel);
@@ -83,41 +84,48 @@
   flex-wrap: wrap;
 }
 
-.tournamentCommentsLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 6px 9px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-subtle);
-  font-size: 0.8rem;
-  font-weight: 650;
-  text-decoration: none;
-  transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.tournamentCommentsLink:hover,
-.tournamentCommentsLink:focus-visible {
-  border-color: color-mix(in srgb, var(--tournament-gold) 26%, var(--color-border));
-  background: var(--color-panel-strong);
-  color: var(--color-heading);
-  outline: 2px solid var(--color-primary-ring);
-  outline-offset: 2px;
-}
-
-.tournamentCommentsLink svg {
-  color: currentColor;
-}
-
 .tournamentCommentsSection {
   min-width: 0;
   scroll-margin-top: 18px;
+}
+
+.tournamentBracketDiscussion {
+  --comment-editor-background: var(--color-panel-strong);
+  margin-block-start: calc(-1 * var(--space-2));
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  scroll-margin-top: calc(var(--nav-height) + var(--space-3));
+}
+
+.tournamentBracketDiscussion > .puzzleCommunity {
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+}
+
+.tournamentBracketDiscussion .puzzleCommunityHeader {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tournamentBracketDiscussion .puzzleCommunity > .puzzleCommentComposer {
+  --comment-editor-background: transparent;
+  gap: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-panel-strong);
+}
+
+.tournamentBracketDiscussion
+  .puzzleCommunity
+  > .puzzleCommentComposer
+  .commentEditorInput:not(:focus) {
+  border-color: transparent;
+}
+
+.tournamentBracketDiscussion .puzzleCommunity > .puzzleCommentComposer .commentComposerActions {
+  padding: var(--space-1) var(--space-2);
 }
 
 .tournamentYearSelect {
@@ -775,59 +783,57 @@ a.tournamentGroupHistoryChip:focus-visible {
 }
 
 .tournamentBracketToolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-.tournamentBracketControls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-3);
 }
 
 .tournamentBracketOptions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   margin-inline-start: auto;
 }
 
-.tournamentDateSetting {
+.tournamentBracketOptions,
+.tournamentStageToggle {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-panel-strong);
+}
+
+.tournamentDateSetting,
+.tournamentCommentsLink {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding-inline: var(--space-2);
+  min-height: 40px;
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-}
-
-.tournamentDateSetting input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--color-primary);
-}
-
-.tournamentDateSetting input:focus-visible {
-  outline: 3px solid var(--color-primary-ring);
-  outline-offset: 2px;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .tournamentStageToggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
   width: fit-content;
+  min-width: 0;
   max-width: 100%;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-panel-strong);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -849,17 +855,23 @@ a.tournamentGroupHistoryChip:focus-visible {
     box-shadow 160ms ease;
 }
 
-.tournamentStageToggleButton.isActive {
-  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-panel));
+:is(.tournamentStageToggleButton, .tournamentDateSetting, .tournamentCommentsLink):is(
+  :hover,
+  :focus-visible
+) {
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-panel));
   color: var(--color-heading);
 }
 
-.tournamentStageToggleButton:hover,
-.tournamentStageToggleButton:focus-visible {
-  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-panel));
-  color: var(--color-heading);
+:is(.tournamentStageToggleButton, .tournamentDateSetting, .tournamentCommentsLink):focus-visible {
   outline: 2px solid var(--color-primary-ring);
   outline-offset: 1px;
+}
+
+.tournamentStageToggleButton.isActive,
+.tournamentDateSetting[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-panel));
+  color: var(--color-heading);
 }
 
 .tournamentStageSection {
@@ -877,6 +889,14 @@ a.tournamentGroupHistoryChip:focus-visible {
   margin-bottom: 10px;
 }
 
+.tournamentStageHeader,
+.tournamentRoundNavigator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .tournamentStageHeader h2 {
   font-size: clamp(1.2rem, 2vw, 1.65rem);
   line-height: 1.05;
@@ -886,10 +906,7 @@ a.tournamentGroupHistoryChip:focus-visible {
 }
 
 .tournamentRoundNavigator {
-  display: flex;
-  align-items: center;
   margin: 0 0 14px;
-  max-width: 100%;
 }
 
 .tournamentRoundTabs {
@@ -900,7 +917,7 @@ a.tournamentGroupHistoryChip:focus-visible {
   max-width: 100%;
   padding: 4px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   border: 1px solid color-mix(in srgb, var(--color-primary) 16%, var(--color-border));
   border-radius: 8px;
   background: var(--color-panel-strong);
@@ -998,7 +1015,7 @@ a.tournamentGroupHistoryChip:focus-visible {
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   touch-action: pan-x pan-y;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
@@ -1020,6 +1037,10 @@ a.tournamentGroupHistoryChip:focus-visible {
 
 .tournamentRoundsScroller.isDragging {
   cursor: grabbing;
+}
+
+.tournamentDrawViewport:has(> .tournamentRoundsScroller:focus-visible) {
+  outline: 2px solid var(--color-primary-ring);
 }
 
 .tournamentRoundsScroller.isDragging .tournamentMatchCardTree,
@@ -1370,17 +1391,43 @@ a.tournamentGroupHistoryChip:focus-visible {
       max(22px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   }
 
+  .tournamentStageToggle {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .tournamentStageToggle:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .tournamentStageToggleButton {
+    flex-grow: 1;
     min-height: 44px;
     padding-inline: var(--space-2);
   }
 
+  .tournamentBracketOptions {
+    margin-inline-start: 0;
+  }
+
+  .tournamentBracketOptions:has(.tournamentDateSetting) {
+    width: 100%;
+  }
+
+  .tournamentDateSetting,
   .tournamentCommentsLink {
-    min-height: 44px;
+    flex-grow: 1;
+    justify-content: center;
+    min-height: var(--control-height-touch);
   }
 
   .tournamentStageSection {
     padding: 16px 12px 10px;
+  }
+
+  .tournamentBracketDiscussion {
+    padding: var(--space-4) var(--space-3);
   }
 
   .tournamentSeedsSection {
@@ -1399,24 +1446,25 @@ a.tournamentGroupHistoryChip:focus-visible {
     padding-inline: 0;
   }
 
-  .tournamentStageHeader {
-    gap: 12px;
-  }
-
   .tournamentRoundNavigator {
     margin-bottom: 12px;
   }
 
-  .tournamentRoundTabs {
-    width: 100%;
-  }
-
   .tournamentRoundTab {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .tournamentZoomButton,
   .tournamentZoomValue {
-    min-height: 40px;
+    min-height: 44px;
+  }
+
+  .tournamentZoomButton {
+    min-width: 44px;
+  }
+
+  .tournamentZoomValue {
+    min-width: 0;
+    padding-inline: var(--space-2);
   }
 }

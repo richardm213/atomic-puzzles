@@ -4,8 +4,10 @@ import {
   buildStageTreeLayout,
   buildStartRoundState,
   DEFAULT_STAGE_ZOOM,
+  getAwcDisplayStage,
   getAwcRoundView,
   getStageRoundShortLabel,
+  getStageTrophyMatchId,
   getStartRoundOptions,
   getVisibleRounds,
   stepStageZoom,
@@ -140,7 +142,7 @@ describe("bracket layout", () => {
   });
 
   it("follows a grand final reset only if the losers-bracket finalist wins the first set", () => {
-    const grandFinal = { ...match("grand-final"), s1: 6, s2: 4 };
+    const grandFinal = match("grand-final", "reset");
     const awc = {
       ...stage,
       rounds: [
@@ -148,19 +150,37 @@ describe("bracket layout", () => {
         { roundName: "Grand Final Reset", matches: [match("reset")] },
       ],
     };
-    expect(getAwcRoundView(awc)).toEqual({
-      currentRound: "Grand Final",
-      startRound: "Grand Final",
-    });
+    for (const scores of [
+      { s1: 0, s2: 0 },
+      { s1: 6, s2: 4 },
+    ]) {
+      Object.assign(grandFinal, scores);
+      const displayed = getAwcDisplayStage(awc);
+      expect(getAwcRoundView(displayed)).toEqual({
+        currentRound: "Grand Final",
+        startRound: "Grand Final",
+      });
+      expect(
+        buildStageTreeLayout(displayed, "Grand Final Reset")?.rounds.map(
+          ({ roundName }) => roundName,
+        ),
+      ).toEqual(["Grand Final"]);
+      expect(getStageTrophyMatchId(displayed, "")).toBe("grand-final");
+    }
     grandFinal.s2 = 7;
-    const { currentRound, startRound } = getAwcRoundView(awc);
+    const displayed = getAwcDisplayStage(awc);
+    const { currentRound, startRound } = getAwcRoundView(displayed);
     expect({ currentRound, startRound }).toEqual({
       currentRound: "Grand Final Reset",
       startRound: "Grand Final",
     });
     expect(
-      getStartRoundOptions(awc, currentRound, startRound).map((round) => round.roundName),
+      getStartRoundOptions(displayed, currentRound, startRound).map((round) => round.roundName),
     ).toEqual(["Grand Final", "Grand Final Reset"]);
+    expect(
+      buildStageTreeLayout(displayed, startRound)?.positionedMatches.map(({ id }) => id),
+    ).toEqual(["grand-final", "reset"]);
+    expect(getStageTrophyMatchId(displayed, "")).toBe("reset");
   });
 
   it("labels a single qualifying round Q1 instead of Q2", () => {

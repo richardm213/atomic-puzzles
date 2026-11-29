@@ -86,13 +86,18 @@ const isDecidedMatch = (match: TournamentMatch): boolean =>
   isTournamentByeMatch(match) ||
   Boolean(match.p1 && match.p2 && (match.s1 > match.s2 || match.s2 > match.s1));
 
-export const getAwcRoundView = (stage: TournamentBracketStage) => {
+export const getAwcDisplayStage = (stage: TournamentBracketStage): TournamentBracketStage => {
+  if (stage.key !== "main") return stage;
   const grandFinal = stage.rounds.find((round) => round.roundName === "Grand Final")?.matches[0];
   // The first Grand Final only forces a reset if the losers-bracket finalist (p2) wins.
-  const resetRequired = Boolean(grandFinal && grandFinal.s2 > grandFinal.s1);
-  const rounds = stage.rounds.filter(
-    (round) => round.roundName !== "Grand Final Reset" || resetRequired,
-  );
+  if (grandFinal && grandFinal.s2 > grandFinal.s1) return stage;
+  return {
+    ...stage,
+    rounds: stage.rounds.filter((round) => round.roundName !== "Grand Final Reset"),
+  };
+};
+
+export const getAwcRoundView = ({ rounds }: TournamentBracketStage) => {
   const unfinishedIndex = rounds.findIndex((round) =>
     round.matches.some((match) => !isDecidedMatch(match)),
   );

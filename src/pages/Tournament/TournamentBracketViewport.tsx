@@ -17,6 +17,7 @@ export const TournamentBracketViewport = ({
   layout,
   zoomLevel,
   startRoundName,
+  hasSideTrophy,
   viewport,
   children,
 }: {
@@ -24,6 +25,7 @@ export const TournamentBracketViewport = ({
   layout: StageLayout;
   zoomLevel: number;
   startRoundName: string;
+  hasSideTrophy: boolean;
   viewport: ReturnType<typeof useTournamentBracketViewport>;
   children: ReactNode;
 }) => (
@@ -62,12 +64,12 @@ export const TournamentBracketViewport = ({
         </div>
       </div>
     ) : null}
-    <div
-      className="tournamentDrawViewport"
-      aria-label={`${stage.label} draw starting at ${startRoundName}`}
-    >
+    <div className="tournamentDrawViewport">
       <div
         className={`tournamentRoundsScroller${viewport.draggingStage === stage.key ? " isDragging" : ""}${stage.key === "main" ? " isMainBracket" : ""}`}
+        role="region"
+        aria-label={`${stage.label} draw starting at ${startRoundName}`}
+        tabIndex={layout ? 0 : undefined}
         ref={(node) => viewport.setScrollerRef(stage.key, node)}
         onPointerDown={(event) => viewport.handleScrollerPointerDown(stage.key, event)}
         onPointerMove={viewport.handleScrollerPointerMove}
@@ -80,7 +82,7 @@ export const TournamentBracketViewport = ({
           <div
             className="tournamentTreeBoardViewport"
             style={{
-              width: `${layout.width * zoomLevel}px`,
+              width: `${(layout.width + (hasSideTrophy ? CARD_WIDTH / 2 : 0)) * zoomLevel}px`,
               height: `${layout.height * zoomLevel}px`,
             }}
           >
