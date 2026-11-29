@@ -193,14 +193,6 @@ export const compareTournamentStartDates = (
 
 const PLAYER_COUNTRIES_SELECT_COLUMNS = "player_name,country_code";
 const TOURNAMENT_SEEDS_SELECT_COLUMNS = "tournament,player_name,seed";
-const TOURNAMENT_CATALOG_WITH_DATES_SELECT_COLUMNS =
-  "id,series_key,series_name,title,heading_title,year,start_date,end_date,status,match_mode,time_control,host_names,hide_start_round_controls,default_main_bracket_start_round,complete_main_bracket_from_round,trophy_asset_path,show_champion,display_order,home_feature_order";
-const TOURNAMENT_CATALOG_WITHOUT_HOSTS_SELECT_COLUMNS =
-  "id,series_key,series_name,title,heading_title,year,start_date,end_date,status,match_mode,time_control,hide_start_round_controls,default_main_bracket_start_round,complete_main_bracket_from_round,trophy_asset_path,show_champion,display_order,home_feature_order";
-const TOURNAMENT_CATALOG_START_DATE_SELECT_COLUMNS =
-  "id,series_key,series_name,title,heading_title,year,start_date,status,match_mode,hide_start_round_controls,default_main_bracket_start_round,complete_main_bracket_from_round,trophy_asset_path,show_champion,display_order,home_feature_order";
-const TOURNAMENT_CATALOG_LEGACY_SELECT_COLUMNS =
-  "id,series_key,series_name,title,heading_title,year,status,match_mode,hide_start_round_controls,default_main_bracket_start_round,complete_main_bracket_from_round,trophy_asset_path,show_champion,display_order,home_feature_order";
 
 // Keeps host attribution visible during a rolling deploy and documents the verified legacy hosts.
 const tournamentHostFallbacks: Readonly<Record<string, readonly string[]>> = {
@@ -1030,40 +1022,16 @@ const fetchTournamentSeedMap = async (tournamentId: string): Promise<Record<stri
 
 export const fetchTournamentCatalog = async (): Promise<TournamentMeta[]> =>
   cachedRequest(tournamentCatalogCache, ["tournamentCatalog"], async () => {
-    const buildQuery = (columns: string) =>
+    // The normalizer handles optional fields absent from the public catalog schema.
+    const rows = await loadSupabaseRows<TournamentMetaRowFromDb>(
+      TOURNAMENT_CATALOG_TABLE,
       getSupabaseClient()
         .from(TOURNAMENT_CATALOG_TABLE)
-        .select(columns)
+        .select("*")
         .order("year", { ascending: false })
         .order("display_order", { ascending: true })
-        .order("id", { ascending: true });
-
-    let rows: TournamentMetaRowFromDb[] = [];
-    // Start with the columns present across every deployed catalog version. Optional values such
-    // as time_control are filled from the verified fallback map without a failed discovery request.
-    const selectColumns = [
-      TOURNAMENT_CATALOG_WITH_DATES_SELECT_COLUMNS,
-      TOURNAMENT_CATALOG_WITHOUT_HOSTS_SELECT_COLUMNS,
-      TOURNAMENT_CATALOG_START_DATE_SELECT_COLUMNS,
-      TOURNAMENT_CATALOG_LEGACY_SELECT_COLUMNS,
-    ];
-
-    for (const [index, columns] of selectColumns.entries()) {
-      try {
-        rows = await loadSupabaseRows<TournamentMetaRowFromDb>(
-          TOURNAMENT_CATALOG_TABLE,
-          buildQuery(columns),
-        );
-        break;
-      } catch (error) {
-        const isMissingRollingDeployColumn =
-          error instanceof Error &&
-          ["host_names", "time_control", "end_date", "start_date"].some((column) =>
-            error.message.includes(column),
-          );
-        if (!isMissingRollingDeployColumn || index === selectColumns.length - 1) throw error;
-      }
-    }
+        .order("id", { ascending: true }),
+    );
 
     return rows
       .map(normalizeTournamentMetaRow)

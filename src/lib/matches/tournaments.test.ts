@@ -589,6 +589,7 @@ describe("main bracket completion", () => {
 
 describe("tournament data sources in development", () => {
   it("loads public bracket data and scopes player history to the requested names", async () => {
+    const catalogSelect = vi.fn();
     const rowsByTable: Record<string, unknown[]> = {
       tournament_catalog: [
         {
@@ -617,7 +618,7 @@ describe("tournament data sources in development", () => {
       const query = Object.assign(
         Promise.resolve({ data: rowsByTable[table] ?? [], error: null }),
         {
-          select: vi.fn(),
+          select: table === "tournament_catalog" ? catalogSelect : vi.fn(),
           eq: vi.fn(),
           in: vi.fn(),
           order: vi.fn(),
@@ -649,6 +650,7 @@ describe("tournament data sources in development", () => {
         "database-cup",
       );
       expect((await getTournamentMatchLocation("remote-match"))?.match.id).toBe("database-final");
+      expect(catalogSelect.mock.calls).toEqual([["*"]]);
       expect(sourceMocks.from.mock.calls.map(([table]) => table)).toEqual(
         expect.arrayContaining(["tournament_matches", "tournament_seeds", "player_countries"]),
       );

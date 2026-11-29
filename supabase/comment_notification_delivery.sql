@@ -22,4 +22,11 @@ begin
       ||' and feature_path ~ ''^/[A-Za-z0-9_@%-][A-Za-z0-9_@%./-]*#comment-[0-9]+$''))';
   end if;
 end $$;
+
+-- The community service inserts comment notifications through PostgREST.
+grant insert (
+  recipient_username, actor_username, notification_type, puzzle_id,
+  comment_id, feature_key, feature_path
+) on table public.notifications to service_role;
+
 commit;
