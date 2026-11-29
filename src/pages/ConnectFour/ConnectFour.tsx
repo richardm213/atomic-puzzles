@@ -300,7 +300,6 @@ export const ConnectFourPage = () => {
                   onLineCountChange={engine.setLineCount}
                   moveArrows={{ enabled: engine.showMoveArrows, onChange: engine.setMoveArrows }}
                   evaluation={outcome || bestScore !== undefined ? evaluation : null}
-                  source="Connect Four solver"
                 />
                 {outcome || !engine.enabled ? null : solution.isError ? (
                   <div className="connectFourSolverMessage">

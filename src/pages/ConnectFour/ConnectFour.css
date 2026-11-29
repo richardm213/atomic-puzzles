@@ -175,13 +175,7 @@
 }
 
 .connectFourSolvedMoves .atomicDbEngineLine {
-  grid-template-columns: 11ch minmax(0, 1fr) 0;
-}
-
-.connectFourSolvedMoves .atomicDbEngineScore.mate {
-  width: auto;
-  text-align: left;
-  white-space: nowrap;
+  grid-template-columns: minmax(38px, max-content) minmax(0, 1fr) 0;
 }
 
 .connectFourBoard .atomicDbEvalBar {

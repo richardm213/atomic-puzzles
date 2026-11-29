@@ -11,6 +11,9 @@ export const formatSignedDecimal = (value: number | null): string => {
   return String(rounded);
 };
 
+export const formatMateScore = (value: number): string =>
+  `${value < 0 ? "-" : ""}#${Math.abs(value)}`;
+
 export const formatElapsedDuration = (milliseconds: number): string => {
   const totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000);
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;

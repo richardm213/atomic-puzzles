@@ -25,13 +25,11 @@ it("distinguishes a full column from a drawn move", () => {
   expect(solve("111111")).toEqual([null, -2, 0, 1, -2, 0, -2]);
 });
 
-it("counts the winning side's remaining drops from either side of the position", () => {
-  const winningPosition = "121212";
-  const losingPosition = "12121";
-  expect(formatConnectFourEvaluation(solve(winningPosition)[0]!, winningPosition.length)).toBe(
-    "Mate in 1",
-  );
-  expect(formatConnectFourEvaluation(solve(losingPosition)[1]!, losingPosition.length)).toBe(
-    "Mated in 1",
-  );
+it("shows mate distance from Red's perspective regardless of whose turn it is", () => {
+  const redToWin = "121212";
+  const yellowToLose = "12121";
+  const yellowToWin = "1212323";
+  expect(formatConnectFourEvaluation(solve(redToWin)[0]!, redToWin.length)).toBe("#1");
+  expect(formatConnectFourEvaluation(solve(yellowToLose)[1]!, yellowToLose.length)).toBe("#1");
+  expect(formatConnectFourEvaluation(solve(yellowToWin)[1]!, yellowToWin.length)).toBe("-#1");
 });

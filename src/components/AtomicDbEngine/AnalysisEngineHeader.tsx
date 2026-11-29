@@ -27,7 +27,7 @@ export const AnalysisEngineHeader = ({
   onToggle: () => void;
   onLineCountChange: (lineCount: number) => void;
   evaluation?: ReactNode;
-  source: ReactNode;
+  source?: ReactNode;
   beforeSettings?: ReactNode;
   beforeLines?: ReactNode;
   moveArrows?: { enabled: boolean; onChange: (enabled: boolean) => void };
@@ -74,7 +74,7 @@ export const AnalysisEngineHeader = ({
       <strong className="atomicDbTopEvaluation" aria-live="polite">
         {evaluation}
       </strong>
-      <span className="atomicDbTopSource">{source}</span>
+      {source != null ? <span className="atomicDbTopSource">{source}</span> : null}
       {beforeSettings ? <div className="atomicDbBeforeSettings">{beforeSettings}</div> : null}
       <div className="atomicDbSettings" ref={settingsRef}>
         <button

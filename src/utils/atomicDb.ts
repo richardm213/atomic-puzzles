@@ -1,5 +1,6 @@
 import { atomicWinChance } from "../../shared/domain/atomicWinChance";
 import { ApiError, apiRequest, postApi } from "../lib/api/postApi";
+import { formatMateScore } from "./formatters";
 
 type AtomicDbTurn = "white" | "black";
 export type AtomicDbOutcome = "WHITE_WIN" | "BLACK_WIN" | "DRAW" | "UNKNOWN";
@@ -444,9 +445,7 @@ export const getAtomicDbPositionEvaluation = (
 
 export const formatAtomicDbEvaluation = (evaluation: AtomicDbEvaluation): string => {
   if (evaluation.type === "unknown") return "—";
-  if (evaluation.type === "mate") {
-    return `${evaluation.value < 0 ? "-" : ""}#${Math.abs(evaluation.value)}`;
-  }
+  if (evaluation.type === "mate") return formatMateScore(evaluation.value);
 
   const pawns = evaluation.value / 100;
   const normalizedPawns = Object.is(pawns, -0) ? 0 : pawns;
