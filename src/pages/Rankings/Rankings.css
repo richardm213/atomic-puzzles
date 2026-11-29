@@ -261,25 +261,36 @@
   display: none;
 }
 
-.rankingOpeningTag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 23px;
-  padding: 3px 8px;
+.rankingOpeningTags .atomicOpeningTag {
+  border-color: var(--color-border);
   border-radius: 999px;
+  background: var(--color-panel-soft);
+  color: var(--color-heading);
   font-size: 11px;
-  font-weight: 650;
   line-height: 1.2;
-  white-space: nowrap;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
     color 120ms ease;
 }
 
-.rankingOpeningTag:focus-visible {
-  outline: 2px solid var(--color-primary-soft);
-  outline-offset: 2px;
+.rankingOpeningTags .atomicOpeningTag:hover {
+  border-color: color-mix(in srgb, var(--color-primary-soft) 44%, var(--color-border));
+  background: var(--color-surface-inset-strong);
+  text-decoration: none;
+}
+
+.rankingOpeningTags .atomicOpeningTag[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--color-primary-soft) 60%, var(--color-border));
+  background: var(--color-accent-soft-bg-strong);
+  color: var(--color-primary-pale);
+  box-shadow: none;
+}
+
+@media (pointer: fine) {
+  .rankingOpeningTags .atomicOpeningTag {
+    min-height: 23px;
+  }
 }
 
 /* A restrained polish pass for the rankings route only. Shared rankings styles
@@ -365,17 +376,6 @@
 .rankingsLeaderboardPanel .rankingLink {
   font-weight: 650;
   text-underline-offset: 3px;
-}
-
-.rankingsLeaderboardPanel .rankingOpeningTag:hover {
-  border-color: color-mix(in srgb, var(--color-primary-soft) 44%, var(--color-border));
-  background: var(--color-surface-inset-strong);
-}
-
-.rankingsLeaderboardPanel .rankingOpeningTag.active {
-  border-color: color-mix(in srgb, var(--color-primary-soft) 60%, var(--color-border));
-  background: var(--color-accent-soft-bg-strong);
-  color: var(--color-primary-pale);
 }
 
 @media (max-width: 640px) {

@@ -691,7 +691,7 @@ export const PlayerProfilePage = ({
                     const tag = getOpeningTag(opening);
                     const label = tag?.label ?? opening.trim();
                     const tagProps = {
-                      className: "profileOpeningTag atomicOpeningTag",
+                      className: "atomicOpeningTag",
                       title: tag?.pgn,
                     };
 

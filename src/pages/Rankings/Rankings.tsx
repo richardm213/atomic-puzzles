@@ -701,9 +701,7 @@ const LeaderboardView = ({ selectedPeriod }: { selectedPeriod: RankingPeriod }) 
                               <button
                                 type="button"
                                 key={`${player.username}-${opening}`}
-                                className={`rankingOpeningTag atomicOpeningTag${
-                                  activeOpeningFilter === opening ? " active" : ""
-                                }`}
+                                className="atomicOpeningTag"
                                 aria-pressed={activeOpeningFilter === opening}
                                 onClick={() =>
                                   setActiveOpeningFilter((current) =>

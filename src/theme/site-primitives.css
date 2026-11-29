@@ -1,9 +1,46 @@
 /* Shared visual recipes. Page styles should keep layout and intentional variants local. */
 
 .atomicOpeningTag {
-  border: 1px solid var(--color-accent-soft-border);
-  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-panel-strong));
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 3px var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-primary-soft) 28%, var(--color-border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-panel-strong));
   color: var(--color-primary-pale);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.atomicOpeningTag:is(a, button):hover {
+  border-color: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-primary) 16%, var(--color-panel-strong));
+  color: var(--color-primary-pale);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.atomicOpeningTag[aria-pressed="true"] {
+  border-color: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-panel-strong));
+  box-shadow: inset 2px 0 var(--color-primary-soft);
+}
+
+.atomicOpeningTag:focus-visible {
+  outline: 2px solid var(--color-primary-ring);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .atomicOpeningTag:is(a, button) {
+    min-height: var(--control-height-touch);
+  }
 }
 
 .puzzleOpaBadge {
@@ -426,17 +463,6 @@
   transform: translateY(-1px);
   border-color: var(--color-accent-soft-border);
   background: color-mix(in srgb, var(--color-surface-elevated) 72%, transparent);
-}
-
-.rankingOpeningTag:hover,
-.rankingOpeningTag:focus-visible,
-.rankingOpeningTag.active,
-.usersOpeningTag:hover,
-.usersOpeningTag:focus-visible,
-.usersOpeningTag.active {
-  border-color: var(--color-primary-soft);
-  background: var(--color-panel-strong);
-  color: var(--color-primary-pale);
 }
 
 .puzzleCommentList,
