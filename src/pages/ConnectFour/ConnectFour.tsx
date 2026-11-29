@@ -22,6 +22,7 @@ import {
   type AnalysisMoveArrow,
   AnalysisMoveArrows,
 } from "../../components/AtomicDbEngine/AnalysisMoveArrows";
+import { useBoardShortcuts } from "../../components/Chessboard/boardShortcuts";
 import { Seo } from "../../components/Seo/Seo";
 import { useVariantBoardSettings } from "../../context/VariantBoardSettings";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
@@ -43,13 +44,6 @@ const ranks = Array.from(
 );
 
 const initialHistory = { lines: [""], lineIndex: 0, ply: 0 };
-const playbackKeys: Partial<Record<string, PlaybackCommand>> = {
-  ArrowLeft: "previous",
-  ArrowRight: "next",
-  Home: "start",
-  End: "end",
-};
-
 const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
   if (outcome === "Draw") return "Draw";
   return outcome ? `${outcome} wins` : `${turn} to move`;
@@ -134,22 +128,21 @@ export const ConnectFourPage = () => {
   useBoardActionShortcuts(engineShortcuts, !outcome, true);
 
   const navigate = useCallback((command: PlaybackCommand) => {
+    if (command !== "start" && command !== "previous" && command !== "next" && command !== "end")
+      return false;
     setHistory((current) => {
       const end = current.lines[current.lineIndex]!.length;
-      switch (command) {
-        case "start":
-          return { ...current, ply: 0 };
-        case "previous":
-          return { ...current, ply: Math.max(0, current.ply - 1) };
-        case "next":
-          return { ...current, ply: Math.min(end, current.ply + 1) };
-        case "end":
-          return { ...current, ply: end };
-        default:
-          return current;
-      }
+      const next = {
+        start: 0,
+        previous: Math.max(0, current.ply - 1),
+        next: Math.min(end, current.ply + 1),
+        end,
+      };
+      return { ...current, ply: next[command] };
     });
+    return true;
   }, []);
+  useBoardShortcuts(navigate, { captureInteractive: true, analysisLineNavigation: true });
   useBoardWheelNavigation({
     boardPanelRef: boardRef,
     canStepBack,
@@ -167,12 +160,6 @@ export const ConnectFourPage = () => {
       (event.target instanceof Element && event.target.closest('[role="dialog"]'))
     )
       return;
-    const command = playbackKeys[event.key];
-    if (command) {
-      event.preventDefault();
-      navigate(command);
-      return;
-    }
     const file = CONNECT_FOUR_FILES.findIndex((name) => name === event.key.toLowerCase());
     if (file < 0 || event.repeat) return;
     event.preventDefault();

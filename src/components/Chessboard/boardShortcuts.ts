@@ -17,6 +17,13 @@ const commandByAction: Partial<Record<string, BoardShortcutCommand>> = {
   nextLine: "nextOption",
 };
 
+const analysisLineKeys: Partial<Record<string, BoardShortcutCommand>> = {
+  ArrowUp: "start",
+  ArrowDown: "end",
+  Home: "start",
+  End: "end",
+};
+
 const interactiveSelector =
   "a, button, summary, [role='button'], [role='menuitem'], [role='option'], [role='tab']";
 
@@ -46,9 +53,19 @@ export const boardShortcutCommand = (
   event: Pick<KeyboardEvent, "key" | "target" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
   captureInteractive = false,
   settings: KeyboardShortcutSettings = DEFAULT_KEYBOARD_SHORTCUTS,
+  analysisLineNavigation = false,
 ): BoardShortcutCommand | null => {
   const action = keyboardShortcutAction(event, settings);
-  const command = action ? (commandByAction[action] ?? null) : null;
+  const lineCommand =
+    analysisLineNavigation &&
+    settings.enabled &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey
+      ? analysisLineKeys[event.key]
+      : undefined;
+  const command = lineCommand ?? (action ? (commandByAction[action] ?? null) : null);
   if (!(event.target instanceof Element)) return command;
   if (
     isTextEntryTarget(event.target) ||
@@ -63,8 +80,7 @@ export const boardShortcutCommand = (
 
 export const useBoardShortcuts = (
   onCommand: (command: BoardShortcutCommand) => boolean,
-  disabled = false,
-  captureInteractive = false,
+  { disabled = false, captureInteractive = false, analysisLineNavigation = false } = {},
 ): void => {
   const settings = useKeyboardShortcutSettings();
   useEffect(() => {
@@ -77,13 +93,23 @@ export const useBoardShortcuts = (
         event.target.closest('[data-board-navigation="local"]')
       )
         return;
-      const command = boardShortcutCommand(event, captureInteractive, settings);
+      const command = boardShortcutCommand(
+        event,
+        captureInteractive,
+        settings,
+        analysisLineNavigation,
+      );
       if (!command) return;
 
-      if (onCommand(command)) event.preventDefault();
+      if (
+        onCommand(command) ||
+        (analysisLineNavigation && (command === "start" || command === "end"))
+      ) {
+        event.preventDefault();
+      }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [captureInteractive, disabled, onCommand, settings]);
+  }, [analysisLineNavigation, captureInteractive, disabled, onCommand, settings]);
 };

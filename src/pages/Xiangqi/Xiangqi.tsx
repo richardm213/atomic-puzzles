@@ -128,7 +128,7 @@ export const XiangqiPage = () => {
     });
     return true;
   }, []);
-  useBoardShortcuts(navigate);
+  useBoardShortcuts(navigate, { captureInteractive: true, analysisLineNavigation: true });
   useBoardWheelNavigation({
     boardPanelRef: boardRef,
     canStepBack: ply > 0,

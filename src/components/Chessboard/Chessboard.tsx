@@ -114,6 +114,7 @@ export type ChessboardProps = {
   analysisMarker?: { uci: string; symbol: string; fill: string } | null | undefined;
   dimensionsRef?: RefObject<HTMLElement>;
   captureNavigationShortcuts?: boolean;
+  analysisLineNavigation?: boolean;
   enableNavigationShortcuts?: boolean;
   solutionEditor?: boolean;
   linkTranspositions?: boolean;
@@ -202,6 +203,7 @@ const ChessboardComponent = ({
   analysisMarker,
   dimensionsRef,
   captureNavigationShortcuts = false,
+  analysisLineNavigation = false,
   enableNavigationShortcuts = true,
   solutionEditor = false,
   linkTranspositions = false,
@@ -1481,7 +1483,11 @@ const ChessboardComponent = ({
     syncBoard,
   ]);
 
-  useBoardShortcuts(navigatePlayback, !enableNavigationShortcuts, captureNavigationShortcuts);
+  useBoardShortcuts(navigatePlayback, {
+    disabled: !enableNavigationShortcuts,
+    captureInteractive: captureNavigationShortcuts,
+    analysisLineNavigation,
+  });
 
   useEffect(() => {
     if (showSolution && solutionEntriesRef.current.length > 0) return;

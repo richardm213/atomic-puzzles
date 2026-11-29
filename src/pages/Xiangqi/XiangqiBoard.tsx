@@ -1,7 +1,7 @@
 import type { Move, Piece, Role } from "elephantops/types";
 import { makeSquare, squareFile, squareFromCoords, squareRank } from "elephantops/util";
 import type { Xiangqi } from "elephantops/xiangqi";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { AnalysisMoveArrows } from "../../components/AtomicDbEngine/AnalysisMoveArrows";
 import type { defaultXiangqiSettings } from "../../context/VariantBoardSettings";
@@ -72,6 +72,7 @@ export const XiangqiBoard = ({
   preview: Move | undefined;
   onMove: (move: Move) => void;
 }) => {
+  const instructionsId = useId();
   const [selection, setSelection] = useState<{ position: Xiangqi; square: number }>();
   const [focused, setFocused] = useState(squares[85]!);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -96,7 +97,15 @@ export const XiangqiBoard = ({
   };
 
   return (
-    <div className="xiangqiBoard" role="group" aria-label="Xiangqi board">
+    <div
+      className="xiangqiBoard"
+      role="group"
+      aria-label="Xiangqi board"
+      aria-describedby={instructionsId}
+    >
+      <span className="visuallyHidden" id={instructionsId}>
+        Use Shift and the arrow keys to focus squares.
+      </span>
       <div className="xiangqiGrid" aria-hidden="true">
         <span className="xiangqiLines" />
         <span className="xiangqiRiver">
@@ -135,7 +144,7 @@ export const XiangqiBoard = ({
                   event.altKey ||
                   event.ctrlKey ||
                   event.metaKey ||
-                  event.shiftKey
+                  !event.shiftKey
                 )
                   return;
                 event.preventDefault();
