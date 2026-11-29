@@ -10,8 +10,8 @@ import {
   TACTICAL_MOTIFS_PATH,
 } from "../shared/seo.ts";
 import { AtomicChessGuideContent } from "../src/pages/AtomicChess/AtomicChessGuideContent.tsx";
+import { HomeDirectory } from "../src/pages/Home/HomeDirectory.tsx";
 import { HomeHeroLead } from "../src/pages/Home/HomeHeroLead.tsx";
-import { HomeShortcuts } from "../src/pages/Home/HomeShortcuts.tsx";
 import { PuzzleMotifsContent } from "../src/pages/PuzzleMotifs/PuzzleMotifsContent.tsx";
 
 export const homeSeoPlugin = () => ({
@@ -52,16 +52,7 @@ export const homeSeoPlugin = () => ({
             { className: "homeHero", "aria-labelledby": "home-title" },
             createElement(HomeHeroLead),
           ),
-          createElement(
-            "section",
-            { className: "homeSpotlightSection", "aria-label": "Atomic chess shortcuts" },
-            createElement(
-              "div",
-              { className: "homeSpotlightGrid" },
-              createElement(HomeShortcuts, { group: "primary" }),
-              createElement(HomeShortcuts, { group: "secondary" }),
-            ),
-          ),
+          createElement(HomeDirectory),
         ),
         HOME_STRUCTURED_DATA,
       );
