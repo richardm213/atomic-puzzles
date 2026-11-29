@@ -28,6 +28,7 @@ import {
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
 import type { PlaybackCommand } from "../../types/chessboard";
+import { formatConnectFourEvaluation } from "./connectFourEvaluation";
 import { useConnectFourSolution } from "./useConnectFourSolution";
 
 const ranks = Array.from(
@@ -41,14 +42,6 @@ const playbackKeys: Partial<Record<string, PlaybackCommand>> = {
   ArrowRight: "next",
   Home: "start",
   End: "end",
-};
-
-const solvedEvaluation = (score: number, ply: number): string => {
-  if (score === 0) return "Draw";
-  // The solver subtracts the winner's final disc count from 22.
-  const winnerDiscs = Math.floor((ply + (score > 0 ? 1 : 0)) / 2);
-  const distance = 22 - Math.abs(score) - winnerDiscs;
-  return score > 0 ? `Mate in ${distance}` : `Mated in ${distance}`;
 };
 
 const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
@@ -79,7 +72,9 @@ export const ConnectFourPage = () => {
     .sort((left, right) => right.score - left.score);
   const bestScore = solvedMoves[0]?.score;
   const evaluation =
-    bestScore === undefined ? positionStatus(position) : solvedEvaluation(bestScore, ply);
+    bestScore === undefined
+      ? positionStatus(position)
+      : formatConnectFourEvaluation(bestScore, ply);
   const redAdvantage =
     outcome === "Red" ||
     (bestScore !== undefined && bestScore !== 0 && bestScore > 0 === (turn === "Red"));
@@ -297,7 +292,7 @@ export const ConnectFourPage = () => {
                   <ol className="atomicDbEngineLines connectFourSolvedMoves">
                     {solvedMoves.map(({ file, score }, index) => {
                       const square = connectFourSquare(file, columns[file]!.length);
-                      const label = solvedEvaluation(score, ply);
+                      const label = formatConnectFourEvaluation(score, ply);
                       return (
                         <AnalysisEvaluationLine
                           key={file}
