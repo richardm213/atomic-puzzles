@@ -102,16 +102,18 @@ export const ConnectFourPage = () => {
       setHistory({ lines: [...lines, next], lineIndex: lines.length, ply: next.length });
     }
   };
-  const playSolvedMove = (index: number) => {
+  const playSolvedMove = (index: number): void | false => {
     const move = solvedMoves[index];
     if (outcome || !move) return false;
     play(move.file);
   };
-  const engineShortcuts: BoardActions = { playBestMove: () => playSolvedMove(0) };
+  const engineShortcuts: BoardActions = solvedMoves.length
+    ? { playBestMove: () => playSolvedMove(0) }
+    : {};
   for (const index of solvedMoves.keys()) {
     engineShortcuts[`explorerMove${index + 1}` as keyof BoardActions] = () => playSolvedMove(index);
   }
-  useBoardActionShortcuts(engineShortcuts);
+  useBoardActionShortcuts(engineShortcuts, !outcome, true);
 
   const navigate = useCallback((command: PlaybackCommand) => {
     setHistory((current) => {

@@ -6,7 +6,11 @@ import { type KeyboardShortcutAction, keyboardShortcutAction } from "../lib/keyb
 
 export type BoardActions = Partial<Record<KeyboardShortcutAction, () => void | false>>;
 
-export const useBoardActionShortcuts = (actions: BoardActions, enabled = true) => {
+export const useBoardActionShortcuts = (
+  actions: BoardActions,
+  enabled = true,
+  preventRepeatDefault = false,
+) => {
   const settings = useKeyboardShortcutSettings();
   const latest = useRef(actions);
   latest.current = actions;
@@ -15,7 +19,6 @@ export const useBoardActionShortcuts = (actions: BoardActions, enabled = true) =
     const handle = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        event.repeat ||
         event.isComposing ||
         isTextEntryTarget(event.target) ||
         (event.target instanceof Element &&
@@ -26,9 +29,14 @@ export const useBoardActionShortcuts = (actions: BoardActions, enabled = true) =
         return;
       const action = keyboardShortcutAction(event, settings);
       const run = action ? latest.current[action] : undefined;
-      if (run && run() !== false) event.preventDefault();
+      if (!run) return;
+      if (event.repeat) {
+        if (preventRepeatDefault) event.preventDefault();
+        return;
+      }
+      if (run() !== false) event.preventDefault();
     };
     window.addEventListener("keydown", handle, { capture: true });
     return () => window.removeEventListener("keydown", handle, { capture: true });
-  }, [enabled, settings]);
+  }, [enabled, preventRepeatDefault, settings]);
 };
