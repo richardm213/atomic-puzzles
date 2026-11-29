@@ -20,6 +20,11 @@ import {
   RouteNotFoundFallback,
 } from "./components/RouteFallback/RouteFallback";
 import { RouteLoadingFallback } from "./components/RouteLoadingFallback/RouteLoadingFallback";
+import {
+  bettingLocationFromSearch,
+  predictionGroupIdByCategory,
+  predictionMarketGroupFromPath,
+} from "./lib/betting/bettingLocation";
 import { parseEndgameMode } from "./lib/endgamePractice/endgameModes";
 import { queryClient } from "./lib/query/queryClient";
 import { AuthCallbackPage } from "./pages/AuthCallback/AuthCallback";
@@ -430,14 +435,32 @@ const calendarRoute = createRoute({
   component: CalendarPage,
 });
 
+const prefetchBettingMarkets = (client: QueryClient, groupId?: string) => {
+  void import("./lib/predictionMarkets/predictionMarketQueries").then(
+    ({ predictionMarketBooksQueryOptions, predictionMarketCatalogQueryOptions }) => {
+      void client.prefetchQuery(predictionMarketCatalogQueryOptions());
+      if (groupId) void client.prefetchQuery(predictionMarketBooksQueryOptions(groupId));
+    },
+  );
+};
+
+const loadPredictionMarketRoute = ({
+  context,
+  location,
+}: {
+  context: AppRouterContext;
+  location: { pathname: string };
+}) => prefetchBettingMarkets(context.queryClient, predictionMarketGroupFromPath(location.pathname));
+
 const bettingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting",
   loader: ({ context, location }) => {
-    if (new URLSearchParams(location.searchStr).get("view") === "suggestions") return;
-    void import("./lib/predictionMarkets/predictionMarketQueries").then(
-      ({ predictionMarketCatalogQueryOptions }) =>
-        context.queryClient.prefetchQuery(predictionMarketCatalogQueryOptions()),
+    const { view, marketCategory } = bettingLocationFromSearch(location.searchStr);
+    if (view === "suggestions") return;
+    prefetchBettingMarkets(
+      context.queryClient,
+      view === "markets" ? predictionGroupIdByCategory[marketCategory] : undefined,
     );
   },
   component: BettingPage,
@@ -446,24 +469,28 @@ const bettingRoute = createRoute({
 const predictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/ban-2026",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const atomicShieldPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/november-atomic-shield-2026",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcChampionPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-champion",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awc2027ChampionPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2027-champion",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
@@ -478,42 +505,49 @@ const retiredAwcSideBetsRoute = createRoute({
 const awcLosersRound1PredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-losers-round-1",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcLosersRound2PredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-losers-round-2",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcLosersRound3PredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-losers-round-3",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcSemifinalsPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-semifinals",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcFinalsPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-finals",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcQuarterfinalsPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-quarterfinals",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 
 const awcRoundOf16PredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-round-of-16",
+  loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
 

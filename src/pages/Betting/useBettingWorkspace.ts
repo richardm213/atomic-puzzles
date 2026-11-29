@@ -8,6 +8,15 @@ import {
   findCurrentTournamentOpponent,
   isRestrictedPredictionOrder,
 } from "../../lib/betting/betting";
+import {
+  type BettingView,
+  isPredictionMarketCategory,
+  isWinnerCategory,
+  predictionGroupIdByCategory,
+  readBettingLocation,
+  type WinnerPosition,
+  writeBettingLocation,
+} from "../../lib/betting/bettingLocation";
 import { coinSummaryQueryOptions, updateCachedCoinBalance } from "../../lib/coins/coinQueries";
 import {
   tournamentBracketQueryOptions,
@@ -36,104 +45,10 @@ import { personalMarketPnl } from "./bettingHistoryModel";
 import { useBettingHistory } from "./useBettingHistory";
 import { useMarketDeadlineClock } from "./useMarketDeadlineClock";
 
-type BettingView = "markets" | "mine" | "all" | "suggestions";
-type WinnerPosition = "yes" | "no";
 type PredictionDisplayMode = "book" | "market";
-type PredictionMarketCategory = keyof typeof predictionGroupIdByCategory;
 type PredictionSelection = { marketId: string; outcome: PredictionOutcome };
-const bettingViews: readonly BettingView[] = ["markets", "mine", "all", "suggestions"];
 const predictionDisplayModeSchema = z.enum(["book", "market"]);
 const predictionDisplayModeStorageKey = "betting:prediction-display-mode";
-const defaultMarketCategory = "AWC Finals";
-export const otherMarketCategories: readonly string[] = [
-  "AWC Semifinals",
-  "AWC Losers 2",
-  "AWC Quarterfinals",
-  "AWC Round of 16",
-  "AWC Losers 1",
-  "AWC 2027",
-];
-const predictionGroupIdByCategory = {
-  "AWC Finals": "awc-2026-finals",
-  "AWC Semifinals": "awc-2026-semifinals",
-  "AWC Losers 3": "awc-2026-losers-round-3",
-  "AWC Losers 2": "awc-2026-losers-round-2",
-  "AWC Quarterfinals": "awc-2026-quarterfinals",
-  "2026 AWC Champion": "awc-2026-champion",
-  Ban: "ban-2026",
-  "AWC Round of 16": "awc-2026-round-of-16",
-  "AWC Losers 1": "awc-2026-losers-round-1",
-  "AWC 2027": "awc-2027-champion",
-};
-export const predictionMarketCategories = Object.keys(
-  predictionGroupIdByCategory,
-) as PredictionMarketCategory[];
-export const isWinnerCategory = (category: string): boolean =>
-  category === "2026 AWC Champion" || category === "AWC 2027";
-const marketCategorySlug = (category: string): string => {
-  const normalizedCategory = category
-    .trim()
-    .toLowerCase()
-    .replace(/^awc\s+/, "");
-  const numberedRound = /^round of (\d+)$/.exec(normalizedCategory);
-  if (numberedRound) return `r${numberedRound[1]}`;
-  return normalizedCategory.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-};
-
-const marketCategoryFromSearch = (search: string): PredictionMarketCategory => {
-  const requestedMarket = new URLSearchParams(search).get("market") ?? "";
-  if (requestedMarket === "markets") return "Ban";
-  if (requestedMarket === "champion") return "2026 AWC Champion";
-  return (
-    predictionMarketCategories.find(
-      (category) => marketCategorySlug(category) === requestedMarket,
-    ) ?? defaultMarketCategory
-  );
-};
-
-const isPredictionMarketCategory = (category: string): category is PredictionMarketCategory =>
-  Object.hasOwn(predictionGroupIdByCategory, category);
-
-const bettingViewFromSearch = (search: string): BettingView => {
-  const requestedView = new URLSearchParams(search).get("view") ?? "";
-  return bettingViews.includes(requestedView as BettingView)
-    ? (requestedView as BettingView)
-    : "markets";
-};
-
-const readBettingLocation = () => {
-  const search = typeof window === "undefined" ? "" : window.location.search;
-  return {
-    view: bettingViewFromSearch(search),
-    marketCategory: marketCategoryFromSearch(search),
-    winnerPosition: new URLSearchParams(search).get("side") === "no" ? "no" : "yes",
-  } satisfies {
-    view: BettingView;
-    marketCategory: PredictionMarketCategory;
-    winnerPosition: WinnerPosition;
-  };
-};
-
-const writeBettingLocation = (
-  view: BettingView,
-  category: PredictionMarketCategory,
-  position: WinnerPosition,
-  push = false,
-) => {
-  const url = new URL(window.location.href);
-  const { searchParams } = url;
-  searchParams.set("view", view);
-  if (view === "markets") searchParams.set("market", marketCategorySlug(category));
-  else searchParams.delete("market");
-  if (view === "markets" && isWinnerCategory(category)) searchParams.set("side", position);
-  else searchParams.delete("side");
-  if (view !== "all") {
-    for (const filter of ["bettor", "strike", "status"]) searchParams.delete(filter);
-  }
-  if (url.href === window.location.href) return;
-  if (push) window.history.pushState({}, "", url);
-  else window.history.replaceState({}, "", url);
-};
 
 export const useBettingWorkspace = () => {
   const { isAuthenticated, isLoading: authLoading, login, user } = useAuth();

@@ -26,6 +26,7 @@ import {
   isRestrictedPredictionOrder,
   predictionOrderRestrictionMessage,
 } from "../../lib/betting/betting";
+import { predictionMarketGroupFromPath } from "../../lib/betting/bettingLocation";
 import { formatCoinVolume } from "../../lib/coins/coinDisplay";
 import { updateCachedCoinBalance } from "../../lib/coins/coinQueries";
 import { tournamentBracketQueryOptions } from "../../lib/matches/tournamentQueries";
@@ -71,7 +72,7 @@ export const PredictionMarketPage = () => {
   const [activeMarketId, setActiveMarketId] = useState<PredictionMarketId>("");
   const [expandedMarketId, setExpandedMarketId] = useState<PredictionMarketId | null>(null);
   const [editingOrderIds, setEditingOrderIds] = useState<number[]>([]);
-  const groupId = marketGroup?.id ?? pathname.split("/").filter(Boolean).at(-1) ?? "";
+  const groupId = marketGroup?.id ?? predictionMarketGroupFromPath(pathname);
   const marketsQuery = usePredictionMarketData(groupId, user?.username, true);
   usePredictionMarketRealtime(queryClient, marketsQuery.marketIds, {
     groupId,

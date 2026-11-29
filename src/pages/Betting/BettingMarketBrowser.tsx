@@ -10,6 +10,11 @@ import { PredictionOrderBook } from "../../components/PredictionTrading/Predicti
 import { PredictionResolvedMarket } from "../../components/PredictionTrading/PredictionResolvedMarket";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { predictionOrderRestrictionMessage } from "../../lib/betting/betting";
+import {
+  isWinnerCategory,
+  otherMarketCategories,
+  predictionMarketCategories,
+} from "../../lib/betting/bettingLocation";
 import { formatCoinVolume } from "../../lib/coins/coinDisplay";
 import {
   formatPredictionChance,
@@ -22,12 +27,7 @@ import {
 } from "../../lib/predictionMarkets/predictionMarkets";
 import { countryCodeToFlagUrl } from "../../utils/countryFlags";
 import { getErrorMessage } from "../../utils/errors";
-import {
-  isWinnerCategory,
-  otherMarketCategories,
-  predictionMarketCategories,
-  type useBettingWorkspace,
-} from "./useBettingWorkspace";
+import type { useBettingWorkspace } from "./useBettingWorkspace";
 
 const singleColumnGroups = new Set([
   "awc-2026-round-of-16",
