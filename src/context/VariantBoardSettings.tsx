@@ -11,9 +11,31 @@ const connectFourSchema = z.object({
   lastMove: z.boolean(),
 });
 
+export const xiangqiBoardOptions = {
+  simple: "Simple",
+  wood: "Wooden",
+  vietnam: "Vietnam",
+  dragon: "Dragon",
+  neon: "Neon",
+  wwii: "WWII",
+  roman: "Roman Empire",
+  moon: "Moon Festival",
+  cherry: "Cherry Blossom",
+  "chu-han": "Chu-Han Rivalry",
+  paper: "Parchment",
+  jade: "Jade",
+} as const;
+
+export const xiangqiPieceOptions = {
+  simplified: "Simplified Chinese",
+  traditional: "Traditional Chinese",
+  international: "International pictograms",
+  western: "Latin letters",
+} as const;
+
 const xiangqiSchema = z.object({
-  board: z.enum(["wood", "paper", "jade"]),
-  pieces: z.enum(["traditional", "simplified", "western"]),
+  board: z.enum(Object.keys(xiangqiBoardOptions) as (keyof typeof xiangqiBoardOptions)[]),
+  pieces: z.enum(Object.keys(xiangqiPieceOptions) as (keyof typeof xiangqiPieceOptions)[]),
   coordinates: z.boolean(),
   legalMoves: z.boolean(),
   lastMove: z.boolean(),
@@ -28,8 +50,8 @@ export const defaultConnectFourSettings: z.infer<typeof connectFourSchema> = {
 };
 
 export const defaultXiangqiSettings: z.infer<typeof xiangqiSchema> = {
-  board: "wood",
-  pieces: "traditional",
+  board: "simple",
+  pieces: "simplified",
   coordinates: true,
   legalMoves: true,
   lastMove: true,

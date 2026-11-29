@@ -6,16 +6,6 @@ import { useRef, useState } from "react";
 import { AnalysisMoveArrows } from "../../components/AtomicDbEngine/AnalysisMoveArrows";
 import type { defaultXiangqiSettings } from "../../context/VariantBoardSettings";
 
-const traditional: Record<Role, [string, string]> = {
-  king: ["帥", "將"],
-  advisor: ["仕", "士"],
-  elephant: ["相", "象"],
-  horse: ["傌", "馬"],
-  chariot: ["俥", "車"],
-  cannon: ["炮", "砲"],
-  pawn: ["兵", "卒"],
-};
-
 const simplified: Record<Role, [string, string]> = {
   king: ["帅", "将"],
   advisor: ["仕", "士"],
@@ -34,7 +24,32 @@ const western: Record<Role, [string, string]> = {
   cannon: ["C", "C"],
   pawn: ["P", "P"],
 };
-const pieceSets = { traditional, simplified, western };
+const pieceSets = { simplified, western };
+
+const XiangqiPiece = ({
+  piece,
+  style,
+}: {
+  piece: Piece;
+  style: typeof defaultXiangqiSettings.pieces;
+}) => {
+  const { role, color } = piece;
+
+  return (
+    <span className="xiangqiPiece" data-color={color} aria-hidden="true">
+      {style === "traditional" || style === "international" ? (
+        <span
+          className="xiangqiPieceGlyph"
+          style={{
+            maskImage: `url("${import.meta.env.BASE_URL}pieces/xiangqi/${style}/${style === "traditional" ? `${color}-` : ""}${role}.svg")`,
+          }}
+        />
+      ) : (
+        pieceSets[style][role][color === "red" ? 0 : 1]
+      )}
+    </span>
+  );
+};
 
 const squares = Array.from({ length: 90 }, (_, index) =>
   squareFromCoords(index % 9, 9 - Math.floor(index / 9))!,
@@ -86,7 +101,7 @@ export const XiangqiBoard = ({
         <span className="xiangqiLines" />
         <span className="xiangqiRiver">
           <span>楚河</span>
-          <span>漢界</span>
+          <span>{settings.pieces === "simplified" ? "汉界" : "漢界"}</span>
         </span>
         <span className="xiangqiLines" />
         <span className="xiangqiPalace" />
@@ -133,11 +148,7 @@ export const XiangqiBoard = ({
               data-legal={(settings.legalMoves && destinations?.has(square)) || undefined}
               onClick={() => select(square, piece)}
             >
-              {piece ? (
-                <span className="xiangqiPiece" data-color={piece.color} aria-hidden="true">
-                  {pieceSets[settings.pieces][piece.role][piece.color === "red" ? 0 : 1]}
-                </span>
-              ) : null}
+              {piece ? <XiangqiPiece piece={piece} style={settings.pieces} /> : null}
             </button>
           );
         })}

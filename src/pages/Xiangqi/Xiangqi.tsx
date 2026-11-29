@@ -195,9 +195,16 @@ export const XiangqiPage = () => {
             loading={!best && (cloudPending || enginePending)}
           />
         </div>
-        <p className="xiangqiStatus" role="status">
-          {status}
-        </p>
+        <div className="xiangqiBoardCaption">
+          <p className="xiangqiStatus" role="status">
+            {status}
+          </p>
+          {settings.pieces === "traditional" || settings.pieces === "international" ? (
+            <a className="xiangqiArtworkCredit" href="https://www.xiangqi.com/graphics">
+              Piece artwork by Xiangqi.com
+            </a>
+          ) : null}
+        </div>
         <form
           className="xiangqiFen"
           key={xiangqiFen(position)}

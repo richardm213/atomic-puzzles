@@ -4,6 +4,8 @@ import {
   defaultConnectFourSettings,
   defaultXiangqiSettings,
   useVariantBoardSettings,
+  xiangqiBoardOptions,
+  xiangqiPieceOptions,
 } from "../../context/VariantBoardSettings";
 
 const SettingSelect = <Value extends string>({
@@ -91,17 +93,13 @@ export const VariantBoardSettingsPanel = ({ variant }: { variant: "connectFour" 
           <SettingSelect
             label="Board"
             value={xiangqi.board}
-            choices={{ wood: "Wood", paper: "Parchment", jade: "Jade" }}
+            choices={xiangqiBoardOptions}
             onChange={(board) => setXiangqi((current) => ({ ...current, board }))}
           />
           <SettingSelect
             label="Piece set"
             value={xiangqi.pieces}
-            choices={{
-              traditional: "Traditional Chinese",
-              simplified: "Simplified Chinese",
-              western: "Latin letters",
-            }}
+            choices={xiangqiPieceOptions}
             onChange={(pieces) => setXiangqi((current) => ({ ...current, pieces }))}
           />
           <SettingToggle
