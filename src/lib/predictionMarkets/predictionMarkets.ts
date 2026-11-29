@@ -15,7 +15,11 @@ export type {
   PredictionOrderSide,
   PredictionOutcome,
 } from "../../../shared/domain/betting";
-export { isPredictionOrderQuantity, predictionOutcomes } from "../../../shared/domain/betting";
+export {
+  isPredictionOrderQuantity,
+  MAX_PREDICTION_ORDER_QUANTITY,
+  predictionOutcomes,
+} from "../../../shared/domain/betting";
 
 export type PredictionMarketId = string;
 export type PredictionMarketDefinition = {

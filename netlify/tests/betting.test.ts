@@ -620,20 +620,28 @@ describe("betting function", () => {
     });
     mocks.createClient.mockReturnValue({ from, rpc });
 
+    const order = {
+      action: "placeExchangeOrder",
+      requestId: "e29ff207-83d7-4d1e-bcc0-64213e9e1089",
+      username: "impersonated-user",
+      marketId: "natso-ban-2026",
+      outcome: "yes",
+      side: "buy",
+      priceCents: 75,
+      quantity: 100_000,
+    };
     const orderRequest = {
       httpMethod: "POST",
       headers: requestHeaders("Market_User"),
-      body: JSON.stringify({
-        action: "placeExchangeOrder",
-        requestId: "e29ff207-83d7-4d1e-bcc0-64213e9e1089",
-        username: "impersonated-user",
-        marketId: "natso-ban-2026",
-        outcome: "yes",
-        side: "buy",
-        priceCents: 75,
-        quantity: 100_001,
-      }),
+      body: JSON.stringify(order),
     };
+    const overLimit = await handler({
+      ...orderRequest,
+      body: JSON.stringify({ ...order, quantity: 100_001 }),
+    });
+    expect(overLimit.statusCode).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+
     const response = await handler(orderRequest);
 
     expect(response.statusCode).toBe(200);
@@ -644,7 +652,7 @@ describe("betting function", () => {
       p_outcome: "yes",
       p_side: "buy",
       p_price_cents: 75,
-      p_quantity: 100_001,
+      p_quantity: 100_000,
     });
     expect(JSON.parse(response.body).result).toEqual(
       expect.objectContaining({

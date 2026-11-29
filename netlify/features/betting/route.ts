@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_PREDICTION_ORDER_QUANTITY } from "../../../shared/domain/betting";
 import { isPublicBettor, privateBettorUsernames } from "../../../shared/domain/bettorProfile";
 import type { PredictionPositionFill } from "../../../shared/domain/predictionAccounting";
 import {
@@ -88,7 +89,7 @@ const bodySchema = z.discriminatedUnion("action", [
     outcome: z.enum(["yes", "no"]),
     side: z.enum(["buy", "sell"]),
     priceCents: z.number().int().min(1).max(99),
-    quantity: z.int32().positive(),
+    quantity: z.number().int().min(1).max(MAX_PREDICTION_ORDER_QUANTITY),
   }),
   z.object({
     action: z.literal("cancelExchangeOrder"),
@@ -100,7 +101,7 @@ const bodySchema = z.discriminatedUnion("action", [
     marketId: exchangeMarketIdSchema,
     orderId: z.number().int().positive(),
     priceCents: z.number().int().min(1).max(99),
-    quantity: z.int32().positive(),
+    quantity: z.number().int().min(1).max(MAX_PREDICTION_ORDER_QUANTITY),
   }),
   z.object({
     action: z.literal("suggest"),

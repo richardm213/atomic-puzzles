@@ -8,6 +8,7 @@ import { formatCoinValue } from "../../lib/coins/coinDisplay";
 import {
   isPredictionOrderQuantity,
   isPredictionPrice,
+  MAX_PREDICTION_ORDER_QUANTITY,
   predictionOutcomeCountryCode,
   predictionSportsbookOutcomeLabel,
   predictionTakerFee,
@@ -209,7 +210,10 @@ export const BettingOrderTicket = ({
                   <InlineState kind="error">Enter a positive whole coin amount.</InlineState>
                 ) : null}
                 {validStake && validPrice && !validPayout ? (
-                  <InlineState kind="error">This bet is too large for a single order.</InlineState>
+                  <InlineState kind="error">
+                    A single bet can include up to {MAX_PREDICTION_ORDER_QUANTITY.toLocaleString()}{" "}
+                    contracts.
+                  </InlineState>
                 ) : null}
                 {validPayout && !fills ? (
                   <InlineState kind="error">

@@ -334,7 +334,7 @@ declare
   market_row public.prediction_markets%rowtype;
   incoming public.prediction_orders%rowtype;
   resting public.prediction_orders%rowtype;
-  available_contracts numeric;
+  available_contracts integer;
   match_quantity integer;
   execution_price integer;
   refund_amount numeric(18, 6);
@@ -348,7 +348,7 @@ begin
     or normalized_outcome not in ('yes', 'no')
     or normalized_side not in ('buy', 'sell')
     or p_price_cents not between 1 and 99
-    or p_quantity is null or p_quantity < 1 then
+    or p_quantity not between 1 and 100000 then
     raise exception 'Invalid prediction order';
   end if;
 
@@ -763,8 +763,8 @@ begin
   if p_price_cents < 1 or p_price_cents > 99 then
     raise exception 'Prediction order price must be between 1 and 99 cents';
   end if;
-  if p_quantity is null or p_quantity < 1 then
-    raise exception 'Prediction order quantity must be positive';
+  if p_quantity < 1 or p_quantity > 100000 then
+    raise exception 'Prediction order quantity must be between 1 and 100000';
   end if;
 
   select * into order_row from public.prediction_orders where id = p_order_id;

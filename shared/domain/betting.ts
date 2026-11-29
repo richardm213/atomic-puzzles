@@ -1,6 +1,7 @@
-// Order quantities are stored as positive PostgreSQL integers.
+export const MAX_PREDICTION_ORDER_QUANTITY = 100_000;
+
 export const isPredictionOrderQuantity = (quantity: number): boolean =>
-  Number.isInteger(quantity) && quantity > 0 && quantity <= 2_147_483_647;
+  Number.isInteger(quantity) && quantity > 0 && quantity <= MAX_PREDICTION_ORDER_QUANTITY;
 
 export const predictionOutcomes = ["yes", "no"] as const;
 export type PredictionOutcome = (typeof predictionOutcomes)[number];

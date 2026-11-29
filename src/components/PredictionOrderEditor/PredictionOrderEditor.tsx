@@ -10,6 +10,7 @@ import {
   cancelPredictionOrder,
   isPredictionOrderQuantity,
   isPredictionPrice,
+  MAX_PREDICTION_ORDER_QUANTITY,
   predictionDisplayedOrderPrice,
   type PredictionOrder,
   type PredictionOrderMutationResult,
@@ -123,6 +124,7 @@ export const PredictionOrderEditor = ({
             <input
               type="number"
               min="1"
+              max={MAX_PREDICTION_ORDER_QUANTITY}
               step="1"
               inputMode="numeric"
               value={quantityInput}
