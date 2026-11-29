@@ -81,7 +81,7 @@ export const BettingPage = () => {
             aria-selected={view === "mine"}
             onClick={() => selectView("mine")}
           >
-            My bets{myPendingBetCount ? ` (${myPendingBetCount})` : ""}
+            My bets{myPendingBetCount !== undefined ? ` (${myPendingBetCount})` : ""}
           </button>
           <button
             type="button"

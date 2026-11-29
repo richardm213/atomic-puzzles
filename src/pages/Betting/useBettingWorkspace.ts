@@ -77,10 +77,7 @@ export const useBettingWorkspace = () => {
   const betSlipRef = useRef<HTMLElement>(null);
   const predictionStakeRef = useRef<HTMLInputElement>(null);
 
-  const predictionCatalogQuery = useQuery({
-    ...predictionMarketCatalogQueryOptions(),
-    enabled: view !== "suggestions",
-  });
+  const predictionCatalogQuery = useQuery(predictionMarketCatalogQueryOptions());
   const predictionMarketGroups = useMemo(
     () => predictionCatalogQuery.data ?? [],
     [predictionCatalogQuery.data],
@@ -104,7 +101,7 @@ export const useBettingWorkspace = () => {
   const predictionMarketQuery = usePredictionMarketData(groupId, user?.username);
   const refreshMarket = usePredictionMarketRealtime(queryClient, predictionMarketQuery.marketIds, {
     groupId,
-    trackHistory: view === "mine" || view === "all",
+    trackHistory: true,
     username: user?.username,
   });
   const predictionMarketStates = useMemo(

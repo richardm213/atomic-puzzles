@@ -14,10 +14,10 @@ export const useBettingHistory = (
   username: string | undefined,
   view: "markets" | "mine" | "all" | "suggestions",
 ) => {
-  const live = useQuery({ ...livePredictionPositionsQueryOptions(), enabled: view === "all" });
+  const live = useQuery(livePredictionPositionsQueryOptions());
   const mine = useQuery({
     ...myPredictionPositionsQueryOptions(username ?? ""),
-    enabled: view === "mine" && Boolean(username),
+    enabled: Boolean(username),
   });
   const allHistoryBets = useMemo(
     () =>
@@ -38,13 +38,17 @@ export const useBettingHistory = (
     [mine.data, predictionMarketGroups],
   );
   const active = view === "mine" ? mine : live;
+  const catalogReady = !catalog.isPending && !catalog.error;
   return {
     historyLoading: catalog.isPending || active.isPending,
     historyError: catalog.error ?? active.error,
     marketSummaries: active.data?.markets ?? [],
     allHistoryBets,
-    pendingBetCount: live.data && !catalog.isPending ? allHistoryBets.length : undefined,
+    pendingBetCount: live.data && catalogReady ? allHistoryBets.length : undefined,
     myBets,
-    myPendingBetCount: myBets.filter((bet) => bet.status === "open").length,
+    myPendingBetCount:
+      username && mine.data && catalogReady
+        ? myBets.filter((bet) => bet.status === "open").length
+        : undefined,
   };
 };

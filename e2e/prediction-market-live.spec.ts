@@ -99,9 +99,12 @@ test("Betting categories show active groups and omit retired markets", async ({ 
     action: "exchangeMarketBooks",
     groupId: "awc-2026-semifinals",
   });
-  const allBets = page.getByRole("tab", { name: "All bets", exact: true });
+  const allBets = page.getByRole("tab", { name: "All bets (0)", exact: true });
+  const myBets = page.getByRole("tab", { name: "My bets (0)", exact: true });
   await expect(allBets).toBeVisible();
-  expect(bettingRequests.some(({ action }) => action === "predictionPositions")).toBe(false);
+  await expect(myBets).toBeVisible();
+  expect(bettingRequests).toContainEqual({ action: "predictionPositions", scope: "live" });
+  expect(bettingRequests).toContainEqual({ action: "predictionPositions", scope: "mine" });
   expect(
     bettingRequests.filter(
       ({ action, marketIds }) =>
@@ -116,17 +119,12 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await expect(page.getByText("jude 3+ pts vs max", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /jude less than 3 pts vs max/ })).toHaveCount(0);
   await allBets.click();
-  await expect(page.getByRole("tab", { name: "All bets (0)", exact: true })).toBeVisible();
-  expect(bettingRequests).toContainEqual({ action: "predictionPositions", scope: "live" });
   await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveCount(0);
   expect(
     bettingRequests.filter(({ marketIds }) => marketIds?.some((id) => id !== initialMarketId)),
   ).toEqual([]);
-  await page.getByRole("tab", { name: "My bets", exact: true }).click();
+  await myBets.click();
   await expect(page.getByRole("combobox", { name: "Status", exact: true })).toBeVisible();
-  await expect
-    .poll(() => bettingRequests)
-    .toContainEqual({ action: "predictionPositions", scope: "mine" });
   expect(bettingRequests.some(({ action }) => action === "suggestions")).toBe(false);
   await page.getByRole("tab", { name: "Suggestions", exact: true }).click();
   await expect.poll(() => bettingRequests).toContainEqual({ action: "suggestions" });
@@ -447,7 +445,6 @@ test("live book updates render promptly and missed events recover without idle b
   let failNextCancel = false;
   const cancelledOrderIds: number[] = [];
   const batches: string[][] = [];
-  const positionScopes: string[] = [];
   const slowDetails: { wait?: Promise<void>; release?: () => void } = {};
   let versionReads = 0;
   let incrementalReads = 0;
@@ -620,7 +617,6 @@ test("live book updates render promptly and missed events recover without idle b
     if (body.action === "exchangeMarkets")
       return route.fulfill({ json: { result: [...catalog, inactiveMarket] } });
     if (body.action === "predictionPositions") {
-      positionScopes.push(body.scope);
       const ids = (body.marketIds ?? [marketId, inactiveId]).filter(
         (id: string) => body.scope !== "live" || id !== inactiveId || !paidOut,
       );
@@ -745,8 +741,9 @@ test("live book updates render promptly and missed events recover without idle b
   expect(batches.at(-1)).toEqual([marketId]);
   const account = page.getByLabel("Betting account", { exact: true });
   const allBets = page.getByRole("tab", { name: /All bets/ });
-  await expect(allBets).toHaveText("All bets");
-  expect(positionScopes).toEqual([]);
+  const myBets = page.getByRole("tab", { name: /My bets/ });
+  await expect(allBets).toHaveText("All bets (1)");
+  await expect(myBets).toHaveText("My bets (1)");
   await expect(account).toHaveText("Net worth225In bets33Balance192");
   await page
     .getByRole("button", { name: /Ask 31 cents, 100 contracts/ })
@@ -764,9 +761,8 @@ test("live book updates render promptly and missed events recover without idle b
 
   const previousBookCount = batches.length;
   emitUpdate(inactiveId, ++inactiveVersion);
-  await allBets.click();
   await expect(allBets).toHaveText("All bets (2)");
-  expect(positionScopes).toContain("live");
+  await expect(myBets).toHaveText("My bets (2)");
   expect(batches).toHaveLength(previousBookCount);
   paidOut = true;
   balance = 200;
@@ -775,9 +771,11 @@ test("live book updates render promptly and missed events recover without idle b
   // Skip the websocket event and prove the version check reconciles the inactive market.
   inactiveVersion++;
   await expect(allBets).toHaveText("All bets (1)", { timeout: 6_500 });
+  await expect(myBets).toHaveText("My bets (1)");
   await expect(account).toHaveText("Net worth225In bets25Balance200");
   expect(batches).toHaveLength(previousBookCount);
 
+  await allBets.click();
   await page.getByRole("tab", { name: "Markets", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /Ask 31 cents, 100 contracts/ }).first(),
