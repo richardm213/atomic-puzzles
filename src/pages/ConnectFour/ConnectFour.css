@@ -1,0 +1,235 @@
+.analysisPage.connectFourPage {
+  --analysis-board-column-height: calc(var(--analysis-board-size, 516px) * 0.8571 + 42px);
+  --connect-four-plate: color-mix(
+    in srgb,
+    var(--color-rating-graph-hyper) 68%,
+    var(--color-player-black)
+  );
+  --connect-four-hole: color-mix(in srgb, var(--color-player-black) 83%, var(--connect-four-plate));
+  --connect-four-red: var(--color-rating-graph-blitz);
+  --connect-four-yellow: color-mix(
+    in srgb,
+    var(--color-accent-warm) 87%,
+    var(--color-player-white)
+  );
+}
+
+.connectFourPage .analysisBoardPanel {
+  width: 100%;
+}
+
+.connectFourBoard {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  grid-template-rows: auto var(--space-5);
+  color: var(--color-muted);
+  font: 650 var(--text-sm) / 1 var(--font-mono);
+}
+
+.connectFourRanks,
+.connectFourFiles {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.connectFourRanks {
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  padding-block: var(--space-1);
+}
+
+.connectFourFiles {
+  grid-column: 2;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding-inline: var(--space-1);
+}
+
+.connectFourGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--connect-four-plate);
+  box-shadow: var(--shadow-panel);
+}
+
+.connectFourColumn {
+  display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ui);
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.connectFourColumn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.connectFourColumn:focus-visible {
+  outline: 2px solid var(--color-player-white);
+  outline-offset: -2px;
+}
+
+.connectFourSlot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+
+.connectFourDisc {
+  display: block;
+  width: 77%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--connect-four-hole);
+  box-shadow: inset 0 2px 5px color-mix(in srgb, var(--color-player-black) 58%, transparent);
+}
+
+.connectFourDisc[data-disc="red"],
+.connectFourColumn:is(:hover, :focus-visible) .connectFourDisc[data-preview="red"] {
+  --disc-fill: var(--connect-four-red);
+}
+
+.connectFourDisc[data-disc="yellow"],
+.connectFourColumn:is(:hover, :focus-visible) .connectFourDisc[data-preview="yellow"] {
+  --disc-fill: var(--connect-four-yellow);
+}
+
+.connectFourDisc[data-disc] {
+  background: var(--disc-fill);
+  border: 3px solid color-mix(in srgb, var(--disc-fill) 72%, var(--color-player-black));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--disc-fill) 70%, var(--color-player-white));
+}
+
+.connectFourColumn:is(:hover, :focus-visible) .connectFourDisc[data-preview] {
+  background: color-mix(in srgb, var(--disc-fill) 46%, var(--connect-four-hole));
+}
+
+.connectFourDisc[data-last] {
+  outline: 2px solid var(--color-player-white);
+  outline-offset: 1px;
+}
+
+.connectFourDisc[data-win] {
+  outline: 2px solid var(--color-player-white);
+  outline-offset: 3px;
+}
+
+.connectFourTurn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+
+.connectFourTurn .connectFourDisc {
+  width: var(--space-4);
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.connectFourEngine {
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-2);
+}
+
+.connectFourEngineHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.connectFourEngineHeader span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.connectFourSolvedMoves {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connectFourSolvedMoves .analysisExplorerMoveButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3ch;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--space-8);
+  padding-inline: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-ui);
+  background: var(--color-surface-inset);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  text-align: left;
+}
+
+.connectFourSolvedMoves button[data-best] {
+  border-color: var(--color-accent-soft-border);
+  background: color-mix(in srgb, var(--color-primary-pale) 16%, var(--color-surface-inset));
+}
+
+.connectFourSolvedMoves button:hover {
+  background: var(--color-table-hover);
+}
+
+.connectFourSolvedMoves button:focus-visible {
+  outline-offset: -3px;
+}
+
+.connectFourSolvedMoves strong,
+.connectFourSolvedMoves button span:last-child {
+  font-family: var(--font-mono);
+}
+
+.connectFourSolvedMoves button span:last-child {
+  text-align: right;
+}
+
+.connectFourSolverMessage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-body);
+}
+
+.connectFourSolverMessage button {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-panel-deep);
+  color: var(--color-text);
+}
+
+@media (max-width: 560px) {
+  .connectFourTurn {
+    order: -2;
+    justify-self: center;
+  }
+
+  .connectFourSolvedMoves .analysisExplorerMoveButton {
+    min-height: 44px;
+  }
+
+  .connectFourPage .analysisMoveContent {
+    max-height: 15rem;
+  }
+}

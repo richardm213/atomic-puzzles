@@ -95,6 +95,20 @@ describe("social link metadata", () => {
     expect(response).toBe(redirect);
   });
 
+  it("keeps the direct-only Connect Four analysis route out of search indexes", async () => {
+    const response = await socialMeta(new Request("https://atomicpuzzles.org/analysis/connect4"), {
+      next: () =>
+        Promise.resolve(
+          new Response("<html><head></head></html>", {
+            headers: { "Content-Type": "text/html" },
+          }),
+        ),
+    });
+    const html = await response.text();
+    expect(html).toContain('<meta name="robots" content="noindex,nofollow"');
+    expect(html).toContain('rel="canonical" href="https://atomicpuzzles.org/analysis/connect4"');
+  });
+
   it("replaces the static homepage tags instead of duplicating them", () => {
     const source = `<!doctype html><html><head>
       <meta name="description" content="Homepage copy" />

@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 
+import { CONNECT_FOUR_ANALYSIS_PATH } from "../shared/seo";
 import { App } from "./App/App";
 import { RequireAuthentication } from "./components/RequireAuthentication/RequireAuthentication";
 import {
@@ -49,6 +50,10 @@ const PredictionMarketPage = lazyRouteComponent(
 );
 const OpeningsPage = lazyRouteComponent(() => import("./pages/Openings/Openings"), "OpeningsPage");
 const AnalysisPage = lazyRouteComponent(() => import("./pages/Analysis/Analysis"), "AnalysisPage");
+const ConnectFourPage = lazyRouteComponent(
+  () => import("./pages/ConnectFour/ConnectFour"),
+  "ConnectFourPage",
+);
 const GamePage = lazyRouteComponent(() => import("./pages/Game/GamePage"), "GamePage");
 const AchievementsPage = lazyRouteComponent(
   () => import("./pages/Achievements/Achievements"),
@@ -352,6 +357,12 @@ const analysisRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/analysis",
   component: AnalysisPage,
+});
+
+const connectFourRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: CONNECT_FOUR_ANALYSIS_PATH,
+  component: ConnectFourPage,
 });
 
 const analysisFenRoute = createRoute({
@@ -999,6 +1010,7 @@ const routeTree = rootRoute.addChildren([
   atomicTourRankingsRoute,
   atomicTourPointsRoute,
   analysisRoute,
+  connectFourRoute,
   analysisFenRoute,
   gameRoute,
   legacyGameRoute,

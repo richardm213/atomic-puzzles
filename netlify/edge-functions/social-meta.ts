@@ -2,6 +2,8 @@ import {
   ATOMIC_CHESS_DESCRIPTION,
   ATOMIC_CHESS_TITLE,
   canonicalUrlForPath,
+  CONNECT_FOUR_ANALYSIS_PATH,
+  CONNECT_FOUR_ANALYSIS_TITLE,
   HOME_DESCRIPTION,
   HOME_TITLE,
   SITE_NAME,
@@ -17,6 +19,11 @@ export type SocialMetadata = {
 
 type EdgeContext = {
   next: () => Promise<Response>;
+};
+
+const analysisMetadata: SocialMetadata = {
+  title: "Atomic Chess Analysis",
+  description: "Analyze atomic chess positions and explore opening continuations.",
 };
 
 const staticMetadata: Record<string, SocialMetadata> = {
@@ -81,10 +88,7 @@ const staticMetadata: Record<string, SocialMetadata> = {
     title: "Atomic Chess Head-to-Head",
     description: "Compare two atomic chess players across their archived matches.",
   },
-  "/analysis": {
-    title: "Atomic Chess Analysis",
-    description: "Analyze atomic chess positions and explore opening continuations.",
-  },
+  "/analysis": analysisMetadata,
   "/practice": {
     title: "Atomic Chess Opening Practice",
     description: "Practice atomic openings against the game database or a selected player.",
@@ -248,7 +252,10 @@ export const metadataForPath = (pathname: string): SocialMetadata => {
   const normalizedPath = pathname === "/index.html" ? "/" : pathname.replace(/\/+$/, "") || "/";
   // The SPA shell is a deployment artifact, not a public landing page.
   if (normalizedPath === "/app.html") return { title: SITE_NAME, robots: "noindex" };
-  if (normalizedPath.startsWith("/analysis/")) return staticMetadata["/analysis"];
+  if (normalizedPath === CONNECT_FOUR_ANALYSIS_PATH) {
+    return { title: CONNECT_FOUR_ANALYSIS_TITLE, robots: "noindex,nofollow" };
+  }
+  if (normalizedPath.startsWith("/analysis/")) return analysisMetadata;
   const knownMetadata = staticMetadata[normalizedPath];
   if (knownMetadata) return knownMetadata;
 

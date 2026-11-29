@@ -1,6 +1,8 @@
 export const SITE_URL = "https://atomicpuzzles.org";
 export const SITE_NAME = "Atomic Puzzles";
 export const ATOMIC_CHESS_PATH = "/atomic-chess/";
+export const CONNECT_FOUR_ANALYSIS_PATH = "/analysis/connect4";
+export const CONNECT_FOUR_ANALYSIS_TITLE = "Connect Four analysis";
 export const TACTICAL_MOTIFS_PATH = "/tactical-motifs/";
 export const TACTICAL_MOTIFS_TITLE = "Atomic Chess Tactical Motifs";
 export const TACTICAL_MOTIFS_DESCRIPTION =
@@ -13,7 +15,8 @@ export const canonicalUrlForPath = (path: string): string => {
   const pathname = new URL(path, SITE_URL).pathname.replace(/\/+$/, "");
   if (pathname === "/index.html") return `${SITE_URL}/`;
   // Shared board positions are states of the analysis tool, not separate landing pages.
-  if (pathname.startsWith("/analysis/")) return `${SITE_URL}/analysis`;
+  if (pathname.startsWith("/analysis/") && pathname !== CONNECT_FOUR_ANALYSIS_PATH)
+    return `${SITE_URL}/analysis`;
   // Netlify serves these pre-rendered pages from directories with a trailing slash.
   const directory = [ATOMIC_CHESS_PATH, TACTICAL_MOTIFS_PATH].find(
     (entry) => pathname === entry.slice(0, -1) || pathname === `${entry}index.html`,

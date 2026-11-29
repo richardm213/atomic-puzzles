@@ -1,0 +1,328 @@
+import "./ConnectFour.css";
+
+import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useQuery } from "@tanstack/react-query";
+import { type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+
+import {
+  CONNECT_FOUR_FILES,
+  CONNECT_FOUR_HEIGHT,
+  type ConnectFourPosition,
+  connectFourPosition,
+  connectFourSquare,
+} from "../../../shared/domain/connectFour";
+import { CONNECT_FOUR_ANALYSIS_PATH, CONNECT_FOUR_ANALYSIS_TITLE } from "../../../shared/seo";
+import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
+import { Seo } from "../../components/Seo/Seo";
+import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
+import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
+import {
+  AnalysisWorkspaceLayout,
+  AnalysisWorkspacePanel,
+} from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
+import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
+import { apiRequest } from "../../lib/api/postApi";
+import type { PlaybackCommand } from "../../types/chessboard";
+
+const ranks = Array.from(
+  { length: CONNECT_FOUR_HEIGHT },
+  (_, index) => CONNECT_FOUR_HEIGHT - index - 1,
+);
+const solutionSchema = z.object({
+  scores: z.array(z.number().int().min(-21).max(21).nullable()).length(CONNECT_FOUR_FILES.length),
+});
+
+const initialHistory = { lines: [""], lineIndex: 0, ply: 0 };
+const playbackKeys: Partial<Record<string, PlaybackCommand>> = {
+  ArrowLeft: "previous",
+  ArrowRight: "next",
+  Home: "start",
+  End: "end",
+};
+
+const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
+  if (outcome === "Draw") return "Draw";
+  return outcome ? `${outcome} wins` : `${turn} to move`;
+};
+
+export const ConnectFourPage = () => {
+  const [history, setHistory] = useState(initialHistory);
+  const { lines, lineIndex, ply } = history;
+  const line = lines[lineIndex]!;
+  const sequence = line.slice(0, ply);
+  const position = useMemo(() => connectFourPosition(sequence)!, [sequence]);
+  const moveLines = useMemo(
+    () => lines.map((variation) => connectFourPosition(variation)!.moves),
+    [lines],
+  );
+  const boardRef = useRef<HTMLDivElement>(null);
+  const { columns, moves, turn, outcome, winningCells } = position;
+  const lastMove = moves.at(-1);
+  const canStepBack = ply > 0;
+  const canStepForward = ply < line.length;
+
+  const solution = useQuery({
+    queryKey: ["connect-four-solution", sequence],
+    queryFn: ({ signal }) =>
+      apiRequest(`/api/connect4-solve?position=${sequence}`, {
+        schema: solutionSchema,
+        errorMessage: "Solver unavailable.",
+        timeoutMs: 8_000,
+        signal,
+      }),
+    enabled: !outcome,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const solvedMoves = (solution.data?.scores ?? [])
+    .flatMap((score, file) => (score === null ? [] : [{ file, score }]))
+    .sort((left, right) => right.score - left.score);
+  const bestScore = solvedMoves[0]?.score;
+  const opponent = turn === "Red" ? "Yellow" : "Red";
+  const bestOutcome = bestScore === 0 ? "Draw" : `${(bestScore ?? 0) > 0 ? turn : opponent} wins`;
+
+  const play = (file: number) => {
+    if (outcome || columns[file]?.length === CONNECT_FOUR_HEIGHT) return;
+    const next = sequence + String(file + 1);
+    const existing = line.startsWith(next)
+      ? lineIndex
+      : lines.findIndex((variation) => variation.startsWith(next));
+    if (existing >= 0) {
+      setHistory({ lines, lineIndex: existing, ply: next.length });
+    } else if (ply === line.length) {
+      setHistory({
+        lines: lines.map((variation, index) => (index === lineIndex ? next : variation)),
+        lineIndex,
+        ply: next.length,
+      });
+    } else {
+      setHistory({ lines: [...lines, next], lineIndex: lines.length, ply: next.length });
+    }
+  };
+
+  const navigate = useCallback((command: PlaybackCommand) => {
+    setHistory((current) => {
+      const end = current.lines[current.lineIndex]!.length;
+      switch (command) {
+        case "start":
+          return { ...current, ply: 0 };
+        case "previous":
+          return { ...current, ply: Math.max(0, current.ply - 1) };
+        case "next":
+          return { ...current, ply: Math.min(end, current.ply + 1) };
+        case "end":
+          return { ...current, ply: end };
+        default:
+          return current;
+      }
+    });
+  }, []);
+  useBoardWheelNavigation({
+    boardPanelRef: boardRef,
+    canStepBack,
+    canStepForward,
+    onNavigate: navigate,
+  });
+
+  const handleKeys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented)
+      return;
+    const command = playbackKeys[event.key];
+    if (command) {
+      event.preventDefault();
+      navigate(command);
+      return;
+    }
+    const file = CONNECT_FOUR_FILES.findIndex((name) => name === event.key.toLowerCase());
+    if (file < 0 || event.repeat) return;
+    event.preventDefault();
+    play(file);
+  };
+
+  return (
+    <AnalysisWorkspaceLayout
+      className="connectFourPage"
+      aria-labelledby="connectFour-title"
+      onKeyDown={handleKeys}
+    >
+      <Seo
+        title={CONNECT_FOUR_ANALYSIS_TITLE}
+        description="Analyze a Connect Four position."
+        path={CONNECT_FOUR_ANALYSIS_PATH}
+        robots="noindex,nofollow"
+      />
+      <h1 id="connectFour-title" className="visuallyHidden">
+        {CONNECT_FOUR_ANALYSIS_TITLE}
+      </h1>
+      <div className="analysisBoardColumn">
+        <div
+          ref={boardRef}
+          className="analysisBoardPanel connectFourBoard"
+          role="group"
+          aria-label="Connect Four board"
+          tabIndex={0}
+        >
+          <div className="connectFourRanks" aria-hidden="true">
+            {ranks.map((rank) => (
+              <span key={rank}>{rank + 1}</span>
+            ))}
+          </div>
+          <div className="connectFourGrid">
+            {CONNECT_FOUR_FILES.map((name, file) => {
+              const column = columns[file]!;
+              const full = column.length === CONNECT_FOUR_HEIGHT;
+              const legal = !outcome && !full;
+              const landing = connectFourSquare(file, column.length);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className="connectFourColumn"
+                  aria-label={
+                    legal
+                      ? `Drop ${turn.toLowerCase()} at ${landing}`
+                      : `Column ${name}${full ? ", full" : ""}`
+                  }
+                  aria-describedby={`connectFour-column-${name}`}
+                  aria-disabled={!legal}
+                  aria-keyshortcuts={name.toUpperCase()}
+                  onClick={() => play(file)}
+                >
+                  {ranks.map((rank) => {
+                    const square = connectFourSquare(file, rank);
+                    const disc = column[rank];
+                    return (
+                      <span className="connectFourSlot" key={rank} aria-hidden="true">
+                        <span
+                          className="connectFourDisc"
+                          data-disc={disc?.toLowerCase()}
+                          data-preview={
+                            legal && square === landing ? turn.toLowerCase() : undefined
+                          }
+                          data-last={square === lastMove || undefined}
+                          data-win={winningCells.has(square) || undefined}
+                        />
+                      </span>
+                    );
+                  })}
+                  <span id={`connectFour-column-${name}`} className="visuallyHidden">
+                    {column.length
+                      ? column
+                          .map((disc, rank) => `${connectFourSquare(file, rank)} ${disc}`)
+                          .join(", ")
+                      : "Empty"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="connectFourFiles" aria-hidden="true">
+            {CONNECT_FOUR_FILES.map((file) => (
+              <span key={file}>{file}</span>
+            ))}
+          </div>
+        </div>
+        <p className="connectFourTurn" role="status">
+          {outcome !== "Draw" ? (
+            <span
+              className="connectFourDisc"
+              data-disc={(outcome ?? turn).toLowerCase()}
+              aria-hidden="true"
+            />
+          ) : null}
+          {positionStatus(position)}
+        </p>
+      </div>
+
+      <div className="analysisRightRail">
+        <AnalysisWorkspacePanel
+          className="analysisRightPanel explorerCollapsed"
+          aria-label="Analysis controls"
+        >
+          <AnalysisEngineExplorerPanels
+            engine={
+              <section
+                className="analysisEngineBlock connectFourEngine"
+                aria-labelledby="connectFour-engine"
+              >
+                <div className="connectFourEngineHeader">
+                  <h2 id="connectFour-engine">{outcome ? "Moves" : "Solved moves"}</h2>
+                  {bestScore !== undefined && !outcome ? (
+                    <span>{bestOutcome} with best play</span>
+                  ) : null}
+                </div>
+                {outcome ? null : solution.isError ? (
+                  <div className="connectFourSolverMessage">
+                    <span role="status">Solver unavailable.</span>
+                    <button type="button" onClick={() => void solution.refetch()}>
+                      Retry
+                    </button>
+                  </div>
+                ) : solution.isPending ? (
+                  <p className="connectFourSolverMessage" role="status">
+                    Loading moves…
+                  </p>
+                ) : (
+                  <ol className="connectFourSolvedMoves">
+                    {solvedMoves.map(({ file, score }) => {
+                      const square = connectFourSquare(file, columns[file]!.length);
+                      const best = score === bestScore;
+                      return (
+                        <li key={file}>
+                          <button
+                            type="button"
+                            className="analysisExplorerMoveButton"
+                            data-best={best || undefined}
+                            onClick={() => {
+                              play(file);
+                              boardRef.current?.focus();
+                            }}
+                          >
+                            <strong>{square}</strong>
+                            <span>{score > 0 ? "Win" : score < 0 ? "Loss" : "Draw"}</span>
+                            <span>{score > 0 ? `+${score}` : score}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
+            }
+            moveContent={
+              <AnalysisMoveTree
+                lines={moveLines}
+                moves={moveLines[lineIndex]!}
+                currentPly={ply}
+                pinnedLineIndex={lineIndex}
+                onSelect={(nextLine, moveIndex) =>
+                  setHistory({ lines, lineIndex: nextLine, ply: moveIndex + 1 })
+                }
+              />
+            }
+          />
+          <AnalysisPlaybackBar
+            ariaLabel="Move navigation"
+            canStepBack={canStepBack}
+            canStepForward={canStepForward}
+            onNavigate={navigate}
+            leading={
+              <button
+                className="analysisToolbarButton"
+                type="button"
+                title="Clear board"
+                aria-label="Clear board"
+                disabled={!lines[0]?.length}
+                onClick={() => setHistory(initialHistory)}
+              >
+                <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
+              </button>
+            }
+          />
+        </AnalysisWorkspacePanel>
+      </div>
+    </AnalysisWorkspaceLayout>
+  );
+};
