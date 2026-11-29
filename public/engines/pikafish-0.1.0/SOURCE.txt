@@ -1,0 +1,14 @@
+Pikafish WebAssembly v0.1.0
+
+Corresponding source, build script, patches, and worker source:
+https://github.com/brianhliou/pikafish-wasm/releases/tag/v0.1.0
+https://github.com/brianhliou/pikafish-wasm
+
+Upstream engine source used by this port:
+https://github.com/official-pikafish/Pikafish/tree/6a59ee2f7b105bff64d9efc2692591107787e2b1
+
+The full-size NNUE weights come from the official September 6, 2026 release:
+https://github.com/official-pikafish/Pikafish/releases/tag/Pikafish-2026-09-06
+
+The engine is GPL-3.0. The network has separate terms in NNUE-License.md.
+The engine files and weights were verified against the port's SHA256SUMS.

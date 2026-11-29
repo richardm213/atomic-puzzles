@@ -6,6 +6,7 @@ import { defineConfig, loadEnv } from "vite";
 
 import { homeSeoPlugin } from "./scripts/home-seo-plugin.js";
 import { localNnuePlugin } from "./scripts/local-nnue-plugin.js";
+import { fetchXiangqiCloud, XIANGQI_CLOUD_PATH } from "./shared/xiangqiCloud.ts";
 
 const MAX_LOCAL_FUNCTION_BODY_BYTES = 1_000_000;
 
@@ -199,6 +200,18 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
   };
 };
 
+const xiangqiCloudPlugin = () => {
+  const configure = (server) => {
+    server.middlewares.use(XIANGQI_CLOUD_PATH, async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const response = await fetchXiangqiCloud(url.searchParams.get("fen"));
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(await response.text());
+    });
+  };
+  return { name: "xiangqi-cloud", configureServer: configure, configurePreviewServer: configure };
+};
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const setRuntimeEnv = (name, ...candidates) => {
@@ -227,6 +240,12 @@ export default defineConfig(({ mode }) => {
         "Cross-Origin-Embedder-Policy": "require-corp",
       },
     },
+    preview: {
+      headers: {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp",
+      },
+    },
     base: "/",
     css: { preprocessorOptions: { scss: { api: "modern-compiler" } } },
     build: {
@@ -248,6 +267,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       homeSeoPlugin(),
+      xiangqiCloudPlugin(),
       localNnuePlugin(),
       localPuzzleFunctionsPlugin({ archiveOrigin, useLocalArchive }),
       remoteOpeningExplorerPlugin(openingExplorerOrigin),

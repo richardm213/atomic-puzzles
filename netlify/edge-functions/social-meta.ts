@@ -9,6 +9,9 @@ import {
   SITE_NAME,
   TACTICAL_MOTIFS_DESCRIPTION,
   TACTICAL_MOTIFS_TITLE,
+  XIANGQI_ANALYSIS_ALIAS,
+  XIANGQI_ANALYSIS_PATH,
+  XIANGQI_ANALYSIS_TITLE,
 } from "../../shared/seo.ts";
 
 export type SocialMetadata = {
@@ -254,6 +257,9 @@ export const metadataForPath = (pathname: string): SocialMetadata => {
   if (normalizedPath === "/app.html") return { title: SITE_NAME, robots: "noindex" };
   if (normalizedPath === CONNECT_FOUR_ANALYSIS_PATH) {
     return { title: CONNECT_FOUR_ANALYSIS_TITLE, robots: "noindex,nofollow" };
+  }
+  if (normalizedPath === XIANGQI_ANALYSIS_PATH || normalizedPath === XIANGQI_ANALYSIS_ALIAS) {
+    return { title: XIANGQI_ANALYSIS_TITLE, robots: "noindex,nofollow" };
   }
   if (normalizedPath.startsWith("/analysis/")) return analysisMetadata;
   const knownMetadata = staticMetadata[normalizedPath];

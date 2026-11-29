@@ -1,3 +1,4 @@
+/api/xiangqi-cloud    /.netlify/functions/xiangqi-cloud    200
 /api/opening-explorer/health    /.netlify/functions/opening-explorer    200
 /api/opening-players    /.netlify/functions/opening-explorer    200
 /api/opening-explorer    /.netlify/functions/opening-explorer    200

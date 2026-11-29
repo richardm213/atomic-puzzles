@@ -1,0 +1,119 @@
+import type { Move, Piece, Role } from "elephantops/types";
+import { makeSquare, squareFromCoords } from "elephantops/util";
+import type { Xiangqi } from "elephantops/xiangqi";
+import { useRef, useState } from "react";
+
+const chinese: Record<Role, [string, string]> = {
+  king: ["帥", "將"],
+  advisor: ["仕", "士"],
+  elephant: ["相", "象"],
+  horse: ["傌", "馬"],
+  chariot: ["俥", "車"],
+  cannon: ["炮", "砲"],
+  pawn: ["兵", "卒"],
+};
+
+const squares = Array.from({ length: 90 }, (_, index) =>
+  squareFromCoords(index % 9, 9 - Math.floor(index / 9))!,
+);
+
+export const XiangqiBoard = ({
+  position,
+  flipped,
+  last,
+  preview,
+  onMove,
+}: {
+  position: Xiangqi;
+  flipped: boolean;
+  last: Move | undefined;
+  preview: Move | undefined;
+  onMove: (move: Move) => void;
+}) => {
+  const [selection, setSelection] = useState<{ position: Xiangqi; square: number }>();
+  const [focused, setFocused] = useState(squares[85]!);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const selected = selection?.position === position ? selection.square : undefined;
+  const destinations = selected === undefined ? undefined : position.dests(selected);
+
+  const select = (square: number, piece: Piece | undefined) => {
+    if (selected !== undefined && destinations?.has(square)) {
+      setSelection(undefined);
+      onMove({ from: selected, to: square });
+    } else {
+      setSelection(
+        piece?.color === position.turn && selected !== square ? { position, square } : undefined,
+      );
+    }
+  };
+
+  return (
+    <div className="xiangqiBoard" role="group" aria-label="Xiangqi board">
+      <div className="xiangqiGrid" aria-hidden="true">
+        <span className="xiangqiLines" />
+        <span className="xiangqiRiver">
+          <span>楚河</span>
+          <span>漢界</span>
+        </span>
+        <span className="xiangqiLines" />
+        <span className="xiangqiPalace" />
+        <span className="xiangqiPalace" />
+      </div>
+      <div className="xiangqiSquares">
+        {(flipped ? [...squares].reverse() : squares).map((square, index) => {
+          const piece = position.board.get(square);
+          const name = makeSquare(square);
+          return (
+            <button
+              key={square}
+              className="xiangqiSquare"
+              type="button"
+              tabIndex={focused === square ? 0 : -1}
+              ref={(button) => {
+                buttons.current[index] = button;
+              }}
+              onFocus={() => setFocused(square)}
+              onKeyDown={(event) => {
+                const column = index % 9;
+                const direction: Record<string, number | false> = {
+                  ArrowLeft: column > 0 && -1,
+                  ArrowRight: column < 8 && 1,
+                  ArrowUp: index >= 9 && -9,
+                  ArrowDown: index < 81 && 9,
+                };
+                const offset = direction[event.key];
+                if (
+                  offset === undefined ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey
+                )
+                  return;
+                event.preventDefault();
+                if (offset) buttons.current[index + offset]?.focus({ preventScroll: true });
+              }}
+              aria-label={piece ? `${name} ${piece.color} ${piece.role}` : name}
+              aria-pressed={selected === square}
+              data-last={last?.from === square || last?.to === square || undefined}
+              data-preview={preview?.from === square || preview?.to === square || undefined}
+              data-legal={destinations?.has(square) || undefined}
+              onClick={() => select(square, piece)}
+            >
+              {piece ? (
+                <span className="xiangqiPiece" data-color={piece.color} aria-hidden="true">
+                  {chinese[piece.role][piece.color === "red" ? 0 : 1]}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="xiangqiFiles" aria-hidden="true">
+        {Array.from(flipped ? "ihgfedcba" : "abcdefghi", (file) => (
+          <span key={file}>{file}</span>
+        ))}
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,206 @@
+.analysisPage.xiangqiPage {
+  --analysis-board-column-height: calc(var(--analysis-board-size, 516px) * 1.111 + 76px);
+  --xiangqi-board: oklch(80% 0.094 77);
+  --xiangqi-ink: oklch(31% 0.073 51);
+  --xiangqi-disc: oklch(93% 0.051 80);
+  --xiangqi-red: oklch(41% 0.167 26);
+  --xiangqi-black: oklch(25% 0.029 57);
+}
+
+.xiangqiBoard {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 9 / 10;
+  border: 1px solid var(--xiangqi-ink);
+  border-radius: var(--radius-lg);
+  background: var(--xiangqi-board);
+  color: var(--xiangqi-ink);
+  box-shadow: var(--shadow-panel);
+}
+
+.xiangqiGrid {
+  position: absolute;
+  inset: 5% calc(100% / 18);
+  display: grid;
+  grid-template-rows: 4fr 1fr 4fr;
+  border-inline: 1px solid currentcolor;
+  pointer-events: none;
+}
+
+.xiangqiLines {
+  border-block-end: 1px solid currentcolor;
+  background-image:
+    linear-gradient(to right, currentcolor 1px, transparent 1px),
+    linear-gradient(to bottom, currentcolor 1px, transparent 1px);
+  background-size: 12.5% 25%;
+}
+
+.xiangqiRiver {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  font-size: clamp(0.85rem, 3vw, 1.35rem);
+  letter-spacing: 0.35em;
+}
+
+.xiangqiRiver span:last-child {
+  rotate: 180deg;
+}
+
+.xiangqiPalace {
+  position: absolute;
+  inset-inline: 37.5%;
+  height: calc(200% / 9);
+  background:
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 0.5px),
+      currentcolor 50%,
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.5px),
+      currentcolor 50%,
+      transparent calc(50% + 0.5px)
+    );
+}
+
+.xiangqiPalace:last-child {
+  bottom: 0;
+}
+
+.xiangqiSquares {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  container-type: inline-size;
+}
+
+.xiangqiSquare {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.xiangqiSquare:is([aria-pressed="true"], [data-last], [data-preview])::before {
+  position: absolute;
+  inset: 7%;
+  border: 2px solid var(--xiangqi-ink);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--xiangqi-disc) 42%, transparent);
+  content: "";
+}
+
+.xiangqiSquare[aria-pressed="true"]::before,
+.xiangqiSquare[data-preview]::before {
+  border-color: var(--xiangqi-red);
+}
+
+.xiangqiSquare[data-legal]::after {
+  position: absolute;
+  width: 24%;
+  aspect-ratio: 1;
+  border: 1px solid var(--xiangqi-disc);
+  border-radius: 50%;
+  background: var(--xiangqi-ink);
+  content: "";
+}
+
+.xiangqiSquare:focus-visible {
+  outline: 2px solid var(--xiangqi-black);
+  outline-offset: -2px;
+}
+
+.xiangqiPiece {
+  position: relative;
+  display: grid;
+  width: 76%;
+  aspect-ratio: 1;
+  place-items: center;
+  color: var(--xiangqi-black);
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  background: var(--xiangqi-disc);
+  box-shadow:
+    inset 0 0 0 2px var(--xiangqi-disc),
+    inset 0 0 0 3px currentcolor;
+  font-family: serif;
+  font-size: clamp(0.95rem, 5.15cqi, 1.85rem);
+  font-weight: 750;
+  line-height: 1;
+}
+
+.xiangqiPiece[data-color="red"] {
+  color: var(--xiangqi-red);
+}
+
+.xiangqiFiles {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(-1 * var(--space-4));
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  pointer-events: none;
+  text-align: center;
+  font: 650 var(--text-xs) / 1 var(--font-mono);
+}
+
+.xiangqiPage .analysisBoardPanel {
+  margin-block-end: var(--space-4);
+}
+
+.xiangqiPage .atomicDbEvalBar {
+  --atomic-db-gauge-dark: var(--xiangqi-black);
+  --atomic-db-gauge-light: var(--xiangqi-red);
+}
+
+.xiangqiStatus,
+.xiangqiEngine p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.xiangqiFen,
+.xiangqiEngineToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.xiangqiFen {
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.xiangqiFen input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-panel-deep);
+  color: var(--color-text);
+  font: var(--text-sm) / 1.25 var(--font-mono);
+}
+
+.xiangqiFen span {
+  flex-basis: 100%;
+}
+
+.xiangqiEngine p {
+  padding: var(--space-2);
+}
+
+.xiangqiEngine .atomicDbEngineMove > span {
+  display: inline-flex;
+}

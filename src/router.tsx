@@ -12,7 +12,11 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 
-import { CONNECT_FOUR_ANALYSIS_PATH } from "../shared/seo";
+import {
+  CONNECT_FOUR_ANALYSIS_PATH,
+  XIANGQI_ANALYSIS_ALIAS,
+  XIANGQI_ANALYSIS_PATH,
+} from "../shared/seo";
 import { App } from "./App/App";
 import { RequireAuthentication } from "./components/RequireAuthentication/RequireAuthentication";
 import {
@@ -55,6 +59,7 @@ const PredictionMarketPage = lazyRouteComponent(
 );
 const OpeningsPage = lazyRouteComponent(() => import("./pages/Openings/Openings"), "OpeningsPage");
 const AnalysisPage = lazyRouteComponent(() => import("./pages/Analysis/Analysis"), "AnalysisPage");
+const XiangqiPage = lazyRouteComponent(() => import("./pages/Xiangqi/Xiangqi"), "XiangqiPage");
 const ConnectFourPage = lazyRouteComponent(
   () => import("./pages/ConnectFour/ConnectFour"),
   "ConnectFourPage",
@@ -368,6 +373,18 @@ const connectFourRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: CONNECT_FOUR_ANALYSIS_PATH,
   component: ConnectFourPage,
+});
+
+const xiangqiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: XIANGQI_ANALYSIS_PATH,
+  component: XiangqiPage,
+});
+
+const xiangqiAliasRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: XIANGQI_ANALYSIS_ALIAS,
+  component: XiangqiPage,
 });
 
 const analysisFenRoute = createRoute({
@@ -1051,6 +1068,8 @@ const routeTree = rootRoute.addChildren([
   atomicTourPointsRoute,
   analysisRoute,
   connectFourRoute,
+  xiangqiRoute,
+  xiangqiAliasRoute,
   analysisFenRoute,
   gameRoute,
   legacyGameRoute,

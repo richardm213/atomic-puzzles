@@ -44,6 +44,7 @@
     "@tanstack/react-router": "^1.168.3",
     "chessops": "^0.15.0",
     "connect-four-ai-wasm": "1.0.0",
+    "elephantops": "0.1.1",
     "emojibase-data": "18.0.0",
     "mdast-util-from-markdown": "^2.1.0",
     "prosemirror-commands": "^1.7.2",
