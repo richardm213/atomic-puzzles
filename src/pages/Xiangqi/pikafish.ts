@@ -114,20 +114,22 @@ export const createPikafish = () => {
     async analyze(fen: string, played: string[], remaining: string[], signal: AbortSignal) {
       await ready;
       signal.throwIfAborted();
-      const lines = new Map<number, XiangqiLine>();
+      const lineCount = Math.min(5, remaining.length);
+      const legal = new Set(remaining);
+      const linesByDepth = new Map<number, Map<number, XiangqiLine>>();
       await receive(
         (line) => {
           const candidate = parseVariation(line);
-          if (
-            candidate &&
-            (lines.get(candidate.index)?.depth ?? 0) <= (candidate.variation.depth ?? 0)
-          ) {
+          if (candidate && legal.has(candidate.variation.moves[0]!)) {
+            const depth = candidate.variation.depth ?? 0;
+            const lines = linesByDepth.get(depth) ?? new Map<number, XiangqiLine>();
             lines.set(candidate.index, candidate.variation);
+            linesByDepth.set(depth, lines);
           }
           return line.startsWith("bestmove ");
         },
         () => {
-          send(`setoption name MultiPV value ${Math.min(5, remaining.length)}`);
+          send(`setoption name MultiPV value ${lineCount}`);
           send(`position fen ${fen}${played.length ? ` moves ${played.join(" ")}` : ""}`);
           send(`go movetime 1400 searchmoves ${remaining.join(" ")}`);
         },
@@ -135,15 +137,20 @@ export const createPikafish = () => {
         signal,
       );
 
-      const seen = new Set<string>();
-      return [...lines]
-        .sort(([left], [right]) => left - right)
-        .flatMap(([, line]) => {
+      // A timed search can stop in the middle of a new MultiPV iteration.
+      // Use the deepest complete set so ranks from different depths never mix.
+      let best: XiangqiLine[] = [];
+      for (const [, lines] of [...linesByDepth].sort(([left], [right]) => right - left)) {
+        const distinct = new Map<string, XiangqiLine>();
+        for (const [, line] of [...lines].sort(([left], [right]) => left - right)) {
           const move = line.moves[0]!;
-          if (seen.has(move) || !remaining.includes(move)) return [];
-          seen.add(move);
-          return [line];
-        });
+          if (!distinct.has(move)) distinct.set(move, line);
+        }
+        const variations = [...distinct.values()];
+        if (variations.length >= lineCount) return variations.slice(0, lineCount);
+        if (variations.length > best.length) best = variations;
+      }
+      return best;
     },
     get disposed() {
       return disposed;
