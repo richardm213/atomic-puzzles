@@ -38,12 +38,9 @@ const XiangqiPiece = ({
 
   if (style === "traditional") {
     return (
-      <img
-        className="xiangqiPieceImage"
-        src={`${artworkPath}/traditional/${color}-${role}.png`}
-        alt=""
-        draggable={false}
-      />
+      <span className="xiangqiPieceImage" data-color={color} aria-hidden="true">
+        <img src={`${artworkPath}/traditional/${color}-${role}.png`} alt="" draggable={false} />
+      </span>
     );
   }
 
