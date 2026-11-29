@@ -33,6 +33,7 @@ import {
   type LocalAnalysisEngine,
 } from "../lib/practice/localAnalysisEngine";
 import { PracticeSettingsProvider } from "../pages/Practice/usePracticeSettings";
+import { normalizeUsername } from "../utils/playerNames";
 
 const STORAGE_KEYS = {
   siteAppearance: "atomic-puzzles.site-appearance",
@@ -67,6 +68,17 @@ export const CUSTOM_THEMES = [...GEMSTONE_THEMES, DARK_ONLY_THEME] as const;
 const THEMES = ["default", ...CUSTOM_THEMES] as const;
 export type Theme = (typeof THEMES)[number];
 export type ColorMode = (typeof COLOR_MODES)[number];
+
+export const hasComplimentarySiteThemes = (username: string | undefined): boolean =>
+  normalizeUsername(username) === "sichuan_liangfen";
+
+export const SITE_THEME_LABELS: Record<Theme, string> = {
+  default: "Default",
+  amethyst: "Amethyst",
+  ruby: "Red Charcoal",
+  emerald: "Forest Green",
+  black: "Black",
+};
 
 export const isDarkOnlyTheme = (theme: Theme): theme is typeof DARK_ONLY_THEME =>
   theme === DARK_ONLY_THEME;

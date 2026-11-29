@@ -33,7 +33,11 @@ import {
 import { atomic960Enabled, modeLabels, publicModeOptions } from "../../constants/matches";
 import {
   type ColorMode,
+  CUSTOM_THEMES,
   getBoardThemeColors,
+  hasComplimentarySiteThemes,
+  isDarkOnlyTheme,
+  SITE_THEME_LABELS,
   type Theme,
   useAppSettings,
 } from "../../context/AppSettings";
@@ -194,6 +198,7 @@ export const TopNav = () => {
     setShowCoinChangePopups,
   } = useAppSettings();
   const normalizedAuthUsername = normalizeUsername(user?.username);
+  const hasAllSiteThemes = isAuthenticated && hasComplimentarySiteThemes(user?.username);
   const themeAccess = useMutation({
     mutationFn: checkRedCharcoalAccess,
     onSuccess: (owned) => {
@@ -298,10 +303,10 @@ export const TopNav = () => {
   }, [normalizedAuthUsername, profileMenuOpen]);
 
   useEffect(() => {
-    if (!isLoading && theme !== "default" && theme !== "ruby") {
+    if (!isLoading && !hasAllSiteThemes && theme !== "default" && theme !== "ruby") {
       setTheme("default");
     }
-  }, [isLoading, setTheme, theme]);
+  }, [hasAllSiteThemes, isLoading, setTheme, theme]);
 
   const resolvedProfileUsername = profileUsername || normalizedAuthUsername;
 
@@ -948,12 +953,12 @@ export const TopNav = () => {
                     </label>
                     <select
                       id="site-theme-select"
-                      value={theme === "ruby" ? "ruby" : "default"}
+                      value={hasAllSiteThemes || theme === "ruby" ? theme : "default"}
                       disabled={themeAccess.isPending}
                       onChange={(event) => {
                         const nextTheme = event.target.value as Theme;
                         themeAccess.reset();
-                        if (nextTheme === "ruby") {
+                        if (!hasAllSiteThemes && nextTheme === "ruby") {
                           if (!isAuthenticated) {
                             void login(window.location.pathname + window.location.search);
                             return;
@@ -961,12 +966,16 @@ export const TopNav = () => {
                           themeAccess.mutate();
                           return;
                         }
-                        if (nextTheme !== "default") return;
+                        if (!hasAllSiteThemes && nextTheme !== "default") return;
                         setTheme(nextTheme);
                       }}
                     >
-                      <option value="default">Default</option>
-                      <option value="ruby">Red Charcoal</option>
+                      <option value="default">{SITE_THEME_LABELS.default}</option>
+                      {(hasAllSiteThemes ? CUSTOM_THEMES : (["ruby"] as const)).map((palette) => (
+                        <option key={palette} value={palette}>
+                          {SITE_THEME_LABELS[palette]}
+                        </option>
+                      ))}
                     </select>
                     {themeAccess.data === false ? (
                       <Link to="/shop" onClick={() => setOpenPanel(null)}>
@@ -986,6 +995,7 @@ export const TopNav = () => {
                     <select
                       id="site-color-mode-select"
                       value={colorMode}
+                      disabled={isDarkOnlyTheme(theme)}
                       onChange={(event) => setColorMode(event.target.value as ColorMode)}
                     >
                       <option value="dark">Dark</option>

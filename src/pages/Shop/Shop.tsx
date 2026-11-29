@@ -18,7 +18,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { SHOP_ITEM_COSTS, SHOP_REOPENS_AT } from "../../../shared/domain/coins";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
-import { type Theme, useAppSettings } from "../../context/AppSettings";
+import { hasComplimentarySiteThemes, type Theme, useAppSettings } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import { formatCoinBalance } from "../../lib/coins/coinDisplay";
 import {
@@ -290,6 +290,9 @@ export const ShopPage = () => {
       })
       .map((purchase) => purchase.itemKey),
   );
+  if (isAuthenticated && hasComplimentarySiteThemes(user?.username)) {
+    unavailableItemKeys.add("theme_red_charcoal");
+  }
   const busy = daily.isPending || redeem.isPending;
   const errorValue = summary.error ?? daily.error ?? redeem.error;
   const error = getErrorMessage(errorValue, "");
@@ -307,7 +310,13 @@ export const ShopPage = () => {
 
   const confirmRedemption = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (shopClosed || !selectedReward || balance < selectedReward.cost || busy) {
+    if (
+      shopClosed ||
+      !selectedReward ||
+      unavailableItemKeys.has(selectedReward.key) ||
+      balance < selectedReward.cost ||
+      busy
+    ) {
       return;
     }
     const requested = requestedUsername.trim();
