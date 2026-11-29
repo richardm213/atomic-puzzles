@@ -51,7 +51,7 @@ export const defaultConnectFourSettings: z.infer<typeof connectFourSchema> = {
 
 export const defaultXiangqiSettings: z.infer<typeof xiangqiSchema> = {
   board: "simple",
-  pieces: "simplified",
+  pieces: "traditional",
   coordinates: true,
   legalMoves: true,
   lastMove: true,
