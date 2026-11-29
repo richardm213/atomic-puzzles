@@ -14,12 +14,9 @@ export {
   isRestrictedAwcChampionOrder,
   isRestrictedAwcRoundOf16Order,
   isRestrictedPredictionOrder,
-  MIN_BET_AMOUNT,
   type PredictionOrderRestriction,
   predictionOrderRestrictionMessage,
 } from "../../../shared/domain/betting";
-
-export const MAX_BET_STAKE = 1000;
 
 export type MarketSuggestionOutcome = {
   label: string;

@@ -8,7 +8,8 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   amendPredictionOrder,
   cancelPredictionOrder,
-  MAX_PREDICTION_ORDER_QUANTITY,
+  isPredictionOrderQuantity,
+  isPredictionPrice,
   predictionDisplayedOrderPrice,
   type PredictionOrder,
   type PredictionOrderMutationResult,
@@ -66,14 +67,7 @@ export const PredictionOrderEditor = ({
   const pending = amendMutation.isPending || cancelMutation.isPending;
   const quantity = Number(quantityInput);
   const displayedPrice = Number(priceInput);
-  const valid =
-    selectedOrder &&
-    Number.isInteger(quantity) &&
-    quantity >= 1 &&
-    quantity <= MAX_PREDICTION_ORDER_QUANTITY &&
-    Number.isInteger(displayedPrice) &&
-    displayedPrice >= 1 &&
-    displayedPrice <= 99;
+  const valid = isPredictionOrderQuantity(quantity) && isPredictionPrice(displayedPrice);
   const mutationError = amendMutation.error ?? cancelMutation.error;
 
   const submit = (event: FormEvent) => {
@@ -129,7 +123,6 @@ export const PredictionOrderEditor = ({
             <input
               type="number"
               min="1"
-              max={MAX_PREDICTION_ORDER_QUANTITY}
               step="1"
               inputMode="numeric"
               value={quantityInput}

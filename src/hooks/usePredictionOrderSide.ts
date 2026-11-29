@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import {
   availablePredictionContracts,
-  MAX_PREDICTION_ORDER_QUANTITY,
+  isPredictionOrderQuantity,
   type PredictionOrderSide,
   type PredictionOutcome,
   type PredictionPosition,
@@ -32,8 +32,7 @@ export const usePredictionOrderSide = ({
   const availableByOutcome = availablePredictionContracts(positions);
   const availableContracts = availableByOutcome[outcome];
   const quantity = Number(quantityInput);
-  const validQuantity =
-    Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_PREDICTION_ORDER_QUANTITY;
+  const validQuantity = isPredictionOrderQuantity(quantity);
   const canSell = isAuthenticated && (availableByOutcome.yes >= 1 || availableByOutcome.no >= 1);
 
   useEffect(() => {

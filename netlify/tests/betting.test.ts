@@ -631,7 +631,7 @@ describe("betting function", () => {
         outcome: "yes",
         side: "buy",
         priceCents: 75,
-        quantity: 10,
+        quantity: 100_001,
       }),
     };
     const response = await handler(orderRequest);
@@ -644,7 +644,7 @@ describe("betting function", () => {
       p_outcome: "yes",
       p_side: "buy",
       p_price_cents: 75,
-      p_quantity: 10,
+      p_quantity: 100_001,
     });
     expect(JSON.parse(response.body).result).toEqual(
       expect.objectContaining({

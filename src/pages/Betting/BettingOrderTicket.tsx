@@ -3,13 +3,10 @@ import type { FormEvent } from "react";
 import { InlineState } from "../../components/InlineState/InlineState";
 import { PredictionOrderComposer } from "../../components/PredictionTrading/PredictionOrderComposer";
 import { usePredictionOrderSide } from "../../hooks/usePredictionOrderSide";
-import {
-  MAX_BET_STAKE,
-  MIN_BET_AMOUNT,
-  predictionOrderRestrictionMessage,
-} from "../../lib/betting/betting";
+import { predictionOrderRestrictionMessage } from "../../lib/betting/betting";
 import { formatCoinValue } from "../../lib/coins/coinDisplay";
 import {
+  isPredictionOrderQuantity,
   isPredictionPrice,
   predictionOutcomeCountryCode,
   predictionSportsbookOutcomeLabel,
@@ -78,13 +75,17 @@ export const BettingOrderTicket = ({
   const orderQuote = quotePredictionOrder(book, side, price, validQuantity ? quantity : 0);
 
   const stake = Number(stakeInput);
-  const stakeLimit = validPrice ? Math.min(MAX_BET_STAKE, price * 100) : MAX_BET_STAKE;
-  const validStake = Number.isInteger(stake) && stake >= MIN_BET_AMOUNT && stake <= stakeLimit;
+  const validStake = Number.isSafeInteger(stake) && stake > 0;
   const payout = validStake && validPrice ? Math.floor((stake * 100) / price) : 0;
-  const quote = quotePredictionBuy(book?.asks ?? [], validPrice ? price : 0, payout);
+  const validPayout = isPredictionOrderQuantity(payout);
+  const quote = quotePredictionBuy(
+    book?.asks ?? [],
+    validPrice ? price : 0,
+    validPayout ? payout : 0,
+  );
   const fee = predictionTakerFee(quote.fillCostCoins);
   const cost = quote.fillCostCoins + fee;
-  const fills = payout > 0 && quote.restingQuantity === 0;
+  const fills = validPayout && quote.restingQuantity === 0;
   const insufficientBalance = isAuthenticated && cost > balance;
   const restriction = definition && restrictionFor(definition, outcome, sportsbook ? "buy" : side);
   const closesAt = Date.parse(state?.market.closesAt ?? "");
@@ -167,8 +168,7 @@ export const BettingOrderTicket = ({
                     id="prediction-sportsbook-stake"
                     type="number"
                     inputMode="numeric"
-                    min={MIN_BET_AMOUNT}
-                    max={stakeLimit}
+                    min="1"
                     step="1"
                     placeholder="0"
                     value={stakeInput}
@@ -194,7 +194,7 @@ export const BettingOrderTicket = ({
                   </div>
                   <div>
                     <dt>Payout if correct</dt>
-                    <dd>{payout > 0 ? `${payout.toLocaleString()} coins` : "—"}</dd>
+                    <dd>{validPayout ? `${payout.toLocaleString()} coins` : "—"}</dd>
                   </div>
                   <div className="betQuoteTotal">
                     <dt>Total cost</dt>
@@ -206,16 +206,12 @@ export const BettingOrderTicket = ({
                   </div>
                 </dl>
                 {stakeTouched && !validStake ? (
-                  <InlineState kind="error">
-                    {`Enter a whole coin amount from ${MIN_BET_AMOUNT} to ${stakeLimit}.`}
-                  </InlineState>
+                  <InlineState kind="error">Enter a positive whole coin amount.</InlineState>
                 ) : null}
-                {validStake && payout === 0 ? (
-                  <InlineState kind="error">
-                    Increase the bet amount to buy at least one contract.
-                  </InlineState>
+                {validStake && validPrice && !validPayout ? (
+                  <InlineState kind="error">This bet is too large for a single order.</InlineState>
                 ) : null}
-                {validStake && payout > 0 && !fills ? (
+                {validPayout && !fills ? (
                   <InlineState kind="error">
                     {`Only ${quote.fillCostCoins.toLocaleString(undefined, {
                       minimumFractionDigits: 2,

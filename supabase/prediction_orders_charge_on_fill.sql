@@ -133,7 +133,7 @@ declare
   market_row public.prediction_markets%rowtype;
   incoming public.prediction_orders%rowtype;
   resting public.prediction_orders%rowtype;
-  available_contracts integer;
+  available_contracts numeric;
   match_quantity integer;
   execution_price integer;
   trade_amount numeric(18, 6);
@@ -150,7 +150,7 @@ begin
     or normalized_outcome not in ('yes', 'no')
     or normalized_side not in ('buy', 'sell')
     or p_price_cents not between 1 and 99
-    or p_quantity not between 1 and 100000 then
+    or p_quantity is null or p_quantity < 1 then
     raise exception 'Invalid prediction order';
   end if;
 

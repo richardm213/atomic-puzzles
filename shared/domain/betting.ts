@@ -1,5 +1,6 @@
-export const MIN_BET_AMOUNT = 1;
-export const MAX_PREDICTION_ORDER_QUANTITY = 100_000;
+// Order quantities are stored as positive PostgreSQL integers.
+export const isPredictionOrderQuantity = (quantity: number): boolean =>
+  Number.isInteger(quantity) && quantity > 0 && quantity <= 2_147_483_647;
 
 export const predictionOutcomes = ["yes", "no"] as const;
 export type PredictionOutcome = (typeof predictionOutcomes)[number];
