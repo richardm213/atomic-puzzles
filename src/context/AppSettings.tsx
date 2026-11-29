@@ -6,11 +6,17 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
 import { z } from "zod";
 
+import {
+  isShopTextureKey,
+  SHOP_TEXTURE_LABELS,
+  type ShopTextureKey,
+} from "../../shared/domain/coins";
 import { MAX_BLIND_PUZZLE_PLIES } from "../../shared/domain/puzzles/gameHistory";
 import {
   defaultProfileRatingSlotPreferences,
@@ -33,10 +39,13 @@ import {
   type LocalAnalysisEngine,
 } from "../lib/practice/localAnalysisEngine";
 import { PracticeSettingsProvider } from "../pages/Practice/usePracticeSettings";
+import { mixHexColors } from "../utils/hexColors";
 import { normalizeUsername } from "../utils/playerNames";
 
 const STORAGE_KEYS = {
   siteAppearance: "atomic-puzzles.site-appearance",
+  siteTexture: "atomic-puzzles.site-texture",
+  siteTextureColors: "atomic-puzzles.site-texture-colors",
   boardAppearanceByTheme: "atomic-puzzles.board.appearance-by-theme",
   showBoardCoordinates: "atomic-puzzles.board.show-coordinates",
   enableBoardPremoves: "atomic-puzzles.board.enable-premoves",
@@ -63,9 +72,11 @@ const STORAGE_KEYS = {
 
 const GEMSTONE_THEMES = ["amethyst", "ruby", "emerald"] as const;
 const COLOR_MODES = ["dark", "light"] as const;
-const DARK_ONLY_THEME = "black";
-export const CUSTOM_THEMES = [...GEMSTONE_THEMES, DARK_ONLY_THEME] as const;
-const THEMES = ["default", ...CUSTOM_THEMES] as const;
+const DARK_ONLY_THEMES = ["black", "inception"] as const;
+type DarkOnlyTheme = (typeof DARK_ONLY_THEMES)[number];
+const CUSTOM_THEME_PALETTES = [...GEMSTONE_THEMES, ...DARK_ONLY_THEMES] as const;
+export const CUSTOM_THEMES = CUSTOM_THEME_PALETTES.filter((theme) => theme !== "inception");
+const THEMES = ["default", ...CUSTOM_THEME_PALETTES] as const;
 export type Theme = (typeof THEMES)[number];
 export type ColorMode = (typeof COLOR_MODES)[number];
 
@@ -78,10 +89,86 @@ export const SITE_THEME_LABELS: Record<Theme, string> = {
   ruby: "Red Charcoal",
   emerald: "Forest Green",
   black: "Black",
+  inception: "Inception",
 };
 
-export const isDarkOnlyTheme = (theme: Theme): theme is typeof DARK_ONLY_THEME =>
-  theme === DARK_ONLY_THEME;
+export const SITE_TEXTURE_LABELS = {
+  auto: "Match theme",
+  plain: "Plain",
+  industrial: "Industrial",
+  crystal: "Crystal facets",
+  canopy: "Forest canopy",
+  folded_city: "Folded City",
+  ...SHOP_TEXTURE_LABELS,
+} as const;
+export type SiteTexture = keyof typeof SITE_TEXTURE_LABELS;
+const siteTextureSchema = z.enum(Object.keys(SITE_TEXTURE_LABELS) as SiteTexture[]);
+export const DEFAULT_SITE_TEXTURE_COLORS = { primary: null, secondary: null };
+const SITE_TEXTURE_COLOR_PREVIEWS = {
+  default: { primary: "#315be8", secondary: "#9cbcff" },
+  amethyst: { primary: "#7054ad", secondary: "#ada5ec" },
+  ruby: { primary: "#624d4a", secondary: "#bd3f38" },
+  emerald: { primary: "#397b54", secondary: "#b0ba54" },
+  black: { primary: "#545454", secondary: "#cccccc" },
+  inception: { primary: "#426f98", secondary: "#a4d1f0" },
+} satisfies Record<Theme, { primary: string; secondary: string }>;
+
+const SHOP_TEXTURE_COLORS = {
+  texture_stormlight: { primary: "#4654ae", secondary: "#a2ddf3" },
+  texture_dream_haze: { primary: "#9b68d7", secondary: "#ffc3e5" },
+  texture_brushed_steel: { primary: "#4f5d6b", secondary: "#d4dce1" },
+  texture_dune: { primary: "#a95725", secondary: "#edbb5f" },
+} satisfies Record<ShopTextureKey, { primary: string; secondary: string }>;
+
+export const getTextureColorPreviews = (theme: Theme, texture: SiteTexture) => {
+  const palette = SITE_TEXTURE_COLOR_PREVIEWS[theme];
+  if (!isShopTextureKey(texture) || theme === "black") return palette;
+
+  const colors = SHOP_TEXTURE_COLORS[texture];
+  return {
+    primary: mixHexColors(colors.primary, palette.primary, 0.72),
+    secondary: mixHexColors(colors.secondary, palette.secondary, 0.72),
+  };
+};
+
+export const canUseSiteTexture = (
+  texture: SiteTexture,
+  hasAllSiteThemes: boolean,
+  ownsRedCharcoal: boolean,
+  purchases: readonly { itemKey: string; status: string }[] | undefined,
+): boolean => {
+  if (isShopTextureKey(texture)) {
+    return (
+      hasAllSiteThemes ||
+      (purchases?.some(({ itemKey, status }) => itemKey === texture && status === "fulfilled") ??
+        false)
+    );
+  }
+  return (
+    texture === "auto" ||
+    texture === "plain" ||
+    hasAllSiteThemes ||
+    (texture === "industrial" && ownsRedCharcoal)
+  );
+};
+
+export const getThemeTexture = (theme: Theme): SiteTexture => {
+  switch (theme) {
+    case "ruby":
+      return "industrial";
+    case "amethyst":
+      return "crystal";
+    case "emerald":
+      return "canopy";
+    case "inception":
+      return "folded_city";
+    default:
+      return "auto";
+  }
+};
+
+export const isDarkOnlyTheme = (theme: Theme): theme is DarkOnlyTheme =>
+  theme === "black" || theme === "inception";
 
 export type LabeledOption = { value: string; label: string };
 
@@ -158,6 +245,7 @@ const LICHESS_BOARD_THEMES: LabeledOption[] = [
   { value: "amethyst", label: "Amethyst" },
   { value: "ruby", label: "Red Charcoal" },
   { value: "emerald", label: "Forest Green" },
+  { value: "inception", label: "Inception" },
   { value: "pink", label: "Pink" },
   { value: "ic", label: "IC" },
   { value: "custom", label: "Custom" },
@@ -190,6 +278,7 @@ const BOARD_THEME_PALETTE: Record<string, BoardSquareColors> = {
   amethyst: { light: "#eee5f7", dark: "#8664b2" },
   ruby: { light: "#d6ccbd", dark: "#9e4444" },
   emerald: { light: "#d7eee4", dark: "#4b8c77" },
+  inception: { light: "#cbdfea", dark: "#567b9c" },
   "purple-diag": { light: "#efe1fb", dark: "#76549d" },
   pink: { light: "#f8dbe4", dark: "#c86a8d" },
   ic: { light: "#dff6ff", dark: "#66b9d6" },
@@ -198,6 +287,8 @@ const BOARD_THEME_PALETTE: Record<string, BoardSquareColors> = {
 const IMAGE_BOARD_THEMES = ["wood", "wood2", "wood3", "wood4", "maple", "maple2"];
 
 const DEFAULT_THEME: Theme = "default";
+const getAvailableSiteTheme = (theme: Theme): Theme =>
+  CUSTOM_THEMES.some((palette) => palette === theme) ? theme : DEFAULT_THEME;
 const DEFAULT_COLOR_MODE: ColorMode = "dark";
 const DEFAULT_PIECE_SET = "cburnett";
 const DEFAULT_BOARD_THEME = "blue";
@@ -211,6 +302,7 @@ const DEFAULT_BOARD_THEME_BY_PALETTE: Record<Theme, string> = {
   ruby: "ruby",
   emerald: "emerald",
   black: "grey",
+  inception: "inception",
 };
 
 export const getDefaultBoardTheme = (theme: Theme): string => DEFAULT_BOARD_THEME_BY_PALETTE[theme];
@@ -222,6 +314,10 @@ export type AppSettingsContextValue = {
   setTheme: (theme: Theme) => void;
   colorMode: ColorMode;
   setColorMode: (mode: ColorMode) => void;
+  siteTexture: SiteTexture;
+  setSiteTexture: (texture: SiteTexture) => void;
+  siteTextureColors: SiteTextureColors;
+  setSiteTextureColors: Dispatch<SetStateAction<SiteTextureColors>>;
   pieceSet: string;
   setPieceSet: Dispatch<SetStateAction<string>>;
   pieceSets: LabeledOption[];
@@ -315,7 +411,7 @@ const loadLegacySiteAppearance = (): SiteAppearance => {
 // Keep the old record keys for Default and for the original dark gemstone appearance.
 const boardProfileSchema = z.enum([
   ...COLOR_MODES,
-  ...CUSTOM_THEMES,
+  ...CUSTOM_THEME_PALETTES,
   ...GEMSTONE_THEMES.map((theme) => `${theme}-light` as const),
 ]);
 type BoardProfile = z.infer<typeof boardProfileSchema>;
@@ -326,6 +422,11 @@ const getBoardProfile = (theme: Theme, mode: ColorMode): BoardProfile =>
       ? `${theme}-light`
       : theme;
 const hexColorSchema = z.string().refine(isValidHexColor);
+const siteTextureColorsSchema = z.object({
+  primary: hexColorSchema.nullable(),
+  secondary: hexColorSchema.nullable(),
+});
+type SiteTextureColors = z.infer<typeof siteTextureColorsSchema>;
 const boardAppearanceSchema = z.object({
   pieceSet: z.string().refine(isValidPieceSet),
   boardTheme: z.string().refine(isValidBoardTheme),
@@ -342,8 +443,9 @@ type BoardAppearanceByTheme = z.infer<typeof boardAppearanceByThemeSchema>;
 
 const getDefaultBoardAppearance = (profile: BoardProfile): BoardAppearance => {
   const theme =
-    CUSTOM_THEMES.find((palette) => profile === palette || profile === `${palette}-light`) ??
-    DEFAULT_THEME;
+    CUSTOM_THEME_PALETTES.find(
+      (palette) => profile === palette || profile === `${palette}-light`,
+    ) ?? DEFAULT_THEME;
   return {
     pieceSet: DEFAULT_PIECE_SET,
     boardTheme: getDefaultBoardTheme(theme),
@@ -482,21 +584,30 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
     keyboardShortcutSettingsSchema,
     DEFAULT_KEYBOARD_SHORTCUTS,
   );
-  const [{ theme, colorMode: preferredColorMode }, setSiteAppearance] = usePersistedState(
-    STORAGE_KEYS.siteAppearance,
-    siteAppearanceSchema,
-    loadLegacySiteAppearance,
+  const [{ theme: savedTheme, colorMode: preferredColorMode }, setSiteAppearance] =
+    usePersistedState(STORAGE_KEYS.siteAppearance, siteAppearanceSchema, loadLegacySiteAppearance);
+  const [siteTexture, setSiteTexture] = usePersistedState(
+    STORAGE_KEYS.siteTexture,
+    siteTextureSchema,
+    "auto",
   );
+  const [siteTextureColors, setSiteTextureColors] = usePersistedState(
+    STORAGE_KEYS.siteTextureColors,
+    siteTextureColorsSchema,
+    DEFAULT_SITE_TEXTURE_COLORS,
+  );
+  const theme = getAvailableSiteTheme(savedTheme);
   // A dark-only palette changes the rendered mode, not the user's Light/Dark preference.
   const colorMode = isDarkOnlyTheme(theme) ? "dark" : preferredColorMode;
   const setTheme = useCallback(
-    (theme: Theme) => setSiteAppearance((current) => ({ ...current, theme })),
+    (theme: Theme) =>
+      setSiteAppearance((current) => ({ ...current, theme: getAvailableSiteTheme(theme) })),
     [setSiteAppearance],
   );
   const setColorMode = useCallback(
     (colorMode: ColorMode) =>
       setSiteAppearance((current) =>
-        isDarkOnlyTheme(current.theme) ? current : { ...current, colorMode },
+        isDarkOnlyTheme(getAvailableSiteTheme(current.theme)) ? current : { ...current, colorMode },
       ),
     [setSiteAppearance],
   );
@@ -631,7 +742,7 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
     setBoardSoundSet,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     const { dataset } = document.documentElement;
     dataset["theme"] = colorMode;
@@ -658,6 +769,10 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
       setTheme,
       colorMode,
       setColorMode,
+      siteTexture,
+      setSiteTexture,
+      siteTextureColors,
+      setSiteTextureColors,
       ...boardAppearance,
       ...boardAppearanceSetters,
       pieceSets: LICHESS_PIECE_SETS,
@@ -716,6 +831,10 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
       setTheme,
       colorMode,
       setColorMode,
+      siteTexture,
+      setSiteTexture,
+      siteTextureColors,
+      setSiteTextureColors,
       boardAppearance,
       boardAppearanceSetters,
       showBoardCoordinates,

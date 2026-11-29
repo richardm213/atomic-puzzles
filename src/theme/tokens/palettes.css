@@ -1,6 +1,14 @@
 /* Default accents and canvas wash. Gemstone palettes override these without
    changing the mode's typography, borders, or surface opacity. */
 :root {
+  --canvas-focus-x: 89%;
+  --canvas-focus-y: 9rem;
+  --canvas-counter-x: 11%;
+  --canvas-tilt: 0deg;
+  --canvas-strength: 100%;
+  --canvas-wash-height: 44%;
+  --canvas-fade-start: 8rem;
+  --canvas-fade-end: min(82svh, 48rem);
   --color-primary-text: var(--color-primary-soft);
   --color-action-fill: var(--color-primary);
   --color-action-fill-hover: var(--color-primary-hover);
@@ -33,8 +41,16 @@
   /* Threats use a contrasting hue instead of tinting the best-move accent. */
   --board-threat-ink: oklch(43% 0.23 344);
   --page-background:
-    radial-gradient(ellipse 70% 44% at 12% 6%, rgba(49, 91, 232, 0.2), transparent 100%),
-    radial-gradient(ellipse 58% 38% at 88% 0%, rgba(22, 138, 161, 0.14), transparent 100%),
+    radial-gradient(
+      ellipse 70% var(--canvas-wash-height) at var(--canvas-counter-x) 6%,
+      color-mix(in oklab, rgba(49, 91, 232, 0.2) var(--canvas-strength), transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 58% calc(var(--canvas-wash-height) * 0.86) at var(--canvas-focus-x) 0,
+      color-mix(in oklab, rgba(22, 138, 161, 0.14) var(--canvas-strength), transparent),
+      transparent
+    ),
     linear-gradient(180deg, var(--color-page-top) 0%, var(--color-page-bottom) 100%);
   --brand-wordmark-gradient: linear-gradient(180deg, #ffffff 0%, var(--color-primary-pale) 100%);
   --brand-wordmark-color: var(--color-heading);
@@ -54,6 +70,43 @@
     0 8px 18px color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 
+/* Keep the same canvas treatment on the shell and on pages with their own background. */
+:root:has(.appShell[data-page-canvas="events"]) {
+  --canvas-focus-x: 22%;
+  --canvas-focus-y: 13rem;
+  --canvas-counter-x: 92%;
+  --canvas-tilt: -29deg;
+  --canvas-wash-height: 56%;
+  --canvas-fade-start: 12rem;
+  --canvas-fade-end: min(88svh, 52rem);
+}
+
+:root:has(.appShell[data-page-canvas="board"]) {
+  --canvas-focus-x: 97%;
+  --canvas-focus-y: 5rem;
+  --canvas-counter-x: 4%;
+  --canvas-tilt: -12deg;
+  --canvas-strength: 28%;
+  --canvas-wash-height: 33%;
+  --canvas-fade-start: 2rem;
+  --canvas-fade-end: min(53svh, 25rem);
+}
+
+:root:has(.appShell:is([data-page-canvas="directory"], [data-page-canvas="shop"])) {
+  --canvas-focus-x: 63%;
+  --canvas-focus-y: 3rem;
+  --canvas-counter-x: 29%;
+  --canvas-tilt: 22deg;
+  --canvas-strength: 48%;
+  --canvas-wash-height: 27%;
+  --canvas-fade-start: 4rem;
+  --canvas-fade-end: min(62svh, 30rem);
+}
+
+:root:has(.appShell[data-page-canvas="shop"]) {
+  --page-interior-background: transparent;
+}
+
 :root[data-theme="light"] {
   --color-primary: #2c58d8;
   --color-primary-hover: #2048bc;
@@ -69,7 +122,11 @@
   --color-table-hover: rgba(42, 91, 215, 0.08);
   --color-primary-ring: rgba(44, 88, 216, 0.46);
   --page-background:
-    radial-gradient(ellipse 70% 42% at 14% 0%, rgba(49, 95, 214, 0.08), transparent 78%),
+    radial-gradient(
+      ellipse 70% var(--canvas-wash-height) at var(--canvas-counter-x) 0,
+      color-mix(in oklab, rgba(49, 95, 214, 0.08) var(--canvas-strength), transparent),
+      transparent 78%
+    ),
     linear-gradient(180deg, var(--color-page-top) 0%, var(--color-page-bottom) 100%);
   --brand-wordmark-gradient: linear-gradient(180deg, #07111f 0%, #123177 62%, #0b5264 100%);
   --brand-wordmark-color: #10265d;
@@ -171,6 +228,9 @@
   --market-side-a-hue: 25;
   --market-side-b-hue: 225;
   --opa-badge-hue: 192;
+  --link-color: var(--color-primary-pale);
+  --link-hover-color: color-mix(in srgb, var(--link-color) 80%, var(--color-heading));
+  --color-primary-text: var(--link-color);
   --color-pnl-loss: var(--color-market-yes);
   --gem-hue: 20;
   --gem-action-chroma: 0.18;
@@ -266,8 +326,12 @@
   --color-table-hover: color-mix(in srgb, var(--color-primary-soft) 8%, transparent);
   --page-background:
     radial-gradient(
-      ellipse 78% 48% at 15% 0%,
-      color-mix(in srgb, var(--color-primary) var(--gem-wash), transparent),
+      ellipse 78% calc(var(--canvas-wash-height) + 4%) at var(--canvas-counter-x) 0,
+      color-mix(
+        in srgb,
+        color-mix(in srgb, var(--color-primary) var(--gem-wash), transparent) var(--canvas-strength),
+        transparent
+      ),
       transparent
     ),
     linear-gradient(180deg, var(--color-page-top), var(--color-page-bottom));
@@ -300,7 +364,6 @@
   --gem-page-top-lightness: 23%;
   --gem-canvas-chroma: 0.008;
   --gem-surface-chroma: 0.008;
-  --gem-wash: 3%;
   --brand-mark-color: #ff4545;
   --brand-wordmark-color: oklch(var(--gem-accent-pale-lightness) 0.06 var(--gem-hue));
   --brand-wordmark-gradient: linear-gradient(
@@ -328,7 +391,7 @@
   --page-background: linear-gradient(180deg, var(--color-page-top), var(--color-page-bottom));
 }
 
-/* Ruby Light pairs clear crimson accents with neutral charcoal text and a faint red wash. */
+/* Ruby Light pairs clear crimson accents with neutral charcoal text. */
 :root[data-theme="light"][data-palette="ruby"] {
   --color-primary: #c42f3b;
   --color-primary-hover: #a82330;
@@ -358,13 +421,547 @@
   --shadow-panel: 0 18px 44px rgba(64, 44, 51, 0.08), 0 1px 0 white inset;
   --shadow-soft: 0 12px 26px rgba(64, 44, 51, 0.08);
   --shadow-strong: 0 26px 64px rgba(64, 44, 51, 0.18);
-  --page-background:
-    radial-gradient(ellipse 70% 42% at 14% 0%, rgba(196, 47, 59, 0.045), transparent 78%),
-    linear-gradient(180deg, var(--color-page-top), var(--color-page-bottom));
-
   /* Preserve the established navigation logo and profile badge colors. */
   --brand-wordmark-color: oklch(35% 0.06 20);
   --brand-mark-tile: color-mix(in srgb, var(--color-nav-badge) 2%, #f7f9fc);
+}
+
+/* Inception pairs steel-blue architecture with a pale blue horizon. */
+:root[data-theme="dark"][data-palette="inception"] {
+  --color-page-top: #132639;
+  --color-page-bottom: #080f1b;
+  --theme-panel-ink: #142335;
+  --theme-nav-ink: #0c1827;
+  --theme-raised-ink: #1a2e43;
+  --theme-inset-ink: #091421;
+  --color-panel-strong: var(--theme-panel-ink);
+  --color-panel-deep: var(--theme-inset-ink);
+  --color-border: rgb(137 174 204 / 23%);
+  --color-border-strong: rgb(158 196 227 / 36%);
+  --color-input-border: var(--color-border-strong);
+  --color-heading: #f1f8ff;
+  --color-text: #e0edf7;
+  --color-muted: #b3c7d8;
+  --color-subtle: #8ea9bf;
+  --color-primary: #295c89;
+  --color-primary-hover: #346c9d;
+  --color-primary-soft: #9cd3ff;
+  --color-primary-pale: #c9e7ff;
+  --color-primary-ring: #a3d6fc;
+  --color-on-primary: #f4faff;
+  --color-cyan: #4e9fb6;
+  --color-cyan-bright: #98e2f0;
+  --color-nav-badge: #356b96;
+  --color-accent-soft-bg: rgb(128 194 246 / 13%);
+  --color-accent-soft-bg-strong: rgb(128 194 246 / 20%);
+  --color-accent-soft-border: rgb(156 211 255 / 34%);
+  --color-accent-soft-text: var(--color-primary-pale);
+  --color-table-hover: var(--color-accent-soft-bg);
+  --color-feature-card-accent: var(--color-primary-soft);
+  --board-move-ink: #124576;
+  --board-premove-ink: #255c6e;
+  --brand-mark-color: var(--color-cyan-bright);
+  --brand-wordmark-color: var(--color-primary-pale);
+  --brand-wordmark-shadow: 0 0 18px rgb(119 180 232 / 27%);
+}
+
+:root[data-theme][data-texture="plain"] {
+  --page-background: linear-gradient(180deg, var(--color-page-top), var(--color-page-bottom));
+}
+
+/* Keep custom color stops on the texture canvas, independent of the site's palette. */
+:root {
+  --texture-canvas-floor: var(--color-page-bottom);
+  --texture-canvas-base: linear-gradient(
+    180deg,
+    var(--color-page-top),
+    var(--texture-canvas-floor)
+  );
+}
+
+:root[data-texture-colors] {
+  --texture-canvas-floor: oklch(16% 0 0);
+  --texture-color-weight: 42%;
+  --texture-canvas-base: linear-gradient(
+    105deg,
+    color-mix(
+      in oklab,
+      var(--site-texture-primary) var(--texture-color-weight),
+      var(--texture-canvas-floor)
+    ),
+    color-mix(
+      in oklab,
+      var(--site-texture-secondary) var(--texture-color-weight),
+      var(--texture-canvas-floor)
+    )
+  );
+}
+
+:root[data-theme="light"][data-texture-colors] {
+  --texture-canvas-floor: oklch(96% 0 0);
+  --texture-color-weight: 27%;
+}
+
+/* Red Charcoal layers a weathered rock face and a muted ore seam into the canvas. */
+:root[data-theme]:is([data-texture="industrial"], [data-texture="auto"][data-palette="ruby"]) {
+  --ruby-dust: oklch(
+    from var(--site-texture-primary, oklch(36% 0.025 28)) 36% min(c, 0.025) h / 5%
+  );
+  --ruby-stratum: oklch(
+    from var(--site-texture-primary, oklch(39% 0.027 18)) 39% min(c, 0.027) h / 8%
+  );
+  --ruby-stratum-shadow: oklch(
+    from var(--site-texture-primary, oklch(32% 0.025 25)) 32% min(c, 0.025) h / 5%
+  );
+  --ruby-ore: oklch(
+    from var(--site-texture-secondary, oklch(53% 0.18 26)) 53% min(c, 0.18) h / 12%
+  );
+  --ruby-grain: color-mix(in oklab, var(--ruby-dust) var(--canvas-strength), transparent);
+  --ruby-layer: color-mix(in oklab, var(--ruby-stratum) var(--canvas-strength), transparent);
+  --ruby-shadow: color-mix(
+    in oklab,
+    var(--ruby-stratum-shadow) var(--canvas-strength),
+    transparent
+  );
+  --ruby-glow: color-mix(in oklab, var(--ruby-ore) var(--canvas-strength), transparent);
+  --page-background:
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
+    repeating-linear-gradient(
+      calc(116deg + var(--canvas-tilt)),
+      var(--ruby-grain) 0 1px,
+      transparent 1px 5px,
+      var(--ruby-grain) 5px 5.5px,
+      transparent 5.5px 12px
+    ),
+    radial-gradient(
+      ellipse 56% 18rem at var(--canvas-focus-x) var(--canvas-focus-y),
+      var(--ruby-glow),
+      transparent
+    ),
+    linear-gradient(
+      calc(151deg + var(--canvas-tilt)),
+      transparent 0 16%,
+      var(--ruby-layer) 16% 22%,
+      transparent 22% 29%,
+      var(--ruby-shadow) 29% 41%,
+      var(--ruby-layer) 41% 45%,
+      transparent 45% 100%
+    ),
+    linear-gradient(
+      calc(162deg + var(--canvas-tilt)),
+      var(--ruby-shadow) 0 12%,
+      transparent 12% 33%,
+      var(--ruby-shadow) 33% 37%,
+      transparent 37% 100%
+    ),
+    var(--texture-canvas-base);
+}
+
+:root[data-theme="dark"]:is(
+    [data-texture="industrial"],
+    [data-texture="auto"][data-palette="ruby"]
+  ) {
+  --ruby-dust: oklch(from var(--site-texture-primary, oklch(72% 0.02 34)) 72% min(c, 0.02) h / 7%);
+  --ruby-stratum: oklch(
+    from var(--site-texture-primary, oklch(61% 0.034 28)) 61% min(c, 0.034) h / 13%
+  );
+  --ruby-stratum-shadow: oklch(
+    from var(--site-texture-primary, oklch(11% 0.014 25)) 11% min(c, 0.014) h / 46%
+  );
+  --ruby-ore: oklch(
+    from var(--site-texture-secondary, oklch(54% 0.21 25)) 54% min(c, 0.21) h / 22%
+  );
+}
+
+/* Amethyst's facets sit in the canvas and fade before the rest of the page. */
+:root[data-theme]:is([data-texture="crystal"], [data-texture="auto"][data-palette="amethyst"]) {
+  --amethyst-facet-reflection: oklch(
+    from var(--site-texture-secondary, oklch(62% 0.15 296)) 62% min(c, 0.15) h / 12%
+  );
+  --amethyst-facet-bright: oklch(
+    from var(--site-texture-secondary, oklch(68% 0.19 281)) 68% min(c, 0.19) h / 8%
+  );
+  --amethyst-facet-body: oklch(
+    from var(--site-texture-primary, oklch(53% 0.16 286)) 53% min(c, 0.16) h / 8%
+  );
+  --amethyst-facet-shadow: oklch(
+    from var(--site-texture-primary, oklch(38% 0.15 292)) 38% min(c, 0.15) h / 6%
+  );
+  --amethyst-reflection: color-mix(
+    in oklab,
+    var(--amethyst-facet-reflection) var(--canvas-strength),
+    transparent
+  );
+  --amethyst-highlight: color-mix(
+    in oklab,
+    var(--amethyst-facet-bright) var(--canvas-strength),
+    transparent
+  );
+  --amethyst-body: color-mix(
+    in oklab,
+    var(--amethyst-facet-body) var(--canvas-strength),
+    transparent
+  );
+  --amethyst-shadow: color-mix(
+    in oklab,
+    var(--amethyst-facet-shadow) var(--canvas-strength),
+    transparent
+  );
+  --page-background:
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
+    radial-gradient(
+      ellipse 44% 17rem at var(--canvas-focus-x) var(--canvas-focus-y),
+      var(--amethyst-reflection),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 48% 22rem at var(--canvas-counter-x) var(--canvas-focus-y),
+      var(--amethyst-highlight),
+      transparent
+    ),
+    conic-gradient(
+      from calc(8deg + var(--canvas-tilt)) at var(--canvas-focus-x) var(--canvas-focus-y),
+      transparent 0deg 96deg,
+      var(--amethyst-body) 96deg 126deg,
+      var(--amethyst-shadow) 126deg 150deg,
+      var(--amethyst-reflection) 150deg 168deg,
+      var(--amethyst-highlight) 168deg 181deg,
+      var(--amethyst-body) 181deg 212deg,
+      var(--amethyst-shadow) 212deg 254deg,
+      transparent 254deg 360deg
+    ),
+    conic-gradient(
+      from calc(23deg + var(--canvas-tilt)) at var(--canvas-counter-x)
+        calc(var(--canvas-focus-y) * 1.55),
+      var(--amethyst-reflection) 0deg 17deg,
+      var(--amethyst-body) 17deg 45deg,
+      transparent 45deg 94deg,
+      var(--amethyst-shadow) 94deg 130deg,
+      var(--amethyst-body) 130deg 166deg,
+      transparent 166deg 258deg,
+      var(--amethyst-highlight) 258deg 296deg,
+      var(--amethyst-reflection) 296deg 319deg,
+      transparent 319deg 360deg
+    ),
+    conic-gradient(
+      from calc(42deg + var(--canvas-tilt)) at calc((var(--canvas-focus-x) + 47%) / 2)
+        calc(var(--canvas-focus-y) * 2),
+      transparent 0deg 177deg,
+      var(--amethyst-shadow) 177deg 211deg,
+      var(--amethyst-body) 211deg 236deg,
+      var(--amethyst-highlight) 236deg 257deg,
+      transparent 257deg 360deg
+    ),
+    var(--texture-canvas-base);
+}
+
+:root[data-theme="dark"]:is(
+    [data-texture="crystal"],
+    [data-texture="auto"][data-palette="amethyst"]
+  ) {
+  --amethyst-facet-reflection: oklch(
+    from var(--site-texture-secondary, oklch(74% 0.18 294)) 74% min(c, 0.18) h / 15%
+  );
+  --amethyst-facet-bright: oklch(
+    from var(--site-texture-secondary, oklch(74% 0.15 278)) 74% min(c, 0.15) h / 13%
+  );
+  --amethyst-facet-body: oklch(
+    from var(--site-texture-primary, oklch(61% 0.2 286)) 61% min(c, 0.2) h / 12%
+  );
+  --amethyst-facet-shadow: oklch(
+    from var(--site-texture-primary, oklch(16% 0.09 292)) 16% min(c, 0.09) h / 30%
+  );
+}
+
+/* Forest Green puts diffuse foliage behind the sunlit clearing. */
+:root[data-theme]:is([data-texture="canopy"], [data-texture="auto"][data-palette="emerald"]) {
+  --forest-shade: oklch(
+    from var(--site-texture-primary, oklch(44% 0.07 157)) 44% min(c, 0.07) h / 11%
+  );
+  --forest-foliage: oklch(
+    from var(--site-texture-primary, oklch(58% 0.13 146)) 58% min(c, 0.13) h / 11%
+  );
+  --forest-sun: oklch(
+    from var(--site-texture-secondary, oklch(76% 0.14 112)) 76% min(c, 0.14) h / 15%
+  );
+  --forest-canopy: color-mix(in oklab, var(--forest-shade) var(--canvas-strength), transparent);
+  --forest-leaf: color-mix(in oklab, var(--forest-foliage) var(--canvas-strength), transparent);
+  --forest-light: color-mix(in oklab, var(--forest-sun) var(--canvas-strength), transparent);
+  --page-background:
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
+    radial-gradient(
+      ellipse 42% 16rem at var(--canvas-focus-x) var(--canvas-focus-y),
+      var(--forest-light),
+      transparent 85%
+    ),
+    radial-gradient(
+      ellipse 8% 3rem at calc(var(--canvas-counter-x) - 5%) 6rem,
+      color-mix(in oklab, var(--forest-leaf) 53%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 6% 2rem at calc(var(--canvas-counter-x) + 6%) 3rem,
+      color-mix(in oklab, var(--forest-light) 44%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 23% 10rem at var(--canvas-counter-x) 1rem,
+      var(--forest-leaf),
+      transparent 83%
+    ),
+    radial-gradient(
+      ellipse 19% 6rem at calc((var(--canvas-counter-x) + 36%) / 2) 4rem,
+      color-mix(in oklab, var(--forest-leaf) 55%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 33% 15rem at calc(var(--canvas-counter-x) - 9%) 12rem,
+      var(--forest-canopy),
+      transparent 86%
+    ),
+    radial-gradient(
+      ellipse 58% 20rem at calc((var(--canvas-counter-x) + 42%) / 2) 2rem,
+      color-mix(in oklab, var(--forest-leaf) 68%, transparent),
+      transparent 91%
+    ),
+    linear-gradient(
+      calc(123deg + var(--canvas-tilt)),
+      transparent 58%,
+      var(--forest-light) 64%,
+      transparent 72%
+    ),
+    var(--texture-canvas-base);
+}
+
+:root[data-theme="dark"]:is(
+    [data-texture="canopy"],
+    [data-texture="auto"][data-palette="emerald"]
+  ) {
+  --forest-shade: oklch(
+    from var(--site-texture-primary, oklch(15% 0.05 157)) 15% min(c, 0.05) h / 47%
+  );
+  --forest-foliage: oklch(
+    from var(--site-texture-primary, oklch(53% 0.16 149)) 53% min(c, 0.16) h / 26%
+  );
+  --forest-sun: oklch(
+    from var(--site-texture-secondary, oklch(76% 0.15 115)) 76% min(c, 0.15) h / 20%
+  );
+}
+
+:root[data-theme]:is(
+    [data-texture^="texture_"],
+    [data-texture="folded_city"],
+    [data-texture="auto"][data-palette="inception"]
+  ) {
+  --texture-tone-a: color-mix(
+    in oklab,
+    var(--site-texture-primary) var(--canvas-strength),
+    transparent
+  );
+  --texture-tone-b: color-mix(
+    in oklab,
+    var(--site-texture-secondary) var(--canvas-strength),
+    transparent
+  );
+  --texture-glow-a: color-mix(in oklab, var(--texture-tone-a) 23%, transparent);
+  --texture-glow-b: color-mix(in oklab, var(--texture-tone-b) 28%, transparent);
+  --texture-gleam: color-mix(in oklab, var(--texture-tone-b) 49%, transparent);
+  /* Paint once on the full-width shell, through the page wrappers. */
+  --page-interior-background: transparent;
+  --page-background:
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
+    var(--shop-texture-art), var(--texture-canvas-base);
+}
+
+:root[data-theme="light"]:is([data-texture^="texture_"], [data-texture="folded_city"]) {
+  --texture-glow-a: color-mix(in oklab, var(--texture-tone-a) 13%, transparent);
+  --texture-glow-b: color-mix(in oklab, var(--texture-tone-b) 18%, transparent);
+  --texture-gleam: color-mix(in oklab, var(--texture-tone-a) 33%, transparent);
+}
+
+:root[data-theme]:is(
+    [data-texture="folded_city"],
+    [data-texture="auto"][data-palette="inception"]
+  ) {
+  --fold-window: color-mix(in oklab, var(--site-texture-secondary) 38%, transparent);
+  --fold-frame: color-mix(in oklab, var(--site-texture-primary) 53%, var(--texture-canvas-floor));
+  --fold-facade:
+    repeating-linear-gradient(0deg, transparent 0 8px, var(--fold-frame) 8px 10px),
+    repeating-linear-gradient(90deg, transparent 0 9px, var(--fold-frame) 9px 13px),
+    linear-gradient(125deg, var(--fold-window), var(--fold-frame) 76%);
+  --shop-texture-art:
+    radial-gradient(ellipse 45% 10rem at 52% 10rem, var(--texture-glow-b), transparent),
+    radial-gradient(ellipse 75% 22rem at 12% 3rem, var(--texture-glow-a), transparent),
+    radial-gradient(ellipse 53% 18rem at 93% 15rem, var(--texture-glow-a), transparent);
+}
+
+:root:is([data-texture="folded_city"], [data-texture="auto"][data-palette="inception"])
+  .appShell::before,
+:root:is([data-texture="folded_city"], [data-texture="auto"][data-palette="inception"])
+  .appShell::after {
+  position: absolute;
+  top: var(--nav-height);
+  width: min(35vw, 30rem);
+  height: clamp(10rem, 26vw, 23rem);
+  content: "";
+  pointer-events: none;
+  background: var(--fold-facade);
+  opacity: var(--canvas-strength);
+  mask-image: linear-gradient(to bottom, black 10%, transparent 97%);
+}
+
+:root:is([data-texture="folded_city"], [data-texture="auto"][data-palette="inception"])
+  .appShell::before {
+  left: 0;
+  clip-path: polygon(0 0, 63% 15%, 63% 33%, 75% 37%, 75% 48%, 100% 56%, 100% 74%, 0 100%);
+  transform: perspective(42rem) rotateY(20deg) skewY(-8deg);
+  transform-origin: left center;
+}
+
+:root:is([data-texture="folded_city"], [data-texture="auto"][data-palette="inception"])
+  .appShell::after {
+  right: 0;
+  clip-path: polygon(0 36%, 25% 26%, 25% 14%, 46% 9%, 46% 0, 100% 0, 100% 100%, 0 58%);
+  transform: perspective(42rem) rotateY(-23deg) skewY(20deg);
+  transform-origin: right center;
+}
+
+:root[data-texture="texture_stormlight"] {
+  --storm-flash: color-mix(in oklab, var(--texture-tone-b) 86%, transparent);
+  --storm-cloud: color-mix(in oklab, var(--texture-glow-a), var(--texture-canvas-floor) 22%);
+  --shop-texture-art:
+    radial-gradient(ellipse 29% 4rem at 92% 2rem, var(--storm-cloud) 35%, transparent),
+    radial-gradient(ellipse 32% 6rem at 69% 3rem, var(--storm-cloud) 34%, transparent),
+    radial-gradient(ellipse 35% 7rem at 28% 4rem, var(--storm-cloud) 38%, transparent),
+    radial-gradient(ellipse 48% 11rem at 86% 5rem, var(--texture-glow-b), transparent),
+    radial-gradient(ellipse 72% 19rem at 24% 2rem, var(--texture-glow-a), transparent);
+}
+
+:root[data-texture="texture_stormlight"] .appShell::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--nav-height) - 0.25rem);
+  right: clamp(0rem, 8vw, 9rem);
+  width: clamp(7rem, 17vw, 13rem);
+  height: 11.5rem;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--storm-flash), var(--texture-gleam) 60%, transparent);
+  clip-path: polygon(
+    78% 0,
+    81% 0,
+    74% 13%,
+    65% 26%,
+    69% 34%,
+    54% 47%,
+    59% 50%,
+    51% 63%,
+    46% 71%,
+    47% 76%,
+    35% 88%,
+    24% 100%,
+    33% 86%,
+    44% 75%,
+    43% 71%,
+    47% 62%,
+    54% 51%,
+    49% 48%,
+    65% 34%,
+    62% 28%,
+    54% 31%,
+    43% 42%,
+    38% 41%,
+    25% 53%,
+    12% 55%,
+    24% 51%,
+    38% 39%,
+    42% 40%,
+    53% 28%,
+    62% 25%,
+    70% 12%
+  );
+}
+
+:root[data-theme="light"][data-texture="texture_stormlight"] {
+  --storm-flash: var(--texture-gleam);
+}
+
+:root[data-texture="texture_dream_haze"] {
+  --dream-bloom: color-mix(in oklab, var(--texture-gleam) 72%, transparent);
+  --shop-texture-art:
+    radial-gradient(circle 1.7rem at 87% 6.5rem, var(--dream-bloom) 12%, transparent 85%),
+    radial-gradient(circle 0.85rem at 74% 9rem, var(--texture-glow-b) 24%, transparent 90%),
+    radial-gradient(circle 1.4rem at 12% 11rem, var(--dream-bloom) 12%, transparent 88%),
+    radial-gradient(circle 0.65rem at 19% 7rem, var(--texture-glow-b) 15%, transparent 91%),
+    radial-gradient(
+      circle 6rem at 93% 13rem,
+      var(--texture-glow-a) 0 43%,
+      var(--texture-glow-b) 62%,
+      transparent 96%
+    ),
+    radial-gradient(
+      circle 4.8rem at 8% 5rem,
+      var(--texture-glow-b) 0 37%,
+      var(--texture-glow-a) 65%,
+      transparent 95%
+    ),
+    radial-gradient(circle 3.4rem at 66% 13rem, var(--texture-glow-a) 24%, transparent),
+    radial-gradient(circle 3rem at 24% 15rem, var(--texture-glow-a) 31%, transparent),
+    radial-gradient(ellipse 43% 22rem at 82% 8rem, var(--texture-glow-b), transparent),
+    radial-gradient(ellipse 48% 23rem at 21% 3rem, var(--texture-glow-a), transparent);
+}
+
+:root[data-texture="texture_brushed_steel"] {
+  --fine-grain: color-mix(in oklab, var(--texture-glow-b) 46%, transparent);
+  --shop-texture-art:
+    repeating-linear-gradient(
+      103deg,
+      var(--fine-grain) 0 1px,
+      transparent 1px 3px,
+      var(--texture-glow-a) 3px 4px,
+      transparent 4px 9px
+    ),
+    repeating-linear-gradient(
+      103deg,
+      transparent 0 16px,
+      var(--fine-grain) 17px 18px,
+      transparent 19px 27px
+    ),
+    linear-gradient(
+      103deg,
+      transparent 12%,
+      var(--texture-glow-a) 37%,
+      var(--texture-glow-b) 57%,
+      transparent 80%
+    );
+}
+
+:root[data-texture="texture_dune"] {
+  --shop-texture-art:
+    repeating-radial-gradient(
+      ellipse 76% 12rem at 15% 21rem,
+      transparent 0 22%,
+      var(--texture-glow-a) 32%,
+      var(--texture-glow-b) 35%,
+      transparent 41% 52%
+    ),
+    radial-gradient(ellipse 57% 20rem at 85% 4rem, var(--texture-glow-b), transparent),
+    radial-gradient(ellipse 62% 21rem at 27% 17rem, var(--texture-glow-a), transparent);
 }
 
 /* Black changes the materials, not the dark mode's depth or semantic colors. */

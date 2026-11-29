@@ -1,5 +1,20 @@
+export const SHOP_TEXTURE_LABELS = {
+  texture_stormlight: "Stormlight",
+  texture_dream_haze: "Dream Haze",
+  texture_brushed_steel: "Fine Grain",
+  texture_dune: "Dune",
+} as const;
+
+export type ShopTextureKey = keyof typeof SHOP_TEXTURE_LABELS;
+export const SHOP_TEXTURE_KEYS = Object.keys(SHOP_TEXTURE_LABELS) as ShopTextureKey[];
+export const SHOP_TEXTURE_COST = 100;
+export const SHOP_TEXTURES_FOR_SALE = false;
+export const isShopTextureKey = (key: string): key is ShopTextureKey =>
+  Object.hasOwn(SHOP_TEXTURE_LABELS, key);
+
 export const SHOP_ITEM_KEYS = [
   "theme_red_charcoal",
+  ...SHOP_TEXTURE_KEYS,
   "username_change",
   "atomicdb_analysis_12h",
   "discord_nitro_month",
@@ -20,6 +35,10 @@ export const SHOP_REDEMPTION_STATUSES = ["pending", "fulfilled", "cancelled"] as
 export type ShopRedemptionStatus = (typeof SHOP_REDEMPTION_STATUSES)[number];
 
 export const SHOP_ITEM_COSTS = {
+  ...(Object.fromEntries(SHOP_TEXTURE_KEYS.map((key) => [key, SHOP_TEXTURE_COST])) as Record<
+    ShopTextureKey,
+    typeof SHOP_TEXTURE_COST
+  >),
   theme_red_charcoal: 200,
   username_change: 100,
   atomicdb_analysis_12h: 200,
@@ -34,6 +53,7 @@ export const SHOP_ITEM_COSTS = {
 
 export const REDEEMABLE_SHOP_ITEM_KEYS = [
   "theme_red_charcoal",
+  ...(SHOP_TEXTURES_FOR_SALE ? SHOP_TEXTURE_KEYS : []),
   "username_change",
   "discord_nitro_month",
   "discord_nitro_year",

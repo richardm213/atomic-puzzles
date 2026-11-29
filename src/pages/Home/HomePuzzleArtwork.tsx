@@ -29,6 +29,10 @@ const FENS = {
     primary: "r1bqk2r/ppp3p1/4p2p/3p4/1b1P4/P1N5/1P3PP1/R1BQKB1R w KQkq - 0 11",
     secondary: "rn3r1k/pp6/2p4p/3p4/3P3P/8/PPP1pR2/4R1K1 w - - 0 23",
   },
+  inception: {
+    primary: "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+    secondary: "rnbqkb1r/pp2pppp/5n2/2pp4/3P4/2P1PN2/PP3PPP/RNBQKB1R b KQkq - 0 4",
+  },
 } satisfies Record<Exclude<Theme, "default">, { primary: string; secondary: string }>;
 
 const PIECE_CODES: Record<Role, string> = {

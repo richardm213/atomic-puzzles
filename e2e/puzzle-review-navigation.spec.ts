@@ -793,6 +793,7 @@ test("explanations and comment reactions share emotes without extra discussion r
     "true",
   );
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
+  await page.getByRole("button", { name: "Theme settings", exact: true }).click();
   await page.getByLabel("Color mode", { exact: true }).selectOption("dark");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });

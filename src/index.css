@@ -12,8 +12,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   min-height: 100svh;
-  background: var(--site-background);
-  background-size: var(--site-background-size);
+  background: var(--page-background);
   color: var(--color-text);
   font-family: var(--font-sans);
   line-height: var(--line-body);

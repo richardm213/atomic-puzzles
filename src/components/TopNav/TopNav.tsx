@@ -19,7 +19,7 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 
@@ -32,13 +32,8 @@ import {
 } from "../../../shared/seo";
 import { atomic960Enabled, modeLabels, publicModeOptions } from "../../constants/matches";
 import {
-  type ColorMode,
-  CUSTOM_THEMES,
   getBoardThemeColors,
   hasComplimentarySiteThemes,
-  isDarkOnlyTheme,
-  SITE_THEME_LABELS,
-  type Theme,
   useAppSettings,
 } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
@@ -51,10 +46,8 @@ import { isBoardSoundSet, playBoardSound } from "../../lib/boardSounds/boardSoun
 import { resetVisibleBoardSizes } from "../../lib/chess/boardSize";
 import { formatCoinBalance } from "../../lib/coins/coinDisplay";
 import { coinSummaryQueryOptions } from "../../lib/coins/coinQueries";
-import { checkRedCharcoalAccess } from "../../lib/coins/coins";
 import { appAssetPath } from "../../utils/appAssetPath";
 import { getBrowserStorageItem, setBrowserStorageItem } from "../../utils/browserStorage";
-import { getErrorMessage } from "../../utils/errors";
 import { normalizeUsername } from "../../utils/playerNames";
 import {
   PlayerCountryPicker,
@@ -65,6 +58,7 @@ import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import { NavBrandMark } from "./NavBrandMark";
 import { NavNotificationsPanel } from "./NavNotificationsPanel";
 import { NavPlayerSearch } from "./NavPlayerSearch";
+import { ThemeSettings } from "./ThemeSettings";
 import { navItems } from "./topNavItems";
 import { VariantBoardSettingsPanel } from "./VariantBoardSettingsPanel";
 
@@ -100,9 +94,9 @@ const setStoredProfileUsername = (username: string, profileUsername: string): vo
 
 export const TopNav = () => {
   const [openPanel, setOpenPanel] = useState<OpenPanel | null>(null);
-  const [settingsPage, setSettingsPage] = useState<"main" | "board" | "keyboard" | "engine">(
-    "main",
-  );
+  const [settingsPage, setSettingsPage] = useState<
+    "main" | "board" | "keyboard" | "engine" | "theme"
+  >("main");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const topNavRef = useRef<HTMLElement | null>(null);
   const navDropdownRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -137,7 +131,6 @@ export const TopNav = () => {
     theme,
     setTheme,
     colorMode,
-    setColorMode,
     pieceSet,
     setPieceSet,
     pieceSets,
@@ -199,12 +192,6 @@ export const TopNav = () => {
   } = useAppSettings();
   const normalizedAuthUsername = normalizeUsername(user?.username);
   const hasAllSiteThemes = isAuthenticated && hasComplimentarySiteThemes(user?.username);
-  const themeAccess = useMutation({
-    mutationFn: checkRedCharcoalAccess,
-    onSuccess: (owned) => {
-      if (owned) setTheme("ruby");
-    },
-  });
   const isProfilePage = /^\/@\/[^/]+\/?$/.test(pathname);
   const [profileUsername, setProfileUsername] = useState(() =>
     getStoredProfileUsername(user?.username),
@@ -777,6 +764,13 @@ export const TopNav = () => {
               {settingsPage === "keyboard" ? (
                 <KeyboardShortcutSettings onBack={() => setSettingsPage("main")} />
               ) : null}
+              {settingsPage === "theme" ? (
+                <ThemeSettings
+                  hasAllSiteThemes={hasAllSiteThemes}
+                  onBack={() => setSettingsPage("main")}
+                  onOpenShop={() => setOpenPanel(null)}
+                />
+              ) : null}
               {settingsPage === "engine" ? (
                 <div className="navSettingsBoardPage">
                   <div className="navSettingsPageHeader">
@@ -946,63 +940,6 @@ export const TopNav = () => {
               ) : null}
               <div className="navSettingsSection navSettingsStack">
                 <span className="navSettingsGroupTitle">General</span>
-                <div className="navSettingsAppearanceGrid">
-                  <div className="navSettingsField">
-                    <label className="navSettingsLabel" htmlFor="site-theme-select">
-                      Theme
-                    </label>
-                    <select
-                      id="site-theme-select"
-                      value={hasAllSiteThemes || theme === "ruby" ? theme : "default"}
-                      disabled={themeAccess.isPending}
-                      onChange={(event) => {
-                        const nextTheme = event.target.value as Theme;
-                        themeAccess.reset();
-                        if (!hasAllSiteThemes && nextTheme === "ruby") {
-                          if (!isAuthenticated) {
-                            void login(window.location.pathname + window.location.search);
-                            return;
-                          }
-                          themeAccess.mutate();
-                          return;
-                        }
-                        if (!hasAllSiteThemes && nextTheme !== "default") return;
-                        setTheme(nextTheme);
-                      }}
-                    >
-                      <option value="default">{SITE_THEME_LABELS.default}</option>
-                      {(hasAllSiteThemes ? CUSTOM_THEMES : (["ruby"] as const)).map((palette) => (
-                        <option key={palette} value={palette}>
-                          {SITE_THEME_LABELS[palette]}
-                        </option>
-                      ))}
-                    </select>
-                    {themeAccess.data === false ? (
-                      <Link to="/shop" onClick={() => setOpenPanel(null)}>
-                        Unlock Red Charcoal · 200 coins
-                      </Link>
-                    ) : null}
-                    {themeAccess.error ? (
-                      <p role="alert">
-                        {getErrorMessage(themeAccess.error, "Unable to check theme ownership.")}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="navSettingsField">
-                    <label className="navSettingsLabel" htmlFor="site-color-mode-select">
-                      Color mode
-                    </label>
-                    <select
-                      id="site-color-mode-select"
-                      value={colorMode}
-                      disabled={isDarkOnlyTheme(theme)}
-                      onChange={(event) => setColorMode(event.target.value as ColorMode)}
-                    >
-                      <option value="dark">Dark</option>
-                      <option value="light">Light</option>
-                    </select>
-                  </div>
-                </div>
                 <label className="navSettingsCheckbox">
                   <span>Show coin balance</span>
                   <input
@@ -1028,6 +965,16 @@ export const TopNav = () => {
                     <option value="atomic-puzzles">Atomic Puzzles</option>
                   </select>
                 </div>
+              </div>
+              <div className="navSettingsSection">
+                <button
+                  type="button"
+                  className="navSettingsPageLink"
+                  onClick={() => setSettingsPage("theme")}
+                >
+                  <span>Theme settings</span>
+                  <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
+                </button>
               </div>
               {pathname === "/rankings" || pathname === "/rankings/yearly" ? (
                 <div className="navSettingsSection navSettingsStack">

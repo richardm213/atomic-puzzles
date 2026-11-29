@@ -4,6 +4,7 @@ import { faCheck, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useMemo, useState } from "react";
 
+import { isShopTextureKey, SHOP_TEXTURE_LABELS } from "../../../shared/domain/coins";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
@@ -21,7 +22,7 @@ import { normalizeUsername } from "../../utils/playerNames";
 const SHOP_ADMIN = "seaside_tiramisu";
 type RedemptionFilter = "all" | ShopRedemptionStatus;
 
-const itemNames: Record<ShopRedemption["itemKey"], string> = {
+const itemNames = {
   theme_red_charcoal: "Red Charcoal theme",
   username_change: "Change username",
   discord_nitro_month: "1 month Discord Nitro Basic",
@@ -32,7 +33,7 @@ const itemNames: Record<ShopRedemption["itemKey"], string> = {
   lichess_patron_month: "1 month Lichess Patron",
   next_prize_tournament_format: "Choose tournament format",
   atomicdb_analysis_12h: "12-hour AtomicDB analysis",
-};
+} satisfies Record<Exclude<ShopRedemption["itemKey"], keyof typeof SHOP_TEXTURE_LABELS>, string>;
 
 const detailString = (redemption: ShopRedemption, key: string): string => {
   const value = redemption.requestDetails[key];
@@ -195,7 +196,11 @@ export const ShopRedemptionsPage = () => {
                   <li key={redemption.id}>
                     <div className="shopRedemptionTopline">
                       <div>
-                        <strong>{itemNames[redemption.itemKey]}</strong>
+                        <strong>
+                          {isShopTextureKey(redemption.itemKey)
+                            ? `${SHOP_TEXTURE_LABELS[redemption.itemKey]} texture`
+                            : itemNames[redemption.itemKey]}
+                        </strong>
                         <PlayerLink username={redemption.username}>
                           {redemption.username}
                         </PlayerLink>

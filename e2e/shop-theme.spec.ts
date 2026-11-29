@@ -1,8 +1,82 @@
 import { expect, test } from "./fixtures";
 
-test("Red Charcoal unlocks once and ownership is checked only when explicitly selected", async ({
-  page,
-}) => {
+test("hidden textures are selectable only for the complimentary account", async ({ page }) => {
+  let username = "sichuan_liangfen";
+  await page.addInitScript(() => {
+    const key = "atomic-puzzles.site-texture";
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify("texture_cherry_blossom"));
+    }
+    const appearanceKey = "atomic-puzzles.site-appearance";
+    if (localStorage.getItem(appearanceKey) === null) {
+      localStorage.setItem(
+        appearanceKey,
+        JSON.stringify({ theme: "inception", colorMode: "light" }),
+      );
+    }
+  });
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username } } }),
+  );
+  await page.route("**/api/coins", (route) =>
+    route.fulfill({
+      json: {
+        result:
+          route.request().postDataJSON().action === "summary"
+            ? { balance: 500, dailyClaimAvailable: false }
+            : [],
+      },
+    }),
+  );
+  await page.goto("/shop");
+  await expect(page.getByRole("heading", { name: "Change username", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: / texture$/ })).toHaveCount(0);
+
+  const openTextures = async () => {
+    await page.getByRole("button", { name: "Open settings", exact: true }).click();
+    await page.getByRole("button", { name: "Theme settings", exact: true }).click();
+    return page.getByLabel("Background texture");
+  };
+  const textures = await openTextures();
+  await expect(textures).toHaveValue("auto");
+  const themePicker = page.getByLabel("Theme", { exact: true });
+  await expect(themePicker).toHaveValue("default");
+  await expect(themePicker.getByRole("option", { name: "Inception" })).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "default");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(
+    textures.getByRole("option", {
+      name: /Cherry Blossom|Tidal Glass|Brushed Steel|Fractured Slate|Perforated Metal/,
+    }),
+  ).toHaveCount(0);
+  for (const label of ["Folded City", "Stormlight", "Dream Haze", "Dune", "Fine Grain"]) {
+    await textures.selectOption({ label });
+  }
+  const textureA = page.getByLabel("Texture A", { exact: true });
+  const textureB = page.getByLabel("Texture B", { exact: true });
+  const defaultColorA = await textureA.inputValue();
+  const defaultColorB = await textureB.inputValue();
+  await textureB.fill("#36c276");
+  await page.getByLabel("Theme", { exact: true }).selectOption("ruby");
+  await expect(textureA).not.toHaveValue(defaultColorA);
+  await expect(textureB).toHaveValue("#36c276");
+  await expect(page.locator("html")).toHaveCSS("--site-texture-secondary", "#36c276");
+  await page.getByRole("button", { name: "Reset texture colors" }).click();
+  await expect(textureB).not.toHaveValue("#36c276");
+  await expect(textureB).not.toHaveValue(defaultColorB);
+  await expect(page.locator("html")).toHaveAttribute("data-texture", "texture_brushed_steel");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-texture", "texture_brushed_steel");
+
+  username = "e2e-player";
+  await page.reload();
+  const lockedTextures = await openTextures();
+  await expect(lockedTextures).toHaveValue("plain");
+  await expect(lockedTextures.getByRole("option", { name: "Fine Grain" })).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-texture", "plain");
+});
+
+test("Red Charcoal unlocks once and grants access to the Industrial texture", async ({ page }) => {
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({ json: { user: { username: "seaside_tiramisu" } } }),
   );
@@ -70,7 +144,11 @@ test("Red Charcoal unlocks once and ownership is checked only when explicitly se
   await page.goto("/shop");
   await expect(page.locator("html")).toHaveAttribute("data-palette", "default");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
+  await page.getByRole("button", { name: "Theme settings", exact: true }).click();
   await expect(page.getByLabel("Theme", { exact: true }).getByRole("option")).toHaveCount(2);
+  await expect(
+    page.getByLabel("Background texture").getByRole("option", { name: "Industrial" }),
+  ).toHaveCount(0);
   await page.getByLabel("Theme", { exact: true }).selectOption("ruby");
   await expect(page.getByRole("link", { name: "Unlock Red Charcoal · 200 coins" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "default");
@@ -120,15 +198,23 @@ test("Red Charcoal unlocks once and ownership is checked only when explicitly se
   expect(accessChecks).toBe(1);
 
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
+  await page.getByRole("button", { name: "Theme settings", exact: true }).click();
+  await expect(
+    page.getByLabel("Background texture").getByRole("option", { name: "Industrial" }),
+  ).toHaveCount(1);
   await page.getByLabel("Theme", { exact: true }).selectOption("default");
   await page.getByLabel("Theme", { exact: true }).selectOption("ruby");
   await expect(page.locator("html")).toHaveAttribute("data-palette", "ruby");
-  expect(accessChecks).toBe(2);
+  expect(accessChecks).toBe(1);
   await page.reload();
   await expect(item).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-palette", "ruby");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
+  await page.getByRole("button", { name: "Theme settings", exact: true }).click();
   await expect(page.getByLabel("Theme", { exact: true })).toHaveValue("ruby");
+  await expect(
+    page.getByLabel("Background texture").getByRole("option", { name: "Industrial" }),
+  ).toHaveCount(1);
   expect(accessChecks).toBe(2);
   expect(purchases).toBe(1);
 });

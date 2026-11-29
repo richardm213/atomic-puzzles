@@ -117,6 +117,16 @@ describe("coins function", () => {
     expect(JSON.parse(response.body).result).toMatchObject({ balance: 100, status: "fulfilled" });
   });
 
+  it("blocks direct redemption of a hidden texture", async () => {
+    const response = await handler({
+      httpMethod: "POST",
+      headers: requestHeaders("texture_buyer"),
+      body: JSON.stringify({ action: "redeem", itemKey: "texture_stormlight" }),
+    });
+    expect(response.statusCode).toBe(400);
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
   it("checks theme ownership only for the authenticated account and fulfilled purchases", async () => {
     const limit = vi.fn(async () => ({ data: [{ id: 8 }], error: null }));
     const query = { eq: vi.fn(), limit };
@@ -461,13 +471,14 @@ describe("coins function", () => {
         fulfilled_at: "2020-01-01T00:00:00Z",
       };
       const patron = { ...recent[0], id: 2, item_key: "lichess_patron_month" };
+      const oldTexture = { ...oldTheme, id: 3, item_key: "texture_stormlight", cost: 100 };
       const query = {
         select: vi.fn(),
         eq: vi.fn(),
         neq: vi.fn(),
         order: vi.fn(),
         limit: vi.fn(async () => ({ data: recent, error: null })),
-        or: vi.fn(async () => ({ data: [recent[0], oldTheme, patron], error: null })),
+        or: vi.fn(async () => ({ data: [recent[0], oldTheme, patron, oldTexture], error: null })),
       };
       query.select.mockReturnValue(query);
       query.eq.mockReturnValue(query);
@@ -486,14 +497,19 @@ describe("coins function", () => {
       expect(query.eq).toHaveBeenCalledWith("username", "history_user");
       expect(query.eq).toHaveBeenCalledTimes(count === 50 ? 2 : 1);
       const result = JSON.parse(response.body).result;
-      expect(result).toHaveLength(count === 50 ? 52 : count);
+      expect(result).toHaveLength(count === 50 ? 53 : count);
       expect(
         result.filter((purchase: { id: number }) => purchase.id === recent[0]!.id),
       ).toHaveLength(1);
       if (count === 50) {
-        expect(result).toEqual(expect.arrayContaining([oldTheme, patron]));
+        expect(result).toEqual(expect.arrayContaining([oldTheme, patron, oldTexture]));
         expect(query.neq).toHaveBeenCalledWith("status", "cancelled");
         expect(query.or).toHaveBeenCalledWith(expect.stringContaining("item_key.like.theme_*"));
+        expect(query.or).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /and\(item_key\.in\.\([^)]*texture_stormlight[^)]*\),status\.eq\.fulfilled\)/,
+          ),
+        );
         expect(query.or).toHaveBeenCalledWith(
           expect.stringContaining("item_key.eq.lichess_patron_month"),
         );

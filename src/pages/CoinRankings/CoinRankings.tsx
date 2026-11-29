@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
+import { isShopTextureKey, SHOP_TEXTURE_LABELS } from "../../../shared/domain/coins";
 import { DataTable } from "../../components/DataTable/DataTable";
 import { SortableTableHeader } from "../../components/DataTable/SortableTableHeader";
 import { InlineState } from "../../components/InlineState/InlineState";
@@ -158,9 +159,10 @@ const transactionDescription = (transaction: CoinTransaction) => {
   }
   if (transaction.reason === "shop_redemption") {
     const itemKey = metadataString(transaction, "itemKey");
-    return transaction.amount > 0
-      ? `Refunded ${shopItemLabels[itemKey] ?? "a shop item"}`
-      : `Purchased ${shopItemLabels[itemKey] ?? "a shop item"}`;
+    const itemLabel = isShopTextureKey(itemKey)
+      ? `the ${SHOP_TEXTURE_LABELS[itemKey]} texture`
+      : (shopItemLabels[itemKey] ?? "a shop item");
+    return `${transaction.amount > 0 ? "Refunded" : "Purchased"} ${itemLabel}`;
   }
   if (transaction.reason === "opening_publish")
     return `Published opening · ${metadataString(transaction, "title")}`;

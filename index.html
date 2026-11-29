@@ -3,6 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <script src="/theme-init.js"></script>
+    <style>
+      /* Match the saved canvas while the main styles load. */
+      html[data-palette="amethyst"] {
+        background-color: var(--color-page-top, #1d1928);
+      }
+      html[data-palette="amethyst"][data-theme="light"] {
+        background-color: var(--color-page-top, #f7f9fc);
+      }
+      html[data-palette="inception"] {
+        background-color: var(--color-page-top, #132639);
+      }
+    </style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"

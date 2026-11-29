@@ -3,9 +3,11 @@ import { z } from "zod";
 
 import {
   COIN_TRANSACTION_REASONS,
+  isShopTextureKey,
   REDEEMABLE_SHOP_ITEM_KEYS,
   SHOP_ITEM_COSTS,
   SHOP_REOPENS_AT,
+  SHOP_TEXTURE_KEYS,
 } from "../../../shared/domain/coins";
 import {
   isUnsettledPredictionMarket,
@@ -320,7 +322,7 @@ export const coinsRoute = async (event: FunctionEvent) => {
         .eq("username", username)
         .neq("status", "cancelled")
         .or(
-          `item_key.like.theme_*,and(item_key.eq.lichess_patron_month,created_at.gte.${monthStart.toISOString()})`,
+          `item_key.like.theme_*,and(item_key.in.(${SHOP_TEXTURE_KEYS.join(",")}),status.eq.fulfilled),and(item_key.eq.lichess_patron_month,created_at.gte.${monthStart.toISOString()})`,
         );
       if (availabilityError)
         throw new Error(`Unable to load purchase history: ${availabilityError.message}`);
@@ -405,7 +407,9 @@ export const coinsRoute = async (event: FunctionEvent) => {
       });
     }
     return supabase.rpc(
-      input.itemKey === "theme_red_charcoal" ? "purchase_shop_theme" : "redeem_shop_item",
+      input.itemKey === "theme_red_charcoal" || isShopTextureKey(input.itemKey)
+        ? "purchase_shop_theme"
+        : "redeem_shop_item",
       {
         p_username: username,
         p_item_key: input.itemKey,

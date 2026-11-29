@@ -32,7 +32,7 @@
   --color-panel-soft: var(--color-surface-soft);
   --color-surface: var(--color-surface-elevated);
   --color-text-muted: var(--color-muted);
-  --site-background: var(--page-background);
+  --site-background: var(--page-interior-background, var(--page-background));
   --site-background-size: auto;
   --dropdown-panel-bg: var(--color-panel-strong);
 }

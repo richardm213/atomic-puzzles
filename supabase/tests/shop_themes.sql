@@ -38,11 +38,21 @@ begin
     jsonb_build_object('balance', 50, 'redemptionId', legacy_redemption_id, 'status', 'fulfilled') then
     raise exception 'Existing 100-coin purchases must retain ownership without another charge';
   end if;
+  first_purchase := public.purchase_shop_theme(buyer, 'texture_stormlight');
+  second_purchase := public.purchase_shop_theme(buyer, 'texture_stormlight');
+  if first_purchase->>'status' <> 'fulfilled'
+    or (first_purchase->>'balance')::numeric <> 0
+    or second_purchase is distinct from first_purchase
+    or (select count(*) from public.shop_redemptions
+      where username = buyer and item_key = 'texture_stormlight' and cost = 100) <> 1
+    or (select count(*) from public.coin_transactions where username = buyer and amount = -100) <> 1 then
+    raise exception 'A texture purchase must fulfill immediately and charge 100 coins once';
+  end if;
   if has_function_privilege('anon', 'public.purchase_shop_theme(text,text)', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.purchase_shop_theme(text,text)', 'EXECUTE') then
     raise exception 'Purchases must be restricted to the authenticated server API';
   end if;
 end;
 $$;
-select 'Theme price, repeat purchase, legacy ownership, insufficient funds, and permissions passed' as result;
+select 'Theme and texture prices, repeat purchase, legacy ownership, insufficient funds, and permissions passed' as result;
 rollback;

@@ -806,6 +806,7 @@ test("live book updates render promptly and missed events recover without idle b
 
   for (const mode of ["light", "dark"]) {
     await page.getByRole("button", { name: "Open settings", exact: true }).click();
+    await page.getByRole("button", { name: "Theme settings", exact: true }).click();
     await page.getByLabel("Color mode", { exact: true }).selectOption(mode);
     await page.getByRole("button", { name: "Open settings", exact: true }).click();
     const contrast = await pending

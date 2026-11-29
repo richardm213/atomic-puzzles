@@ -1,6 +1,7 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import {
+  checkRedCharcoalAccess,
   type CoinSummary,
   fetchCoinRankings,
   fetchCoinSummary,
@@ -14,7 +15,16 @@ export const coinQueryKeys = {
     ["coins", "transactions", username, page, ...reasons] as const,
   summary: (username: string) => ["coins", "summary", username] as const,
   redemptionHistory: (username: string) => ["coins", "redemption-history", username] as const,
+  redCharcoalAccess: (username: string) => ["coins", "red-charcoal-access", username] as const,
 };
+
+export const redCharcoalAccessQueryOptions = (username: string) =>
+  queryOptions({
+    queryKey: coinQueryKeys.redCharcoalAccess(username),
+    queryFn: checkRedCharcoalAccess,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
 
 export const coinRankingsQueryOptions = () =>
   queryOptions({

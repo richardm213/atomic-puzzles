@@ -15,7 +15,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { SHOP_ITEM_COSTS, SHOP_REOPENS_AT } from "../../../shared/domain/coins";
+import {
+  isShopTextureKey,
+  SHOP_ITEM_COSTS,
+  SHOP_REOPENS_AT,
+  SHOP_TEXTURE_COST,
+  SHOP_TEXTURE_KEYS,
+  SHOP_TEXTURE_LABELS,
+  SHOP_TEXTURES_FOR_SALE,
+} from "../../../shared/domain/coins";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
 import { hasComplimentarySiteThemes, type Theme, useAppSettings } from "../../context/AppSettings";
@@ -36,6 +44,7 @@ import {
 } from "../../lib/coins/coins";
 import { appAssetPath } from "../../utils/appAssetPath";
 import { getErrorMessage } from "../../utils/errors";
+import { normalizeUsername } from "../../utils/playerNames";
 import { OpeningCatalog } from "../Openings/OpeningCatalog";
 
 const COIN_PRICE_IMAGE = "/images/coins/gold-coin-stack-v2.png";
@@ -67,6 +76,14 @@ const shopItems: {
     icon: { kind: "fontawesome", icon: faPalette },
     priceImage: COIN_PRICE_IMAGE,
   },
+  ...SHOP_TEXTURE_KEYS.map((key) => ({
+    key,
+    category: "site" as const,
+    name: `${SHOP_TEXTURE_LABELS[key]} texture`,
+    cost: SHOP_TEXTURE_COST,
+    icon: { kind: "fontawesome" as const, icon: faPalette },
+    priceImage: COIN_PRICE_IMAGE,
+  })),
   {
     key: "username_change",
     category: "site",
@@ -176,7 +193,7 @@ export const ShopPage = () => {
   const { isAuthenticated, isLoading, login, user } = useAuth();
   const { setTheme } = useAppSettings();
   const queryClient = useQueryClient();
-  const username = user?.username ?? "anonymous";
+  const username = normalizeUsername(user?.username) || "anonymous";
   const summary = useQuery({
     ...coinSummaryQueryOptions(username),
     enabled: isAuthenticated,
@@ -253,8 +270,17 @@ export const ShopPage = () => {
         );
       }
       const purchasedItem = shopItems.find((item) => item.key === variables.itemKey);
-      if (purchasedItem?.theme && data.status === "fulfilled") setTheme(purchasedItem.theme);
-      setPurchaseToast(`${purchasedItem?.name ?? "Purchase"} confirmed`);
+      if (purchasedItem?.theme && data.status === "fulfilled") {
+        if (purchasedItem.theme === "ruby") {
+          queryClient.setQueryData(coinQueryKeys.redCharcoalAccess(username), true);
+        }
+        setTheme(purchasedItem.theme);
+      }
+      setPurchaseToast(
+        isShopTextureKey(variables.itemKey) && data.status === "fulfilled"
+          ? `${SHOP_TEXTURE_LABELS[variables.itemKey]} is available in Theme settings`
+          : `${purchasedItem?.name ?? "Purchase"} confirmed`,
+      );
       if (purchaseToastTimeoutRef.current !== null) {
         window.clearTimeout(purchaseToastTimeoutRef.current);
       }
@@ -280,7 +306,9 @@ export const ShopPage = () => {
       ?.filter((purchase) => {
         if (purchase.id <= 0 || purchase.status === "cancelled") return false;
         const item = shopItems.find((candidate) => candidate.key === purchase.itemKey);
-        if (item?.theme) return purchase.status === "fulfilled";
+        if (item?.theme || isShopTextureKey(purchase.itemKey)) {
+          return purchase.status === "fulfilled";
+        }
         const purchasedAt = new Date(purchase.createdAt);
         return (
           purchase.itemKey === "lichess_patron_month" &&
@@ -540,6 +568,7 @@ export const ShopPage = () => {
               {shopItems
                 .filter(
                   (item) =>
+                    (SHOP_TEXTURES_FOR_SALE || !isShopTextureKey(item.key)) &&
                     !unavailableItemKeys.has(item.key) &&
                     (category === "all" || item.category === category),
                 )
