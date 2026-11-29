@@ -18,6 +18,10 @@
   width: 100%;
 }
 
+.connectFourPage .analysisBoardColumn {
+  padding-block-start: var(--space-3);
+}
+
 .connectFourBoard {
   display: grid;
   grid-template-columns: var(--space-5) minmax(0, 1fr);
