@@ -2,9 +2,7 @@ import "./ConnectFour.css";
 
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 
 import {
   CONNECT_FOUR_FILES,
@@ -23,16 +21,13 @@ import {
   AnalysisWorkspacePanel,
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
-import { apiRequest } from "../../lib/api/postApi";
 import type { PlaybackCommand } from "../../types/chessboard";
+import { useConnectFourSolution } from "./useConnectFourSolution";
 
 const ranks = Array.from(
   { length: CONNECT_FOUR_HEIGHT },
   (_, index) => CONNECT_FOUR_HEIGHT - index - 1,
 );
-const solutionSchema = z.object({
-  scores: z.array(z.number().int().min(-21).max(21).nullable()).length(CONNECT_FOUR_FILES.length),
-});
 
 const initialHistory = { lines: [""], lineIndex: 0, ply: 0 };
 const playbackKeys: Partial<Record<string, PlaybackCommand>> = {
@@ -63,20 +58,8 @@ export const ConnectFourPage = () => {
   const canStepBack = ply > 0;
   const canStepForward = ply < line.length;
 
-  const solution = useQuery({
-    queryKey: ["connect-four-solution", sequence],
-    queryFn: ({ signal }) =>
-      apiRequest(`/api/connect4-solve?position=${sequence}`, {
-        schema: solutionSchema,
-        errorMessage: "Solver unavailable.",
-        timeoutMs: 8_000,
-        signal,
-      }),
-    enabled: !outcome,
-    retry: false,
-    staleTime: Infinity,
-  });
-  const solvedMoves = (solution.data?.scores ?? [])
+  const solution = useConnectFourSolution(sequence, !outcome);
+  const solvedMoves = (solution.data ?? [])
     .flatMap((score, file) => (score === null ? [] : [{ file, score }]))
     .sort((left, right) => right.score - left.score);
   const bestScore = solvedMoves[0]?.score;

@@ -145,7 +145,6 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
     ["/api/atomicdb-analysis", "/netlify/functions/atomicdb-analysis.ts"],
     ["/api/atomicdb-request", "/netlify/functions/atomicdb-request.ts"],
     ["/api/game-analysis", "/netlify/functions/game-analysis.ts"],
-    ["/api/connect4-solve", "/netlify/functions/connect4-solve.ts"],
     ["/api/archive-data", "/netlify/functions/archive-data.ts"],
     ["/api/player-social", "/netlify/functions/player-social.ts"],
   ]);

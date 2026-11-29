@@ -23,7 +23,6 @@
 /api/atomicdb-analysis    /.netlify/functions/atomicdb-analysis    200
 /api/atomicdb-request    /.netlify/functions/atomicdb-request    200
 /api/endgame-practice    /.netlify/functions/endgame-practice    200
-/api/connect4-solve    /.netlify/functions/connect4-solve    200
 /api/archive-data    /.netlify/functions/archive-data    200
 /api/player-social    /.netlify/functions/player-social    200
 /api/game-analysis    /.netlify/functions/game-analysis    200
