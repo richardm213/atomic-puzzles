@@ -1,15 +1,15 @@
 import "./AtomicDbEngine.css";
 
-import { faAlignLeft, faArrowsRotate, faGear } from "@fortawesome/free-solid-svg-icons";
+import { faAlignLeft, faArrowsRotate } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { useKeyboardShortcutSettings } from "../../context/AppSettings";
 import type { AtomicDbAnalysisState } from "../../hooks/useAtomicDbAnalysis";
 import type { AtomicDbEngineSettings } from "../../hooks/useAtomicDbEngineSettings";
 import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
-import { keyboardShortcutAria, keyboardShortcutHint } from "../../lib/keyboardShortcuts";
+import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import { localAnalysisEngineLabel } from "../../lib/practice/localAnalysisEngine";
 import {
   atomicDbPositionUrl,
@@ -19,6 +19,7 @@ import {
   getAtomicDbMoveEvaluation,
 } from "../../utils/atomicDb";
 import { numberedSanLineFromUci } from "../../utils/chessNotation";
+import { AnalysisEngineHeader } from "./AnalysisEngineHeader";
 import { AnalysisEvaluationBar, AnalysisEvaluationLine } from "./AnalysisEvaluation";
 
 type AtomicDbEngineProps = {
@@ -109,9 +110,6 @@ export const AtomicDbEngineControls = ({
   onToggleNotation,
 }: AtomicDbEngineControlsProps) => {
   const keyboardShortcuts = useKeyboardShortcutSettings();
-  const engineShortcutHint = keyboardShortcutHint(keyboardShortcuts, "toggleEngine");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsRef = useRef<HTMLDivElement | null>(null);
   const view = useRetainedAtomicDbView(analysis, fen);
   const sourceLabel = analysisSourceLabel(analysis, view, threatMode, settings.lineCount);
   const finalResult = analysis.source === "terminal" ? resultLabel(view) : null;
@@ -124,33 +122,7 @@ export const AtomicDbEngineControls = ({
       ? atomicDbPositionUrl(view.position.key)
       : null;
 
-  const setLineCount = (nextLineCount: number): void => {
-    const clampedCount = Math.min(5, Math.max(1, nextLineCount));
-    setSettings((current) => ({ ...current, lineCount: clampedCount }));
-  };
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const closeOnOutsideClick = (event: PointerEvent): void => {
-      if (event.target instanceof Node && settingsRef.current?.contains(event.target)) return;
-      setSettingsOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setSettingsOpen(false);
-    };
-    window.addEventListener("pointerdown", closeOnOutsideClick);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeOnOutsideClick);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [settingsOpen]);
-
   useBoardActionShortcuts({
-    toggleEngine: () => {
-      setSettings((current) => ({ ...current, enabled: !current.enabled }));
-      onDisable();
-    },
     toggleFollowUps: () => {
       if (settings.atomicDbEnabled === false) return false;
       setSettings((current) => ({ ...current, atomicDbFollowUps: !current.atomicDbFollowUps }));
@@ -168,28 +140,18 @@ export const AtomicDbEngineControls = ({
   });
 
   return (
-    <div className="atomicDbHeaderControls" aria-label="Position analysis controls">
-      <button
-        type="button"
-        className={`atomicDbEngineToggle ${settings.enabled ? "active" : ""}`}
-        aria-label="Toggle position analysis"
-        aria-keyshortcuts={keyboardShortcutAria(keyboardShortcuts, "toggleEngine")}
-        aria-pressed={settings.enabled}
-        title={`Toggle analysis${engineShortcutHint ? ` (${engineShortcutHint})` : ""}`}
-        onClick={() => {
-          setSettings((current) => ({ ...current, enabled: !current.enabled }));
-          onDisable();
-        }}
-      >
-        <span className="atomicDbToggleTrack" aria-hidden="true">
-          <span />
-        </span>
-      </button>
-      <strong className="atomicDbTopEvaluation" aria-live="polite">
-        {finalResult ?? (view.evaluation.type === "unknown" ? null : view.evaluationLabel)}
-      </strong>
-      <span className="atomicDbTopSource">
-        {atomicDbHref ? (
+    <AnalysisEngineHeader
+      enabled={settings.enabled}
+      lineCount={settings.lineCount}
+      onLineCountChange={(lineCount) => setSettings((current) => ({ ...current, lineCount }))}
+      onToggle={() => {
+        setSettings((current) => ({ ...current, enabled: !current.enabled }));
+        onDisable();
+      }}
+      evaluation={finalResult ?? (view.evaluation.type === "unknown" ? null : view.evaluationLabel)}
+      beforeSettings={beforeSettings}
+      source={
+        atomicDbHref ? (
           <a
             className="atomicDbTopSourceLink"
             href={atomicDbHref}
@@ -201,106 +163,82 @@ export const AtomicDbEngineControls = ({
           </a>
         ) : (
           sourceLabel
-        )}
-      </span>
-      {beforeSettings ? <div className="atomicDbBeforeSettings">{beforeSettings}</div> : null}
-      <div className="atomicDbSettings" ref={settingsRef}>
-        <button
-          type="button"
-          className="atomicDbSettingsButton"
-          aria-label="Engine settings"
-          aria-haspopup="dialog"
-          aria-expanded={settingsOpen}
-          title="Engine settings"
-          onClick={() => setSettingsOpen((open) => !open)}
-        >
-          <FontAwesomeIcon icon={faGear} aria-hidden="true" />
-        </button>
-        {settingsOpen ? (
-          <div className="atomicDbSettingsMenu" role="dialog" aria-label="Engine settings">
-            <label className="atomicDbSourceSetting">
-              <span>Use AtomicDB</span>
-              <input
-                type="checkbox"
-                checked={settings.atomicDbEnabled !== false}
-                onChange={(event) => {
-                  const atomicDbEnabled = event.target.checked;
-                  setSettings((current) => ({ ...current, atomicDbEnabled }));
-                }}
-              />
-            </label>
-            <label className="atomicDbLinesSetting">
-              <span>Multiple lines</span>
-              <output>{settings.lineCount}</output>
-              <input
-                type="range"
-                aria-label="Multiple lines"
-                min="1"
-                max="5"
-                step="1"
-                value={settings.lineCount}
-                onChange={(event) => setLineCount(Number(event.target.value))}
-              />
-            </label>
+        )
+      }
+      beforeLines={
+        <label className="atomicDbSourceSetting">
+          <span>Use AtomicDB</span>
+          <input
+            type="checkbox"
+            checked={settings.atomicDbEnabled !== false}
+            onChange={(event) => {
+              const atomicDbEnabled = event.target.checked;
+              setSettings((current) => ({ ...current, atomicDbEnabled }));
+            }}
+          />
+        </label>
+      }
+    >
+      {(closeSettings) => (
+        <>
+          <label className="atomicDbFollowUpSetting">
+            <span>AtomicDB follow-up moves</span>
+            <span className="atomicDbSettingShortcut" aria-hidden="true">
+              {keyboardShortcutHint(keyboardShortcuts, "toggleFollowUps")}
+            </span>
+            <input
+              type="checkbox"
+              checked={settings.atomicDbFollowUps}
+              disabled={settings.atomicDbEnabled === false}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  atomicDbFollowUps: event.target.checked,
+                }))
+              }
+            />
+          </label>
+          {onThreatModeChange ? (
             <label className="atomicDbFollowUpSetting">
-              <span>AtomicDB follow-up moves</span>
+              <span>Threat mode</span>
               <span className="atomicDbSettingShortcut" aria-hidden="true">
-                {keyboardShortcutHint(keyboardShortcuts, "toggleFollowUps")}
+                {keyboardShortcutHint(keyboardShortcuts, "toggleThreat")}
               </span>
               <input
                 type="checkbox"
-                checked={settings.atomicDbFollowUps}
-                disabled={settings.atomicDbEnabled === false}
-                onChange={(event) =>
-                  setSettings((current) => ({
-                    ...current,
-                    atomicDbFollowUps: event.target.checked,
-                  }))
-                }
+                checked={threatMode}
+                disabled={!threatAvailable}
+                title={threatAvailable ? "Show opponent threat" : "Unavailable while in check"}
+                onChange={(event) => onThreatModeChange(event.target.checked)}
               />
             </label>
-            {onThreatModeChange ? (
-              <label className="atomicDbFollowUpSetting">
-                <span>Threat mode</span>
-                <span className="atomicDbSettingShortcut" aria-hidden="true">
-                  {keyboardShortcutHint(keyboardShortcuts, "toggleThreat")}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={threatMode}
-                  disabled={!threatAvailable}
-                  title={threatAvailable ? "Show opponent threat" : "Unavailable while in check"}
-                  onChange={(event) => onThreatModeChange(event.target.checked)}
-                />
-              </label>
-            ) : null}
-            {onToggleNotation ? (
-              <button type="button" className="atomicDbSettingsAction" onClick={onToggleNotation}>
-                <FontAwesomeIcon icon={faAlignLeft} aria-hidden="true" />
-                <span>Move notation</span>
-                <span className="atomicDbSettingsActionValue">
-                  {notationInline ? "Inline" : "Rows"}
-                </span>
-              </button>
-            ) : null}
-            {additionalSettings}
-            {onFlipBoard ? (
-              <button
-                type="button"
-                className="atomicDbSettingsAction"
-                onClick={() => {
-                  onFlipBoard();
-                  setSettingsOpen(false);
-                }}
-              >
-                <FontAwesomeIcon icon={faArrowsRotate} aria-hidden="true" />
-                <span>Flip board</span>
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </div>
+          ) : null}
+          {onToggleNotation ? (
+            <button type="button" className="atomicDbSettingsAction" onClick={onToggleNotation}>
+              <FontAwesomeIcon icon={faAlignLeft} aria-hidden="true" />
+              <span>Move notation</span>
+              <span className="atomicDbSettingsActionValue">
+                {notationInline ? "Inline" : "Rows"}
+              </span>
+            </button>
+          ) : null}
+          {additionalSettings}
+          {onFlipBoard ? (
+            <button
+              type="button"
+              className="atomicDbSettingsAction"
+              onClick={() => {
+                onFlipBoard();
+                closeSettings();
+              }}
+            >
+              <FontAwesomeIcon icon={faArrowsRotate} aria-hidden="true" />
+              <span>Flip board</span>
+            </button>
+          ) : null}
+        </>
+      )}
+    </AnalysisEngineHeader>
   );
 };
 

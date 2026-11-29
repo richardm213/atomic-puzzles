@@ -111,10 +111,16 @@ export const createPikafish = () => {
   })();
 
   return {
-    async analyze(fen: string, played: string[], remaining: string[], signal: AbortSignal) {
+    async analyze(
+      fen: string,
+      played: string[],
+      remaining: string[],
+      signal: AbortSignal,
+      { maxLines, thinkTime }: { maxLines: number; thinkTime: number },
+    ) {
       await ready;
       signal.throwIfAborted();
-      const lineCount = Math.min(5, remaining.length);
+      const lineCount = Math.min(maxLines, remaining.length);
       const legal = new Set(remaining);
       const linesByDepth = new Map<number, Map<number, XiangqiLine>>();
       await receive(
@@ -131,7 +137,7 @@ export const createPikafish = () => {
         () => {
           send(`setoption name MultiPV value ${lineCount}`);
           send(`position fen ${fen}${played.length ? ` moves ${played.join(" ")}` : ""}`);
-          send(`go movetime 1400 searchmoves ${remaining.join(" ")}`);
+          send(`go movetime ${thinkTime} searchmoves ${remaining.join(" ")}`);
         },
         12_000,
         signal,

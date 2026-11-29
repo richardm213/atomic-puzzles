@@ -13,6 +13,7 @@ import {
 } from "../../../shared/domain/connectFour";
 import { CONNECT_FOUR_ANALYSIS_PATH, CONNECT_FOUR_ANALYSIS_TITLE } from "../../../shared/seo";
 import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
+import { AnalysisEngineHeader } from "../../components/AtomicDbEngine/AnalysisEngineHeader";
 import {
   AnalysisEvaluationBar,
   AnalysisEvaluationLine,
@@ -27,6 +28,7 @@ import {
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
+import { useVariantAnalysisSettings } from "../../hooks/useVariantAnalysisSettings";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { formatConnectFourEvaluation } from "./connectFourEvaluation";
 import { useConnectFourSolution } from "./useConnectFourSolution";
@@ -51,6 +53,7 @@ const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
 
 export const ConnectFourPage = () => {
   const { connectFour: settings } = useVariantBoardSettings();
+  const engine = useVariantAnalysisSettings("connectFour");
   const [history, setHistory] = useState(initialHistory);
   const { lines, lineIndex, ply } = history;
   const line = lines[lineIndex]!;
@@ -66,10 +69,14 @@ export const ConnectFourPage = () => {
   const canStepBack = ply > 0;
   const canStepForward = ply < line.length;
 
-  const solution = useConnectFourSolution(sequence, !outcome);
-  const solvedMoves = (solution.data ?? [])
-    .flatMap((score, file) => (score === null ? [] : [{ file, score }]))
-    .sort((left, right) => right.score - left.score);
+  const solution = useConnectFourSolution(sequence, engine.enabled && !outcome);
+  const solvedMoves =
+    engine.enabled && !outcome
+      ? (solution.data ?? [])
+          .flatMap((score, file) => (score === null ? [] : [{ file, score }]))
+          .sort((left, right) => right.score - left.score)
+          .slice(0, engine.lineCount)
+      : [];
   const bestScore = solvedMoves[0]?.score;
   const evaluation =
     bestScore === undefined
@@ -180,6 +187,7 @@ export const ConnectFourPage = () => {
           <AnalysisEvaluationBar
             label={`Connect Four evaluation: ${evaluation}`}
             percent={redPercent}
+            enabled={engine.enabled}
             loading={!outcome && solution.isPending}
           />
           {settings.coordinates ? (
@@ -269,15 +277,18 @@ export const ConnectFourPage = () => {
             engine={
               <section
                 className="analysisEngineBlock connectFourEngine"
-                aria-labelledby="connectFour-engine"
+                aria-label="Move evaluations"
               >
-                <div className="connectFourEngineHeader">
-                  <h2 id="connectFour-engine">{outcome ? "Moves" : "Move evaluations"}</h2>
-                  {bestScore !== undefined && !outcome ? (
-                    <span>{evaluation} with best play</span>
-                  ) : null}
-                </div>
-                {outcome ? null : solution.isError ? (
+                <AnalysisEngineHeader
+                  enabled={engine.enabled}
+                  lineCount={engine.lineCount}
+                  maxLines={engine.maxLines}
+                  onToggle={engine.toggle}
+                  onLineCountChange={engine.setLineCount}
+                  evaluation={outcome || bestScore !== undefined ? evaluation : null}
+                  source="Connect Four solver"
+                />
+                {outcome || !engine.enabled ? null : solution.isError ? (
                   <div className="connectFourSolverMessage">
                     <span role="status">Solver unavailable.</span>
                     <button type="button" onClick={() => void solution.refetch()}>

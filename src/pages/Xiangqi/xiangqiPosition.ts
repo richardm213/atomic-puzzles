@@ -11,6 +11,7 @@ export type XiangqiLine = {
   score: number;
   type: "cp" | "mate";
   depth?: number;
+  followUpDepth?: number;
   source: "ChessDB" | "Pikafish";
 };
 
@@ -18,6 +19,11 @@ export const makeEngineMove = ({ from, to }: Move) => {
   const coordinate = (square: number) => `${"abcdefghi"[squareFile(square)]}${squareRank(square)}`;
   return coordinate(from) + coordinate(to);
 };
+
+export const legalXiangqiMoves = (position: Xiangqi) =>
+  [...position.allDests()].flatMap(([from, squares]) =>
+    [...squares].map((to) => makeEngineMove({ from, to })),
+  );
 
 export const parseEngineMove = (uci: string): Move | undefined => {
   if (!/^[a-i][0-9][a-i][0-9]$/.test(uci)) return;

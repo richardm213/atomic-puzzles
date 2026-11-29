@@ -8,6 +8,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { XIANGQI_ANALYSIS_PATH, XIANGQI_ANALYSIS_TITLE } from "../../../shared/seo";
 import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
+import { AnalysisEngineHeader } from "../../components/AtomicDbEngine/AnalysisEngineHeader";
 import {
   AnalysisEvaluationBar,
   AnalysisEvaluationLine,
@@ -23,6 +24,7 @@ import {
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
+import { useVariantAnalysisSettings } from "../../hooks/useVariantAnalysisSettings";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { type AtomicDbEvaluation, formatAtomicDbEvaluation } from "../../utils/atomicDb";
 import { useXiangqiAnalysis } from "./useXiangqiAnalysis";
@@ -57,7 +59,7 @@ export const XiangqiPage = () => {
   const [start, setStart] = useState(() => Xiangqi.default());
   const [history, setHistory] = useState(initialHistory);
   const [flipped, setFlipped] = useState(false);
-  const [analysisEnabled, setAnalysisEnabled] = useState(true);
+  const engine = useVariantAnalysisSettings("xiangqi");
   const [fenError, setFenError] = useState(false);
   const [preview, setPreview] = useState<{ position: Xiangqi; uci: string }>();
   const boardRef = useRef<HTMLDivElement>(null);
@@ -72,10 +74,15 @@ export const XiangqiPage = () => {
   const last = played.at(-1);
   const outcome = position.outcome();
   const redTurn = position.turn === "red";
-  const analysis = useXiangqiAnalysis(start, position, played, analysisEnabled && !outcome);
+  const analysis = useXiangqiAnalysis(
+    start,
+    position,
+    played,
+    engine.enabled && !outcome,
+    engine.lineCount,
+  );
   const { databaseLines, engineLines, cloudPending, enginePending, engineError } = analysis;
-  const candidates =
-    analysisEnabled && !outcome ? [...databaseLines.slice(0, 5), ...engineLines] : [];
+  const candidates = engine.enabled && !outcome ? [...databaseLines, ...engineLines] : [];
   const best = candidates[0];
   const evaluation = best ? notationEvaluation(best, redTurn) : { type: "unknown" as const };
   const terminalPercent = outcome?.winner === "red" ? 100 : outcome?.winner === "black" ? 0 : 50;
@@ -128,14 +135,13 @@ export const XiangqiPage = () => {
     return move ? play([move]) : false;
   };
   const actions: BoardActions = {
-    playBestMove: () => playCandidate(0),
+    ...(candidates.length ? { playBestMove: () => playCandidate(0) } : {}),
     flipBoard: () => setFlipped((value) => !value),
-    toggleEngine: () => setAnalysisEnabled((value) => !value),
   };
   for (const index of candidates.slice(0, 9).keys()) {
     actions[`explorerMove${index + 1}` as keyof BoardActions] = () => playCandidate(index);
   }
-  useBoardActionShortcuts(actions);
+  useBoardActionShortcuts(actions, true, true);
 
   const reset = (next: Xiangqi) => {
     setStart(next);
@@ -178,7 +184,7 @@ export const XiangqiPage = () => {
             label={`Xiangqi evaluation ${outcome ? status : formatAtomicDbEvaluation(evaluation)}`}
             percent={outcome ? terminalPercent : redEvaluationPercent(evaluation)}
             flipped={flipped}
-            enabled={analysisEnabled}
+            enabled={engine.enabled}
             loading={!best && (cloudPending || enginePending)}
           />
         </div>
@@ -219,17 +225,20 @@ export const XiangqiPage = () => {
         >
           <AnalysisEngineExplorerPanels
             engine={
-              <section className="analysisEngineBlock xiangqiEngine" aria-label="Move evaluations">
-                <label className="xiangqiEngineToggle">
-                  <input
-                    type="checkbox"
-                    checked={analysisEnabled}
-                    onChange={(event) => setAnalysisEnabled(event.target.checked)}
-                  />
-                  <span>Analysis</span>
-                </label>
-                {analysisEnabled && !outcome ? (
-                  <>
+              <section
+                className="analysisEngineBlock atomicDbEngine xiangqiEngine"
+                aria-label="Move evaluations"
+              >
+                <AnalysisEngineHeader
+                  enabled={engine.enabled}
+                  lineCount={engine.lineCount}
+                  onToggle={engine.toggle}
+                  onLineCountChange={engine.setLineCount}
+                  evaluation={outcome ? status : best ? formatAtomicDbEvaluation(evaluation) : null}
+                  source={databaseLines.length ? "ChessDB + Pikafish" : "Pikafish NNUE"}
+                />
+                {engine.enabled && !outcome ? (
+                  <div className="atomicDbEngineBody" aria-busy={cloudPending || enginePending}>
                     <ol className="atomicDbEngineLines">
                       {candidates.map((candidate) => {
                         const tokens = playXiangqiLine(position, candidate.moves).labels;
@@ -250,7 +259,9 @@ export const XiangqiPage = () => {
                             depthTitle={
                               candidate.source === "Pikafish"
                                 ? `Pikafish NNUE · Depth ${candidate.depth ?? 0}`
-                                : "Xiangqi Cloud Database"
+                                : candidate.followUpDepth
+                                  ? `ChessDB first move, Pikafish follow-ups · Depth ${candidate.followUpDepth}`
+                                  : "Xiangqi Cloud Database"
                             }
                           >
                             {tokens.map((token, index) => {
@@ -304,7 +315,7 @@ export const XiangqiPage = () => {
                         </button>
                       </p>
                     ) : null}
-                  </>
+                  </div>
                 ) : null}
               </section>
             }
