@@ -201,7 +201,7 @@ export const XiangqiPage = () => {
           <p className="xiangqiStatus" role="status">
             {status}
           </p>
-          {settings.pieces === "traditional" || settings.pieces === "international" ? (
+          {settings.pieces === "international" ? (
             <a className="xiangqiArtworkCredit" href="https://www.xiangqi.com/graphics">
               Piece artwork by Xiangqi.com
             </a>
