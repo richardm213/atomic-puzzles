@@ -205,7 +205,10 @@ const xiangqiCloudPlugin = () => {
   const configure = (server) => {
     server.middlewares.use(XIANGQI_CLOUD_PATH, async (req, res) => {
       const url = new URL(req.url ?? "/", "http://localhost");
-      const response = await fetchXiangqiCloud(url.searchParams.get("fen"));
+      const response = await fetchXiangqiCloud(
+        url.searchParams.get("fen"),
+        url.searchParams.get("action") ?? undefined,
+      );
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
     });

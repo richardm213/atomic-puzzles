@@ -30,6 +30,7 @@ import { type AtomicDbEvaluation, formatAtomicDbEvaluation } from "../../utils/a
 import { useXiangqiAnalysis } from "./useXiangqiAnalysis";
 import { XiangqiBoard } from "./XiangqiBoard";
 import {
+  chessDbPositionUrl,
   makeEngineMove,
   parseEngineMove,
   parseXiangqiFen,
@@ -80,6 +81,7 @@ export const XiangqiPage = () => {
     played,
     engine.enabled && !outcome,
     engine.lineCount,
+    engine.showFollowUps,
   );
   const { databaseLines, engineLines, cloudPending, enginePending, engineError } = analysis;
   const candidates = engine.enabled && !outcome ? [...databaseLines, ...engineLines] : [];
@@ -246,12 +248,44 @@ export const XiangqiPage = () => {
                 <AnalysisEngineHeader
                   enabled={engine.enabled}
                   lineCount={engine.lineCount}
+                  maxLines={engine.maxLines}
                   onToggle={engine.toggle}
                   onLineCountChange={engine.setLineCount}
                   moveArrows={{ enabled: engine.showMoveArrows, onChange: engine.setMoveArrows }}
                   evaluation={outcome ? status : best ? formatAtomicDbEvaluation(evaluation) : null}
-                  source={databaseLines.length ? "ChessDB + Pikafish" : "Pikafish NNUE"}
-                />
+                  source={
+                    databaseLines.length ? (
+                      <>
+                        <a
+                          className="atomicDbTopSourceLink"
+                          href={chessDbPositionUrl(position)}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label="Open this position on ChessDB"
+                        >
+                          ChessDB
+                        </a>
+                        {engineLines.length ||
+                        databaseLines.some((line) => line.followUp?.source === "Pikafish")
+                          ? "+ Pikafish"
+                          : null}
+                      </>
+                    ) : (
+                      "Pikafish NNUE"
+                    )
+                  }
+                >
+                  {() => (
+                    <label className="atomicDbFollowUpSetting">
+                      <span>Show follow-up moves</span>
+                      <input
+                        type="checkbox"
+                        checked={engine.showFollowUps}
+                        onChange={(event) => engine.setFollowUps(event.target.checked)}
+                      />
+                    </label>
+                  )}
+                </AnalysisEngineHeader>
                 {engine.enabled && !outcome ? (
                   <div className="atomicDbEngineBody" aria-busy={cloudPending || enginePending}>
                     <ol className="atomicDbEngineLines">
@@ -260,24 +294,15 @@ export const XiangqiPage = () => {
                         const value = formatAtomicDbEvaluation(
                           notationEvaluation(candidate, redTurn),
                         );
+                        const depth = candidate.followUp?.depth ?? candidate.depth;
                         return (
                           <AnalysisEvaluationLine
                             key={candidate.moves[0]}
                             evaluation={value}
                             mate={candidate.type === "mate"}
-                            label={`${candidate.source} evaluation ${value}, line ${tokens.join(" ")}`}
-                            depth={
-                              candidate.source === "ChessDB"
-                                ? "ChessDB"
-                                : `d${candidate.depth ?? 0}`
-                            }
-                            depthTitle={
-                              candidate.source === "Pikafish"
-                                ? `Pikafish NNUE · Depth ${candidate.depth ?? 0}`
-                                : candidate.followUpDepth
-                                  ? `ChessDB first move, Pikafish follow-ups · Depth ${candidate.followUpDepth}`
-                                  : "Xiangqi Cloud Database"
-                            }
+                            label={`Evaluation ${value}, line ${tokens.join(" ")}`}
+                            depth={depth ? `d${depth}` : ""}
+                            depthTitle={depth ? `Depth ${depth}` : undefined}
                           >
                             {tokens.map((token, index) => {
                               const movingRed = (index + (redTurn ? 0 : 1)) % 2 === 0;

@@ -11,8 +11,8 @@ export type XiangqiLine = {
   score: number;
   type: "cp" | "mate";
   depth?: number;
-  followUpDepth?: number;
   source: "ChessDB" | "Pikafish";
+  followUp?: { source: XiangqiLine["source"]; depth: number };
 };
 
 export const makeEngineMove = ({ from, to }: Move) => {
@@ -42,6 +42,11 @@ export const parseXiangqiFen = (fen: string): Xiangqi | null => {
 
 export const xiangqiFen = (position: Xiangqi) => makeFen(position.toSetup());
 
+export const chessDbPositionUrl = (position: Xiangqi) => {
+  const fen = xiangqiFen(position).split(" ", 2).join("%20");
+  return `https://chessdb.cn/query_en/?${fen}`;
+};
+
 export const playXiangqiLine = (start: Xiangqi, moves: readonly string[]) => {
   const position = start.clone();
   const labels: string[] = [];
@@ -54,14 +59,24 @@ export const playXiangqiLine = (start: Xiangqi, moves: readonly string[]) => {
   return { position, labels };
 };
 
+const fetchXiangqiCloudText = async (
+  fen: string,
+  action: "queryall" | "querypv",
+  signal: AbortSignal,
+) => {
+  const response = await fetch(`${XIANGQI_CLOUD_PATH}?${new URLSearchParams({ fen, action })}`, {
+    signal,
+  });
+  if (!response.ok) throw new Error("ChessDB unavailable");
+  return (await response.text()).replace(/\0+$/, "").trim();
+};
+
 export const queryXiangqiCloud = async (
   fen: string,
   signal: AbortSignal,
 ): Promise<XiangqiLine[]> => {
-  const response = await fetch(`${XIANGQI_CLOUD_PATH}?${new URLSearchParams({ fen })}`, { signal });
-  if (!response.ok) throw new Error("ChessDB unavailable");
   const known = new Map<string, XiangqiLine>();
-  for (const entry of (await response.text()).split("|")) {
+  for (const entry of (await fetchXiangqiCloudText(fen, "queryall", signal)).split("|")) {
     const match = entry.match(/^move:([a-i][0-9][a-i][0-9]),score:(-?\d+)(?=,|$)/);
     if (!match) continue;
     const move = match[1]!;
@@ -80,4 +95,17 @@ export const queryXiangqiCloud = async (
     });
   }
   return [...known.values()];
+};
+
+export const queryXiangqiCloudVariation = async (
+  fen: string,
+  signal: AbortSignal,
+): Promise<{ moves: string[]; depth: number } | null> => {
+  const body = await fetchXiangqiCloudText(fen, "querypv", signal);
+  const match = body.match(/^score:-?\d+,depth:(\d+),pv:(.+)$/);
+  if (!match) return null;
+  const moves = match[2]!.split("|");
+  return moves.length > 1 && moves.every(parseEngineMove)
+    ? { moves, depth: Number(match[1]) }
+    : null;
 };

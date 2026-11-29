@@ -4,7 +4,8 @@ import { defineFunction } from "../platform/defineFunction";
 export const handler = defineFunction(
   { methods: ["GET"], fallbackMessage: "ChessDB unavailable" },
   async (event) => {
-    const response = await fetchXiangqiCloud(event.queryStringParameters?.fen);
+    const { fen, action } = event.queryStringParameters ?? {};
+    const response = await fetchXiangqiCloud(fen, action);
     return {
       statusCode: response.status,
       headers: Object.fromEntries(response.headers),
