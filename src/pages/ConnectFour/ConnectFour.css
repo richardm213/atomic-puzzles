@@ -72,6 +72,7 @@
 }
 
 .connectFourGrid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   padding: var(--space-1);
@@ -79,6 +80,12 @@
   border-radius: var(--radius-lg);
   background: var(--connect-four-plate);
   box-shadow: var(--shadow-panel);
+}
+
+.connectFourGrid .analysisMoveArrows {
+  inset: var(--space-1);
+  width: calc(100% - 2 * var(--space-1));
+  height: calc(100% - 2 * var(--space-1));
 }
 
 .connectFourColumn {

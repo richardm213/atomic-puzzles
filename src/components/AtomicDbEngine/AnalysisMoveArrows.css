@@ -1,0 +1,31 @@
+.analysisMoveArrows {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--color-primary);
+  pointer-events: none;
+}
+
+.analysisMoveArrows g {
+  opacity: 0.45;
+}
+
+.analysisMoveArrows g[data-best] {
+  opacity: 0.9;
+}
+
+.analysisMoveArrows line {
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 0.092;
+}
+
+.analysisMoveArrows g[data-best] line {
+  stroke-width: 0.12;
+}
+
+.analysisMoveArrows polygon {
+  fill: currentcolor;
+}

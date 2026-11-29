@@ -1,8 +1,9 @@
 import type { Move, Piece, Role } from "elephantops/types";
-import { makeSquare, squareFromCoords } from "elephantops/util";
+import { makeSquare, squareFile, squareFromCoords, squareRank } from "elephantops/util";
 import type { Xiangqi } from "elephantops/xiangqi";
 import { useRef, useState } from "react";
 
+import { AnalysisMoveArrows } from "../../components/AtomicDbEngine/AnalysisMoveArrows";
 import type { defaultXiangqiSettings } from "../../context/VariantBoardSettings";
 
 const traditional: Record<Role, [string, string]> = {
@@ -43,6 +44,7 @@ export const XiangqiBoard = ({
   position,
   settings,
   flipped,
+  arrowMoves,
   last,
   preview,
   onMove,
@@ -50,6 +52,7 @@ export const XiangqiBoard = ({
   position: Xiangqi;
   settings: typeof defaultXiangqiSettings;
   flipped: boolean;
+  arrowMoves: Move[];
   last: Move | undefined;
   preview: Move | undefined;
   onMove: (move: Move) => void;
@@ -69,6 +72,12 @@ export const XiangqiBoard = ({
         piece?.color === position.turn && selected !== square ? { position, square } : undefined,
       );
     }
+  };
+
+  const point = (square: number) => {
+    const x = squareFile(square);
+    const y = squareRank(square);
+    return flipped ? ([8.5 - x, y + 0.5] as const) : ([x + 0.5, 9.5 - y] as const);
   };
 
   return (
@@ -133,6 +142,15 @@ export const XiangqiBoard = ({
           );
         })}
       </div>
+      <AnalysisMoveArrows
+        arrows={arrowMoves.map(({ from, to }, index) => ({
+          from: point(from),
+          to: point(to),
+          best: index === 0,
+        }))}
+        files={9}
+        ranks={10}
+      />
       {settings.coordinates ? (
         <div className="xiangqiFiles" aria-hidden="true">
           {Array.from(flipped ? "ihgfedcba" : "abcdefghi", (file) => (

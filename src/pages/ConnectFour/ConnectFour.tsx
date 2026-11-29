@@ -18,6 +18,10 @@ import {
   AnalysisEvaluationBar,
   AnalysisEvaluationLine,
 } from "../../components/AtomicDbEngine/AnalysisEvaluation";
+import {
+  type AnalysisMoveArrow,
+  AnalysisMoveArrows,
+} from "../../components/AtomicDbEngine/AnalysisMoveArrows";
 import { Seo } from "../../components/Seo/Seo";
 import { useVariantBoardSettings } from "../../context/VariantBoardSettings";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
@@ -77,6 +81,16 @@ export const ConnectFourPage = () => {
           .sort((left, right) => right.score - left.score)
           .slice(0, engine.lineCount)
       : [];
+  const arrows = engine.showMoveArrows
+    ? solvedMoves.map(({ file }, index): AnalysisMoveArrow => {
+        const landing = CONNECT_FOUR_HEIGHT - columns[file]!.length - 0.5;
+        return {
+          from: [file + 0.5, Math.max(0.06, landing - 0.9)],
+          to: [file + 0.5, landing],
+          best: index === 0,
+        };
+      })
+    : [];
   const bestScore = solvedMoves[0]?.score;
   const evaluation =
     bestScore === undefined
@@ -144,7 +158,14 @@ export const ConnectFourPage = () => {
   });
 
   const handleKeys = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented)
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest('[role="dialog"]'))
+    )
       return;
     const command = playbackKeys[event.key];
     if (command) {
@@ -198,6 +219,11 @@ export const ConnectFourPage = () => {
             </div>
           ) : null}
           <div className="connectFourGrid">
+            <AnalysisMoveArrows
+              arrows={arrows}
+              files={CONNECT_FOUR_FILES.length}
+              ranks={CONNECT_FOUR_HEIGHT}
+            />
             {CONNECT_FOUR_FILES.map((name, file) => {
               const column = columns[file]!;
               const full = column.length === CONNECT_FOUR_HEIGHT;
@@ -285,6 +311,7 @@ export const ConnectFourPage = () => {
                   maxLines={engine.maxLines}
                   onToggle={engine.toggle}
                   onLineCountChange={engine.setLineCount}
+                  moveArrows={{ enabled: engine.showMoveArrows, onChange: engine.setMoveArrows }}
                   evaluation={outcome || bestScore !== undefined ? evaluation : null}
                   source="Connect Four solver"
                 />

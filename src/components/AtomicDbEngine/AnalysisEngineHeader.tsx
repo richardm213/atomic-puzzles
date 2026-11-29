@@ -18,6 +18,7 @@ export const AnalysisEngineHeader = ({
   source,
   beforeSettings,
   beforeLines,
+  moveArrows,
   children,
 }: {
   enabled: boolean;
@@ -29,6 +30,7 @@ export const AnalysisEngineHeader = ({
   source: ReactNode;
   beforeSettings?: ReactNode;
   beforeLines?: ReactNode;
+  moveArrows?: { enabled: boolean; onChange: (enabled: boolean) => void };
   children?: (closeSettings: () => void) => ReactNode;
 }) => {
   const keyboardShortcuts = useKeyboardShortcutSettings();
@@ -104,6 +106,16 @@ export const AnalysisEngineHeader = ({
                 }
               />
             </label>
+            {moveArrows ? (
+              <label className="atomicDbFollowUpSetting">
+                <span>Move arrows</span>
+                <input
+                  type="checkbox"
+                  checked={moveArrows.enabled}
+                  onChange={(event) => moveArrows.onChange(event.target.checked)}
+                />
+              </label>
+            ) : null}
             {children?.(() => setSettingsOpen(false))}
           </div>
         ) : null}

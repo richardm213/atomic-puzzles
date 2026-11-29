@@ -83,6 +83,12 @@ export const XiangqiPage = () => {
   );
   const { databaseLines, engineLines, cloudPending, enginePending, engineError } = analysis;
   const candidates = engine.enabled && !outcome ? [...databaseLines, ...engineLines] : [];
+  const arrowMoves = engine.showMoveArrows
+    ? candidates.flatMap((candidate) => {
+        const move = parseEngineMove(candidate.moves[0]!);
+        return move ? [move] : [];
+      })
+    : [];
   const best = candidates[0];
   const evaluation = best ? notationEvaluation(best, redTurn) : { type: "unknown" as const };
   const terminalPercent = outcome?.winner === "red" ? 100 : outcome?.winner === "black" ? 0 : 50;
@@ -175,6 +181,7 @@ export const XiangqiPage = () => {
           <XiangqiBoard
             position={position}
             flipped={flipped}
+            arrowMoves={arrowMoves}
             settings={settings}
             last={settings.lastMove && last ? parseEngineMove(last) : undefined}
             preview={preview?.position === position ? parseEngineMove(preview.uci) : undefined}
@@ -234,6 +241,7 @@ export const XiangqiPage = () => {
                   lineCount={engine.lineCount}
                   onToggle={engine.toggle}
                   onLineCountChange={engine.setLineCount}
+                  moveArrows={{ enabled: engine.showMoveArrows, onChange: engine.setMoveArrows }}
                   evaluation={outcome ? status : best ? formatAtomicDbEvaluation(evaluation) : null}
                   source={databaseLines.length ? "ChessDB + Pikafish" : "Pikafish NNUE"}
                 />
