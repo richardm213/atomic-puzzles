@@ -201,10 +201,7 @@
   align-items: center;
   min-height: 26px;
   padding: 4px 9px;
-  border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: var(--color-panel-soft);
-  color: var(--color-heading);
   font-size: 12px;
   font-weight: 650;
   line-height: 1.2;

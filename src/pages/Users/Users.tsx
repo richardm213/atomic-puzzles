@@ -387,7 +387,7 @@ const UsersTablePage = () => {
                               <button
                                 type="button"
                                 key={`${row.username}-${openingKey}`}
-                                className={`usersOpeningTag${
+                                className={`usersOpeningTag atomicOpeningTag${
                                   activeOpeningFilter === openingKey ? " active" : ""
                                 }`}
                                 aria-pressed={activeOpeningFilter === openingKey}

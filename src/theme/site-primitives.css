@@ -1,5 +1,11 @@
 /* Shared visual recipes. Page styles should keep layout and intentional variants local. */
 
+.atomicOpeningTag {
+  border: 1px solid var(--color-accent-soft-border);
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-panel-strong));
+  color: var(--color-primary-pale);
+}
+
 .puzzleOpaBadge {
   position: relative;
   display: inline-flex;

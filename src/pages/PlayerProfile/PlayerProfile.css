@@ -117,30 +117,15 @@
 }
 
 .profileOpeningTag {
-  --opening-ink: var(--color-subtle);
-  --opening-ink-lightness: 75%;
-  --opening-fill: var(--opening-fill-strength, 19%);
-  --opening-border: color-mix(in srgb, var(--opening-ink) 43%, var(--color-border));
   display: inline-flex;
   align-items: center;
   min-height: 28px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid var(--opening-border);
-  background: color-mix(in srgb, var(--opening-ink) var(--opening-fill), var(--color-panel-strong));
-  color: color-mix(
-    in srgb,
-    var(--opening-ink) var(--opening-label-tint, 45%),
-    var(--color-heading)
-  );
   font-size: 12px;
   font-weight: 650;
   line-height: 1.2;
   white-space: nowrap;
-  box-shadow: var(
-    --opening-tag-shadow,
-    0 6px 14px color-mix(in srgb, var(--opening-border) 32%, transparent)
-  );
 }
 
 a.profileOpeningTag {
@@ -169,7 +154,6 @@ a.profileOpeningTag:focus-visible {
   align-self: center;
   padding: 0 6px;
   border-radius: var(--radius-sm);
-  color: var(--color-primary-pale);
   font-size: 24px;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
@@ -183,53 +167,11 @@ a.profileOpeningTag:focus-visible {
 
 .profileTourRankLink:hover {
   background: color-mix(in srgb, var(--color-primary) 9%, transparent);
-  color: var(--color-heading);
 }
 
 .profileTourRankLink:focus-visible {
   outline: 2px solid var(--color-primary-ring);
   outline-offset: 2px;
-}
-
-.profileOpeningTag[data-opening-tone="1"] {
-  --opening-hue: var(--opening-hue-1);
-}
-
-.profileOpeningTag[data-opening-tone="2"] {
-  --opening-hue: var(--opening-hue-2);
-}
-
-.profileOpeningTag[data-opening-tone="3"] {
-  --opening-hue: var(--opening-hue-3);
-  --opening-chroma: var(--opening-chroma-3, 0.125);
-  --opening-ink-lightness: var(--opening-lightness-3, 75%);
-}
-
-.profileOpeningTag[data-opening-tone="4"] {
-  --opening-hue: var(--opening-hue-4);
-}
-
-.profileOpeningTag[data-opening-tone="5"] {
-  --opening-hue: var(--opening-hue-5);
-}
-
-.profileOpeningTag[data-opening-tone="6"] {
-  --opening-hue: var(--opening-hue-6);
-}
-
-.profileOpeningTag[data-opening-tone="7"] {
-  --opening-hue: var(--opening-hue-7);
-}
-
-.profileOpeningTag[data-opening-tone="8"] {
-  --opening-hue: var(--opening-hue-8);
-  --opening-chroma: var(--opening-chroma-8, 0.125);
-}
-
-.profileOpeningTag[data-opening-tone] {
-  --opening-ink: oklch(
-    var(--opening-ink-lightness) var(--opening-chroma, 0.125) var(--opening-hue)
-  );
 }
 
 .profileTrophyRow {
@@ -1023,15 +965,6 @@ a.profileOpeningTag:focus-visible {
 :root:not([data-theme="light"]) .profileAliasPyChessLink:hover,
 :root:not([data-theme="light"]) .profileAliasPyChessLink:focus-visible {
   box-shadow: none;
-}
-
-:root[data-theme="light"] .profileOpeningTag {
-  --opening-ink-lightness: 48%;
-  --opening-fill: var(--opening-fill-strength, 13%);
-  box-shadow: var(
-    --opening-tag-shadow,
-    0 6px 14px color-mix(in srgb, var(--opening-border) 20%, transparent)
-  );
 }
 
 .playerProfilePanel .analyzeButton:hover:not(:disabled) {
