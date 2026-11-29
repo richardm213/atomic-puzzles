@@ -44,8 +44,9 @@ type PredictionSelection = { marketId: string; outcome: PredictionOutcome };
 const bettingViews: readonly BettingView[] = ["markets", "mine", "all", "suggestions"];
 const predictionDisplayModeSchema = z.enum(["book", "market"]);
 const predictionDisplayModeStorageKey = "betting:prediction-display-mode";
-const defaultMarketCategory = "AWC Semifinals";
+const defaultMarketCategory = "AWC Finals";
 export const otherMarketCategories: readonly string[] = [
+  "AWC Semifinals",
   "AWC Losers 2",
   "AWC Quarterfinals",
   "AWC Round of 16",
@@ -53,6 +54,7 @@ export const otherMarketCategories: readonly string[] = [
   "AWC 2027",
 ];
 const predictionGroupIdByCategory = {
+  "AWC Finals": "awc-2026-finals",
   "AWC Semifinals": "awc-2026-semifinals",
   "AWC Losers 3": "awc-2026-losers-round-3",
   "AWC Losers 2": "awc-2026-losers-round-2",

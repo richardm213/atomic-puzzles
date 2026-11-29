@@ -6,6 +6,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   const initialMarketId = "awc-2026-semifinal-jude-3-plus-points";
   const bettingRequests: { action: string; marketIds?: string[] }[] = [];
   const groups = [
+    ["awc-2026-finals", "AWC 2026 Finals"],
     ["awc-2026-semifinals", "AWC 2026 Semifinals"],
     ["ban-2026", "Ban markets"],
     ["awc-2026-losers-round-1", "AWC 2026 Losers Round 1"],
@@ -71,9 +72,14 @@ test("Betting categories show active groups and omit retired markets", async ({ 
       });
     return route.fulfill({ status: 400, json: { error: "Unexpected fixture request" } });
   });
-  await page.goto("/betting");
+  await page.goto("/betting?market=semifinals");
   const categories = page.getByLabel("Market categories", { exact: true });
   await expect(categories.getByRole("button", { name: "AWC Champion", exact: true })).toBeVisible();
+  const other = categories.getByRole("combobox", { name: "Other markets", exact: true });
+  await expect(other).toHaveValue("AWC Semifinals");
+  await expect(categories.getByRole("button", { name: "AWC Semifinals", exact: true })).toHaveCount(
+    0,
+  );
   const tops = await categories
     .locator("button, select")
     .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
@@ -116,7 +122,6 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await ban.click();
   await expect(ban).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Ban markets", { exact: true })).toBeVisible();
-  const other = page.getByRole("combobox", { name: "Other markets", exact: true });
   await expect(categories.getByRole("button", { name: "AWC Losers 2", exact: true })).toHaveCount(
     0,
   );
@@ -155,9 +160,13 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await other.selectOption("AWC Round of 16");
   await expect(other).toHaveValue("AWC Round of 16");
   await page.goto("/betting?market=shield");
-  await expect(
-    categories.getByRole("button", { name: "AWC Semifinals", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(categories.getByRole("button", { name: "AWC Finals", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("link", { name: /Open market/ }).click();
+  await expect(page).toHaveURL(/\/betting\/awc-2026-finals$/);
+  await expect(page.getByRole("heading", { name: "AWC 2026 Finals", exact: true })).toBeVisible();
   for (const round of [1, 2, 3]) {
     await page.goto(`/betting?market=losers-${round}`);
     await page.getByRole("link", { name: /Open market/ }).click();
