@@ -34,14 +34,26 @@ const XiangqiPiece = ({
   style: typeof defaultXiangqiSettings.pieces;
 }) => {
   const { role, color } = piece;
+  const artworkPath = `${import.meta.env.BASE_URL}pieces/xiangqi`;
+
+  if (style === "traditional") {
+    return (
+      <img
+        className="xiangqiPieceImage"
+        src={`${artworkPath}/traditional/${color}-${role}.png`}
+        alt=""
+        draggable={false}
+      />
+    );
+  }
 
   return (
     <span className="xiangqiPiece" data-color={color} aria-hidden="true">
-      {style === "traditional" || style === "international" ? (
+      {style === "international" ? (
         <span
           className="xiangqiPieceGlyph"
           style={{
-            maskImage: `url("${import.meta.env.BASE_URL}pieces/xiangqi/${style}/${style === "traditional" ? `${color}-` : ""}${role}.svg")`,
+            maskImage: `url("${artworkPath}/international/${role}.svg")`,
           }}
         />
       ) : (
@@ -108,7 +120,10 @@ export const XiangqiBoard = ({
       </span>
       <div className="xiangqiGrid" aria-hidden="true">
         <span className="xiangqiLines" />
-        <span className="xiangqiRiver">
+        <span
+          className="xiangqiRiver"
+          lang={settings.pieces === "simplified" ? "zh-Hans" : "zh-Hant"}
+        >
           <span>楚河</span>
           <span>{settings.pieces === "simplified" ? "汉界" : "漢界"}</span>
         </span>
@@ -152,7 +167,7 @@ export const XiangqiBoard = ({
               }}
               aria-label={piece ? `${name} ${piece.color} ${piece.role}` : name}
               aria-pressed={selected === square}
-              data-last={last?.from === square || last?.to === square || undefined}
+              data-last={last?.from === square ? "from" : last?.to === square ? "to" : undefined}
               data-preview={preview?.from === square || preview?.to === square || undefined}
               data-legal={(settings.legalMoves && destinations?.has(square)) || undefined}
               onClick={() => select(square, piece)}
