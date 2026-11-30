@@ -59,6 +59,7 @@ const STORAGE_KEYS = {
   showCoinChangePopups: "atomic-puzzles.puzzles.show-coin-change-popups",
   // v3 makes the timer visible by default for everyone while preserving later changes.
   showPuzzleTimer: "atomic-puzzles.puzzles.show-timer-v3",
+  puzzleReplySpeed: "atomic-puzzles.puzzles.reply-speed",
   excludeOwnPuzzles: "atomic-puzzles.puzzles.exclude-own",
   newPuzzlesOnly: "atomic-puzzles.puzzles.new-only",
   blindPuzzles: "atomic-puzzles.puzzles.blind",
@@ -177,6 +178,16 @@ const blindPuzzlesSchema = z.object({
   plies: z.union([z.number().int().min(1).max(MAX_BLIND_PUZZLE_PLIES), z.literal("start")]),
 });
 type BlindPuzzleSettings = z.infer<typeof blindPuzzlesSchema>;
+
+export const PUZZLE_REPLY_DELAYS_MS = {
+  Rapid: 750,
+  Blitz: 450,
+  Bullet: 250,
+  Hyper: 120,
+} as const;
+type PuzzleReplySpeed = keyof typeof PUZZLE_REPLY_DELAYS_MS;
+export const isPuzzleReplySpeed = (value: unknown): value is PuzzleReplySpeed =>
+  typeof value === "string" && Object.hasOwn(PUZZLE_REPLY_DELAYS_MS, value);
 
 const LICHESS_PIECE_SETS: LabeledOption[] = [
   { value: "cburnett", label: "Cburnett" },
@@ -366,6 +377,8 @@ export type AppSettingsContextValue = {
   setNewPuzzlesOnly: Dispatch<SetStateAction<boolean>>;
   showPuzzleTimer: boolean;
   setShowPuzzleTimer: Dispatch<SetStateAction<boolean>>;
+  puzzleReplySpeed: PuzzleReplySpeed;
+  setPuzzleReplySpeed: Dispatch<SetStateAction<PuzzleReplySpeed>>;
   blindPuzzles: BlindPuzzleSettings;
   setBlindPuzzles: Dispatch<SetStateAction<BlindPuzzleSettings>>;
   puzzleAnalysisTarget: "atomic-puzzles" | "lichess";
@@ -659,6 +672,11 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
     z.boolean(),
     true,
   );
+  const [puzzleReplySpeed, setPuzzleReplySpeed] = usePersistedState<PuzzleReplySpeed>(
+    STORAGE_KEYS.puzzleReplySpeed,
+    z.custom<PuzzleReplySpeed>(isPuzzleReplySpeed),
+    "Blitz",
+  );
   const [excludeOwnPuzzles, setExcludeOwnPuzzles] = usePersistedState(
     STORAGE_KEYS.excludeOwnPuzzles,
     z.boolean(),
@@ -809,6 +827,8 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
       setNewPuzzlesOnly,
       showPuzzleTimer,
       setShowPuzzleTimer,
+      puzzleReplySpeed,
+      setPuzzleReplySpeed,
       blindPuzzles,
       setBlindPuzzles,
       puzzleAnalysisTarget,
@@ -868,6 +888,8 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
       setNewPuzzlesOnly,
       showPuzzleTimer,
       setShowPuzzleTimer,
+      puzzleReplySpeed,
+      setPuzzleReplySpeed,
       blindPuzzles,
       setBlindPuzzles,
       puzzleAnalysisTarget,

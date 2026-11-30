@@ -34,6 +34,8 @@ import { atomic960Enabled, modeLabels, publicModeOptions } from "../../constants
 import {
   getBoardThemeColors,
   hasComplimentarySiteThemes,
+  isPuzzleReplySpeed,
+  PUZZLE_REPLY_DELAYS_MS,
   useAppSettings,
 } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
@@ -179,6 +181,8 @@ export const TopNav = () => {
     setNewPuzzlesOnly,
     showPuzzleTimer,
     setShowPuzzleTimer,
+    puzzleReplySpeed,
+    setPuzzleReplySpeed,
     blindPuzzles,
     setBlindPuzzles,
     puzzleAnalysisTarget,
@@ -761,6 +765,29 @@ export const TopNav = () => {
               role="dialog"
               aria-label="Site settings"
             >
+              {settingsPage === "main" &&
+              (showBlindPuzzleSetting || /^\/solve\/guest\/[^/]+$/.test(pathname)) ? (
+                <div className="navSettingsSection">
+                  <label className="navSettingsLabel" htmlFor="puzzle-reply-speed-select">
+                    Puzzle opponent speed
+                  </label>
+                  <select
+                    id="puzzle-reply-speed-select"
+                    className="navPuzzleReplySpeed"
+                    value={puzzleReplySpeed}
+                    onChange={(event) => {
+                      const speed = event.target.value;
+                      if (isPuzzleReplySpeed(speed)) setPuzzleReplySpeed(speed);
+                    }}
+                  >
+                    {Object.keys(PUZZLE_REPLY_DELAYS_MS).map((speed) => (
+                      <option key={speed} value={speed}>
+                        {speed}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               {settingsPage === "keyboard" ? (
                 <KeyboardShortcutSettings onBack={() => setSettingsPage("main")} />
               ) : null}

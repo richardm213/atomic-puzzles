@@ -99,6 +99,7 @@ vi.mock("../../context/AppSettings", async (importOriginal) => ({
     showPuzzleTimer: true,
     excludeOwnPuzzles: mocks.excludeOwnPuzzles,
     newPuzzlesOnly: mocks.newPuzzlesOnly,
+    puzzleReplySpeed: "Blitz",
     puzzleAnalysisTarget: "atomic-puzzles",
     blindPuzzles: mocks.blindPuzzles,
   }),

@@ -1731,6 +1731,10 @@
     min-width: 220px;
     margin-top: 0;
   }
+
+  .navSettingsMenu .navPuzzleReplySpeed {
+    min-height: var(--control-height-touch);
+  }
 }
 
 @media (max-width: 430px) {

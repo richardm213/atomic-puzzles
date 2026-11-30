@@ -233,6 +233,7 @@ describe("Chessboard orchestration", () => {
         fen: "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
         analysisMode: false,
         solution: "2. e5 c4 3. e6",
+        opponentReplyDelayMs: 450,
       });
       const square = (name: string) => screen.getByRole("button", { name, exact: true });
 
@@ -245,7 +246,11 @@ describe("Chessboard orchestration", () => {
       fireEvent.click(square("e4"));
       fireEvent.click(square("e5"));
       act(() => {
-        vi.advanceTimersByTime(250);
+        vi.advanceTimersByTime(449);
+      });
+      expect(states.at(-1)?.lineMoves).toEqual([]);
+      act(() => {
+        vi.advanceTimersByTime(1);
       });
       expect(states.at(-1)).toMatchObject({ error: "", lineMoves: ["e5", "c4"] });
 

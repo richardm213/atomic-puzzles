@@ -104,6 +104,7 @@ export type ChessboardProps = {
   showSolution: boolean;
   intro?: PuzzleIntro | null | undefined;
   autoplayIntro?: boolean;
+  opponentReplyDelayMs?: number | undefined;
   blindFen?: string | undefined;
   onIntroEnd?: (durationMs: number, completed: boolean) => void;
   analysisMode?: boolean;
@@ -193,6 +194,7 @@ const ChessboardComponent = ({
   showSolution,
   intro,
   autoplayIntro = true,
+  opponentReplyDelayMs = MOVE_EVALUATION_DELAY_MS,
   blindFen,
   onIntroEnd,
   analysisMode = false,
@@ -815,22 +817,17 @@ const ChessboardComponent = ({
   );
 
   const autoplayOpponentMove = useCallback(
-    (position: Atomic): boolean => {
+    (position: Atomic): void => {
       const candidates = attemptRef.current.candidates;
       const progress = attemptRef.current.progress;
       const nextEntry: UciSolutionEntry | undefined =
         candidates.map((line) => line[progress]).find((entry) => entry && !entry.retry) ??
         candidates[0]?.[progress];
 
-      if (!nextEntry) {
+      const move = nextEntry && moveFromUci(position, nextEntry.uci);
+      if (!nextEntry || !move) {
         attemptRef.current.solved = true;
-        return false;
-      }
-
-      const move = moveFromUci(position, nextEntry.uci);
-      if (!move) {
-        attemptRef.current.solved = true;
-        return false;
+        return;
       }
 
       const opponentMoveSan = makeSan(position, move);
@@ -852,8 +849,6 @@ const ChessboardComponent = ({
         attemptRef.current.candidates,
         attemptRef.current.progress,
       );
-
-      return true;
     },
     [attemptRef, playMoveSound, saveMove],
   );
@@ -920,7 +915,7 @@ const ChessboardComponent = ({
         solutionLines: solutionUciLinesRef.current,
         moveKey: userMoveKey,
       });
-      const { candidates, progress, evaluation: moveEvaluation } = moveResult;
+      const { candidates, progress, evaluation: moveEvaluation, acceptedState } = moveResult;
       let createsTwofoldRepetition = false;
       if (moveEvaluation === "wrong") {
         const { position: nextPosition } = tryCreateAtomicPosition(makeFen(position.toSetup()));
@@ -949,7 +944,8 @@ const ChessboardComponent = ({
       const scheduledPuzzleId = puzzleIdRef.current;
       const scheduledFen = fenRef.current;
       const scheduledHistoryIndex = historyRef.current.index;
-      const scheduledProgress = attemptRef.current.progress;
+      const delay =
+        acceptedState && !acceptedState.solved ? opponentReplyDelayMs : MOVE_EVALUATION_DELAY_MS;
 
       evaluationTimerRef.current = window.setTimeout(() => {
         evaluationTimerRef.current = null;
@@ -958,7 +954,7 @@ const ChessboardComponent = ({
           puzzleIdRef.current !== scheduledPuzzleId ||
           fenRef.current !== scheduledFen ||
           historyRef.current.index !== scheduledHistoryIndex ||
-          attemptRef.current.progress !== scheduledProgress
+          attemptRef.current.progress !== progress
         ) {
           return;
         }
@@ -992,34 +988,15 @@ const ChessboardComponent = ({
           return;
         }
 
+        if (!acceptedState) return;
         activePos.play(move);
         saveMove(activePos, keyPair(orig, dest), userMoveText, userMoveKey, userMoveSan);
-
-        const acceptedState = moveResult.acceptedState;
-        if (!acceptedState) return;
         attemptRef.current = acceptedState;
-
-        if (acceptedState.solved) {
-          interactionLockedRef.current = false;
-          attemptRef.current.solved = true;
-          onAttemptResolvedRef.current?.({
-            puzzleId: puzzleIdRef.current,
-            puzzleCorrect: true,
-            incorrectMove: null,
-            correctMove: getCorrectLineMove(),
-            attemptPgn: getAttemptPgn(),
-          });
-          syncBoard(activePos, keyPair(orig, dest), {
-            status: "Correct",
-            feedback: "correct",
-          });
-          return;
-        }
-
-        const playedOpponent = autoplayOpponentMove(activePos);
+        if (!acceptedState.solved) autoplayOpponentMove(activePos);
         interactionLockedRef.current = false;
 
-        if (attemptRef.current.solved) {
+        const solved = attemptRef.current.solved;
+        if (solved) {
           onAttemptResolvedRef.current?.({
             puzzleId: puzzleIdRef.current,
             puzzleCorrect: true,
@@ -1029,18 +1006,12 @@ const ChessboardComponent = ({
           });
         }
 
-        const lastUci = historyRef.current.plies[historyRef.current.index]?.uci;
-        syncBoard(
-          activePos,
-          playedOpponent && lastUci !== undefined
-            ? keyPair(lastUci.slice(0, 2), lastUci.slice(2, 4))
-            : undefined,
-          {
-            status: attemptRef.current.solved ? "Correct" : getStatus(activePos),
-            ...(attemptRef.current.solved ? { feedback: "correct" as const } : {}),
-          },
-        );
-      }, MOVE_EVALUATION_DELAY_MS);
+        const lastMove = historyRef.current.plies[historyRef.current.index]?.lastMove;
+        syncBoard(activePos, lastMove, {
+          status: solved ? "Correct" : getStatus(activePos),
+          ...(solved ? { feedback: "correct" } : {}),
+        });
+      }, delay);
       emitState(position);
     },
     [
@@ -1058,6 +1029,7 @@ const ChessboardComponent = ({
       getCorrectLineMove,
       getAttemptPgn,
       onAttemptResolvedRef,
+      opponentReplyDelayMs,
       playMoveSound,
       puzzleIdRef,
       restrictMovesToSolutionRef,

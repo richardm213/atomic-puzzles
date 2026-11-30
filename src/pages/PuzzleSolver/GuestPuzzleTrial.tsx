@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Chessboard } from "../../components/Chessboard/Chessboard";
 import { PuzzleLoginScreen } from "../../components/RequireAuthentication/RequireAuthentication";
+import { PUZZLE_REPLY_DELAYS_MS, useAppSettings } from "../../context/AppSettings";
 import { createAtomicPosition } from "../../lib/chess/pgn";
 import { boardPly, type ChessboardState } from "../../types/chessboard";
 import { orientationFromFen } from "../../utils/chessNotation";
@@ -53,6 +54,7 @@ const GuestPuzzle = ({
   onSolved: () => void;
   onNext: () => void;
 }) => {
+  const { puzzleReplySpeed } = useAppSettings();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const [boardState, setBoardState] = useState<ChessboardState>();
@@ -83,7 +85,11 @@ const GuestPuzzle = ({
   }, [solved]);
 
   return (
-    <section data-board-resize="guest" className="guestPuzzleTrial" aria-labelledby="guest-puzzle-title">
+    <section
+      data-board-resize="guest"
+      className="guestPuzzleTrial"
+      aria-labelledby="guest-puzzle-title"
+    >
       <div className="boardWrap guestPuzzleBoard">
         <div
           className={`boardFrame${solved ? " hasFeedback correct" : missed ? " hasFeedback wrong" : ""}`}
@@ -96,6 +102,7 @@ const GuestPuzzle = ({
               orientation={orientation}
               coordinates
               showSolution={false}
+              opponentReplyDelayMs={PUZZLE_REPLY_DELAYS_MS[puzzleReplySpeed]}
               enableNavigationShortcuts={false}
               disabled={solved}
               onAttemptResolved={({ puzzleCorrect }) => {

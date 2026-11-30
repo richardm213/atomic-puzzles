@@ -48,7 +48,7 @@ import {
   matchingLineIndexes,
   sortMatchingLineIndexes,
 } from "../../components/VariationTree/VariationTree";
-import { useAppSettings } from "../../context/AppSettings";
+import { PUZZLE_REPLY_DELAYS_MS, useAppSettings } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import {
   PuzzleComposerButton,
@@ -223,7 +223,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     ...puzzleUserRatingQueryOptions(normalizedUsername),
     enabled: Boolean(normalizedUsername),
   });
-  const { showPuzzleTimer, blindPuzzles, excludeOwnPuzzles, newPuzzlesOnly } = useAppSettings();
+  const { showPuzzleTimer, blindPuzzles, excludeOwnPuzzles, newPuzzlesOnly, puzzleReplySpeed } =
+    useAppSettings();
   const skipOwnPuzzles = !testMode && excludeOwnPuzzles && Boolean(normalizedUsername);
   const skipAttemptedPuzzles = !testMode && newPuzzlesOnly && Boolean(normalizedUsername);
   const authorIdentityQuery = useQuery({
@@ -2277,6 +2278,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                 key={`${puzzleVisitKey}:${blindMode}`}
                 intro={activePuzzle?.intro}
                 autoplayIntro={autoplayIntro}
+                opponentReplyDelayMs={PUZZLE_REPLY_DELAYS_MS[puzzleReplySpeed]}
                 blindFen={blindPosition?.beforeFen}
                 onIntroEnd={handleIntroEnd}
                 puzzleId={activePuzzleId}
