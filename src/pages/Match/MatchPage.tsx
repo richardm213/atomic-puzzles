@@ -29,7 +29,6 @@ export const MatchPage = () => {
 const MatchPageContent = ({ decodedMatchId }: { decodedMatchId: string }) => {
   const { lichessLinkTarget } = useAppSettings();
   const [linkOverride, setLinkOverride] = useState<boolean>();
-  const openInAtomicPuzzles = linkOverride ?? lichessLinkTarget === "atomic-puzzles";
   const hasValidMatchKey = Boolean(decodedMatchId);
   const matchQuery = useQuery({
     ...matchDetailQueryOptions(decodedMatchId),
@@ -39,6 +38,9 @@ const MatchPageContent = ({ decodedMatchId }: { decodedMatchId: string }) => {
   const match = matchQuery.data?.match ? toMatchCardData(matchQuery.data.match, mode) : null;
   const modeLabel = match ? (match.mode && modeLabels[match.mode]) || match.mode : "";
   const tournamentLocation = matchQuery.data?.tournamentLocation ?? null;
+  const isTournamentMatch = Boolean(tournamentLocation || matchQuery.data?.match?.tournament_id);
+  const openInAtomicPuzzles =
+    linkOverride ?? (isTournamentMatch || lichessLinkTarget === "atomic-puzzles");
   const loading = hasValidMatchKey && matchQuery.isPending;
   const error = !hasValidMatchKey
     ? "This match link is missing a valid match id."
@@ -117,7 +119,7 @@ const MatchPageContent = ({ decodedMatchId }: { decodedMatchId: string }) => {
                   {modeLabel ? <span className="matchPageMetaPill">{modeLabel}</span> : null}
                   <span className="matchPageMetaPill">{formatLocalDateTime(match.startTs)}</span>
                   <span className="matchPageMetaPill timeControlValue">{match.timeControl}</span>
-                  {!tournamentLocation && !matchQuery.data?.match?.tournament_id ? (
+                  {!isTournamentMatch ? (
                     <span className="matchPageMetaPill">{match.sourceValue}</span>
                   ) : null}
                 </div>

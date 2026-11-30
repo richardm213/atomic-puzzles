@@ -85,8 +85,13 @@ test("match detail retains score and game links and hides tournament source meta
   await mockUnratedArchive(page);
   await page.goto("/match/unrated-match");
 
+  const gameLink = page.getByRole("link", { name: "game1234", exact: true });
+  const openInAtomicPuzzles = page.getByRole("checkbox", {
+    name: "Open game links in Atomic Puzzles",
+  });
   await expect(page.getByLabel("Score 1.5 to 0.5", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "game1234", exact: true })).toBeVisible();
+  await expect(openInAtomicPuzzles).not.toBeChecked();
+  await expect(gameLink).toHaveAttribute("href", "https://lichess.org/game/game1234");
   await expect(page.getByRole("link", { name: "game5678", exact: true })).toBeVisible();
   const header = page.getByRole("region", { name: "Match result" });
   await expect(header.getByText("arena", { exact: true })).toBeVisible();
@@ -114,5 +119,8 @@ test("match detail retains score and game links and hides tournament source meta
   await page.reload();
   await expect(header.getByRole("link", { name: /AWC 2026 Quarterfinals/ })).toBeVisible();
   await expect(header.getByText("arena", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "game1234", exact: true })).toBeVisible();
+  await expect(openInAtomicPuzzles).toBeChecked();
+  await expect(gameLink).toHaveAttribute("href", "/game/game1234");
+  await openInAtomicPuzzles.uncheck();
+  await expect(gameLink).toHaveAttribute("href", "https://lichess.org/game/game1234");
 });
