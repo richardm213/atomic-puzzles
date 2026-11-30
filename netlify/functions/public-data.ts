@@ -119,6 +119,7 @@ const publicDataRoute = async (event: FunctionEvent) => {
     return jsonResponse(200, { rows: data ?? [] }, cacheHeaders);
   }
 
+  const includeOpeningIntros = event.queryStringParameters?.openingIntros === "1";
   const rows: Record<string, unknown>[] = [];
   const pageSize = 1_000;
   for (let from = 0; ; from += pageSize) {
@@ -130,16 +131,22 @@ const publicDataRoute = async (event: FunctionEvent) => {
           .order("snapshot_date", { ascending: false });
       }
       if (parsed.data === "puzzle-catalog") {
-        return supabase
+        const catalog = supabase
           .from("puzzles")
-          .select(puzzleCatalogColumns)
+          .select(
+            includeOpeningIntros
+              ? `${puzzleCatalogColumns},opening_intro_set_id`
+              : puzzleCatalogColumns,
+          )
           .is("deleted_at", null)
           .order("id");
+        return includeOpeningIntros ? catalog : catalog.is("opening_intro_set_id", null);
       }
       return supabase
         .from("puzzles")
         .select("id,author,created_at")
         .is("deleted_at", null)
+        .is("opening_intro_set_id", null)
         .order("id");
     })();
     const { data, error } = await query.range(from, from + pageSize - 1);

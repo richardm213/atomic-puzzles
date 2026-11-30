@@ -30,6 +30,7 @@ export class PuzzleSubmissionRepository {
       .from("puzzles")
       .select("id")
       .is("deleted_at", null)
+      .is("opening_intro_set_id", null)
       .eq("has_solution", true)
       .filter("fen", "match", pattern)
       .order("id")

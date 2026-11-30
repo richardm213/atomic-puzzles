@@ -262,7 +262,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     setLoadingError,
     loadPuzzleDetails,
     unavailablePuzzleIds,
-  } = usePuzzleCatalog(routePuzzleId, routeSetKey || routeDashboardSetId, loadDetails);
+  } = usePuzzleCatalog(routePuzzleId, routeSetKey, loadDetails, routeDashboardSetId);
   const [detailError, setDetailError] = useState<{ puzzleId: number; message: string } | null>(
     null,
   );
@@ -572,8 +572,14 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     testPuzzleUnavailable,
   ]);
 
-  const activePuzzle = activePuzzleIndex >= 0 ? (puzzles[activePuzzleIndex] ?? null) : null;
-  const activePuzzleId = activePuzzle?.puzzleId;
+  const selectedPuzzle = puzzles[activePuzzleIndex];
+  const activePuzzle =
+    selectedPuzzle?.opening_intro_set_id &&
+    String(selectedPuzzle.opening_intro_set_id) !== routeSetKey
+      ? null
+      : (selectedPuzzle ?? null);
+  const isOpeningIntro = Boolean(activePuzzle?.opening_intro_set_id);
+  const activePuzzleId = selectedPuzzle?.puzzleId;
   const activePuzzleKey = toPuzzleKey(activePuzzleId);
   const dailyLimitBlocksActivePuzzle = dailyLimitReached && !hasRecordedAttempt(activePuzzleKey);
   const activePuzzleSetMetadata = useMemo(
@@ -767,13 +773,21 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const blindLeadIn = useMemo(
     () =>
       leadIn &&
+      !isOpeningIntro &&
       blindPlies &&
       blindEntryReady &&
       blindEntry?.eligible &&
       !dailyLimitBlocksActivePuzzle
         ? rewindPuzzleLeadIn(leadIn, blindPlies)
         : null,
-    [blindPlies, dailyLimitBlocksActivePuzzle, leadIn, blindEntry?.eligible, blindEntryReady],
+    [
+      isOpeningIntro,
+      blindPlies,
+      dailyLimitBlocksActivePuzzle,
+      leadIn,
+      blindEntry?.eligible,
+      blindEntryReady,
+    ],
   );
   const blindMode = Boolean(blindLeadIn);
   const autoplayIntro = Boolean(
@@ -789,6 +803,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   );
   const shouldShowPuzzleTimer = showPuzzleTimer && attemptedPuzzleIdsReady && !hasSolvedPuzzle;
   const showGradingEligibility =
+    !isOpeningIntro &&
     !testMode &&
     gradingState &&
     (!gradingState.graded ||
@@ -1906,9 +1921,11 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     ? activePuzzleId
       ? `Test puzzle ${activePuzzleId}`
       : "Puzzle test"
-    : activePuzzleId
-      ? `Puzzle ${activePuzzleId}`
-      : "Puzzle";
+    : isOpeningIntro
+      ? "Opening intro"
+      : activePuzzleId
+        ? `Puzzle ${activePuzzleId}`
+        : "Puzzle";
   const boardReady = Boolean(
     fen &&
     attemptedPuzzleIdsReady &&
@@ -1925,7 +1942,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     );
   const displayError =
     loadingError ||
-    (detailError && detailError.puzzleId === activePuzzleId ? detailError.message : "") ||
+    (!fen && detailError?.puzzleId === activePuzzleId ? (detailError?.message ?? "") : "") ||
     (testPuzzleUnavailable
       ? "That puzzle is unavailable."
       : !blindPosition
@@ -2040,7 +2057,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
               ) : null}
             </div>
             <div className="puzzleHeaderStatus">
-              <div className="puzzleHeaderRatings">{renderUserPuzzleRating()}</div>
+              <div className="puzzleHeaderRatings">
+                {isOpeningIntro ? <span>No coins or rating</span> : renderUserPuzzleRating()}
+              </div>
               {!isMobileLayout && shouldShowPuzzleTimer ? (
                 <PuzzleElapsedTimer
                   elapsedTimeMs={elapsedTimeMs}
@@ -2050,21 +2069,23 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
               ) : null}
             </div>
             <div className="puzzleHeaderMetadata">
-              <div className="puzzleHeaderMeta" title={author}>
-                <span>By</span>
-                {authorDashboardUsername ? (
-                  <PlayerLink
-                    className="puzzleHeaderAuthorLink"
-                    username={authorDashboardUsername}
-                    variant="puzzles"
-                    title={author}
-                  >
-                    {authorLabel}
-                  </PlayerLink>
-                ) : (
-                  <strong>{authorLabel}</strong>
-                )}
-              </div>
+              {!isOpeningIntro ? (
+                <div className="puzzleHeaderMeta" title={author}>
+                  <span>By</span>
+                  {authorDashboardUsername ? (
+                    <PlayerLink
+                      className="puzzleHeaderAuthorLink"
+                      username={authorDashboardUsername}
+                      variant="puzzles"
+                      title={author}
+                    >
+                      {authorLabel}
+                    </PlayerLink>
+                  ) : (
+                    <strong>{authorLabel}</strong>
+                  )}
+                </div>
+              ) : null}
               {event && !showPuzzleSetMetadata ? (
                 <div className="puzzleHeaderEvent" title={event}>
                   {event}
@@ -2085,7 +2106,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
             </div>
             {isAnalysisMode || showGradingEligibility || opaStyle ? (
               <div className="puzzleHeaderBadges">
-                {isAnalysisMode ? renderPuzzleRating() : null}
+                {isAnalysisMode && !isOpeningIntro ? renderPuzzleRating() : null}
                 {showGradingEligibility ? (
                   <span
                     className="puzzleUnratedBadge"
@@ -2127,6 +2148,11 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   activePuzzleSetMetadata.eventName
                 )}
               </strong>
+              {isOpeningIntro && fen && !isAnalysisMode ? (
+                <span className="puzzleHeaderSetDetails">
+                  Play the opening as {orientation === "black" ? "Black" : "White"}.
+                </span>
+              ) : null}
               {puzzleSetDate || puzzleSetParticipantsLabel ? (
                 <span className="puzzleHeaderSetDetails">
                   {puzzleSetDate ? (
@@ -2353,7 +2379,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         <>
           <section className="mobilePuzzleMeta" aria-label="Puzzle details">
             <div className="mobilePuzzleStatus">
-              {testMode ? (
+              {testMode || isOpeningIntro ? (
                 <span className="mobilePuzzleNumber">{puzzleTitle}</span>
               ) : activePuzzleId ? (
                 <span className="mobilePuzzleNumber" aria-label={`Puzzle ${activePuzzleId}`}>
@@ -2361,8 +2387,14 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                 </span>
               ) : null}
               <div className="puzzleHeaderRatings mobile">
-                {renderUserPuzzleRating(true)}
-                {isAnalysisMode ? renderPuzzleRating(true) : null}
+                {isOpeningIntro ? (
+                  <span>No coins or rating</span>
+                ) : (
+                  <>
+                    {renderUserPuzzleRating(true)}
+                    {isAnalysisMode ? renderPuzzleRating(true) : null}
+                  </>
+                )}
               </div>
               {hasPersistedAttempt ? (
                 <span
@@ -2398,7 +2430,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   OPA style
                 </span>
               ) : null}
-              {authorDashboardUsername ? (
+              {isOpeningIntro ? null : authorDashboardUsername ? (
                 <PlayerLink
                   className="mobilePuzzleAuthor"
                   username={authorDashboardUsername}

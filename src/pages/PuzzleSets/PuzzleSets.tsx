@@ -177,7 +177,7 @@ export const PuzzleSetsPage = () => {
       : "all";
   const activeFilterId = routeFilterId;
   const [shuffleSeed] = useState(readPuzzleSetShuffleSeed);
-  const puzzleCatalogQuery = useQuery(puzzleCatalogQueryOptions());
+  const puzzleCatalogQuery = useQuery(puzzleCatalogQueryOptions(true));
   const playerNicknamesQuery = useQuery(puzzlePlayerNicknamesQueryOptions());
   const progressQuery = useQuery({
     ...puzzleProgressForUserQueryOptions(username),
@@ -221,13 +221,8 @@ export const PuzzleSetsPage = () => {
     }
     return [categorized, misc];
   }, [activeFilterId, filteredPuzzleGroups]);
-  const completedPuzzleIds = useMemo(
-    () =>
-      new Set(
-        (progressQuery.data ?? [])
-          .filter((row) => row.rated !== false)
-          .map((row) => String(row.puzzle_id).trim()),
-      ),
+  const progressByPuzzleId = useMemo(
+    () => new Map((progressQuery.data ?? []).map((row) => [String(row.puzzle_id).trim(), row])),
     [progressQuery.data],
   );
   const playerNicknames = useMemo(
@@ -260,11 +255,10 @@ export const PuzzleSetsPage = () => {
   const renderPuzzleSetGrid = (groups: PuzzleEventGroup[], ariaLabel: string) => (
     <div className="puzzleSetGrid" role="list" aria-label={ariaLabel}>
       {groups.map((group) => {
-        const completedPuzzleCount = group.puzzles.reduce(
-          (count, puzzle) =>
-            completedPuzzleIds.has(String(puzzle.puzzleId).trim()) ? count + 1 : count,
-          0,
-        );
+        const completedPuzzleCount = group.puzzles.filter((puzzle) => {
+          const progress = progressByPuzzleId.get(String(puzzle.puzzleId));
+          return puzzle.opening_intro_set_id ? progress?.has_solved : progress?.rated;
+        }).length;
         const puzzleCount = group.puzzles.length;
         const progressPercent = puzzleCount
           ? Math.round((completedPuzzleCount / puzzleCount) * 100)

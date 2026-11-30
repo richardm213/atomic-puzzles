@@ -11,19 +11,24 @@ export const clearPuzzleRatingCaches = (): void => {
   puzzleCatalogCache.clear();
 };
 
-const fetchUncachedPuzzleCatalogFromSupabase = async (): Promise<PuzzleRow[]> => {
-  const result = await apiRequest<{ rows: PuzzleRow[] }>(
-    "/api/public-data?resource=puzzle-catalog",
-    {
-      errorMessage: "Unable to load the puzzle catalog.",
-      invalidMessage: "The puzzle catalog service returned invalid data.",
-    },
-  );
+const fetchUncachedPuzzleCatalogFromSupabase = async (
+  includeOpeningIntros: boolean,
+): Promise<PuzzleRow[]> => {
+  const query = new URLSearchParams({ resource: "puzzle-catalog" });
+  if (includeOpeningIntros) query.set("openingIntros", "1");
+  const result = await apiRequest<{ rows: PuzzleRow[] }>(`/api/public-data?${query}`, {
+    errorMessage: "Unable to load the puzzle catalog.",
+    invalidMessage: "The puzzle catalog service returned invalid data.",
+  });
   return result.rows;
 };
 
-export const fetchPuzzleCatalogFromSupabase = async (): Promise<PuzzleRow[]> =>
-  cachedRequest(puzzleCatalogCache, ["puzzle-catalog"], fetchUncachedPuzzleCatalogFromSupabase);
+export const fetchPuzzleCatalogFromSupabase = async (
+  includeOpeningIntros = false,
+): Promise<PuzzleRow[]> =>
+  cachedRequest(puzzleCatalogCache, ["puzzle-catalog", includeOpeningIntros], () =>
+    fetchUncachedPuzzleCatalogFromSupabase(includeOpeningIntros),
+  );
 
 /**
  * The solver needs ids and creator cooldown metadata to choose a rated puzzle and build

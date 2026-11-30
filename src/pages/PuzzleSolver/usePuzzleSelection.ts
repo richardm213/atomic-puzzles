@@ -84,7 +84,13 @@ export const usePuzzleSelection = ({
     const now = new Date();
     const isEligible = (index: number): boolean => {
       const puzzle = puzzles[index];
-      if (!puzzle || index === activePuzzleIndex || !canReceivePuzzle(index)) return false;
+      if (
+        !puzzle ||
+        puzzle.opening_intro_set_id ||
+        index === activePuzzleIndex ||
+        !canReceivePuzzle(index)
+      )
+        return false;
       const key = String(puzzle.puzzleId);
       if (visitedPuzzleIds.has(key)) return false;
       if (gradingAvailability.has(key)) {

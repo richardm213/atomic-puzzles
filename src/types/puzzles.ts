@@ -12,6 +12,7 @@ export type RawPuzzleSetRow = {
 
 export type RawPuzzleSetMembershipRow = {
   is_primary?: boolean | null;
+  opening_intro_set_id?: number | null;
   puzzle_set_id?: string | number | null;
   puzzle_set?: RawPuzzleSetRow | RawPuzzleSetRow[] | null;
 };

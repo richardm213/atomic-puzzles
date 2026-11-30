@@ -77,8 +77,8 @@ const normalizePuzzleCatalogRow = (item: PuzzleRow, index: number): Puzzle => {
   };
 };
 
-export const loadPuzzleCatalog = async (): Promise<Puzzle[]> =>
-  (await fetchPuzzleCatalogFromSupabase()).map(normalizePuzzleCatalogRow);
+export const loadPuzzleCatalog = async (includeOpeningIntros = false): Promise<Puzzle[]> =>
+  (await fetchPuzzleCatalogFromSupabase(includeOpeningIntros)).map(normalizePuzzleCatalogRow);
 
 export const loadPuzzleSolverIndex = async (): Promise<Puzzle[]> =>
   (await fetchPuzzleSolverIndexFromSupabase()).map(normalizePuzzleCatalogRow);

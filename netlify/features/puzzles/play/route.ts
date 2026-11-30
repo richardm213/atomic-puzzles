@@ -26,6 +26,7 @@ const detailsBodySchema = z.object({
   puzzleIds: z.array(puzzleIdSchema).min(1).max(12),
   activePuzzleId: puzzleIdSchema.nullable().optional(),
   testMode: z.boolean().optional(),
+  setId: puzzleIdSchema.optional(),
 });
 
 const PUZZLE_SET_FIELDS = "id,event_name,event_date,players,source_id";
@@ -35,7 +36,7 @@ const PUZZLE_RATING_RELATION =
   "rating_state:puzzle_ratings!puzzle_ratings_puzzle_id_fkey(rating,rating_deviation,attempts,successes,computed_level,human_level,human_rated_by,human_rated_at,updated_at)";
 const DETAIL_COLUMNS =
   `id,fen,solution,author,created_at,players,puzzle_set_id,${PUZZLE_SET_RELATION},` +
-  "game_moves,position_moves,game_initial_fen," +
+  "game_moves,position_moves,game_initial_fen,opening_intro_set_id," +
   `${PUZZLE_SET_MEMBERSHIP_RELATION},white_player,black_player,explanation,tags,opa_style,` +
   PUZZLE_RATING_RELATION;
 
@@ -64,7 +65,11 @@ export const puzzlePlayRoute = async (event: FunctionEvent) => {
       : input.activePuzzleId === null
         ? null
         : Number(input.activePuzzleId);
-  if (activePuzzleId != null && !puzzleIds.includes(activePuzzleId)) {
+  if (
+    activePuzzleId !== null &&
+    activePuzzleId !== undefined &&
+    !puzzleIds.includes(activePuzzleId)
+  ) {
     throw new HttpError(400, "The active puzzle must be part of the request.");
   }
 
@@ -144,7 +149,9 @@ export const puzzlePlayRoute = async (event: FunctionEvent) => {
         .is("deleted_at", null)
     : { data: [], error: null };
   if (error) throw new Error(`Unable to load puzzles: ${error.message}`);
-  const rows = (Array.isArray(data) ? data : []) as unknown as PuzzleDetailRow[];
+  const rows = ((data ?? []) as unknown as PuzzleDetailRow[]).filter(
+    (puzzle) => !puzzle.opening_intro_set_id || String(puzzle.opening_intro_set_id) === input.setId,
+  );
 
   return identityResponse(identity, 200, {
     // Do not expose the source continuation: it can give away the solution.

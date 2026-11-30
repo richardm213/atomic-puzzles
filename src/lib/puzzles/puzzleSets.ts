@@ -49,6 +49,10 @@ export const getPuzzleSetDisplayName = (puzzle: Puzzle, setId?: number): string 
 export const isEndgamePuzzleEvent = (value: unknown): boolean =>
   normalizePuzzleEventName(value).toLocaleLowerCase().includes("endgame");
 
+const sortSetPuzzles = (left: Puzzle, right: Puzzle) =>
+  Number(Boolean(right.opening_intro_set_id)) - Number(Boolean(left.opening_intro_set_id)) ||
+  left.puzzleId - right.puzzleId;
+
 export const getOrderedPuzzleIndexesForEvent = (
   puzzles: Puzzle[] = [],
   eventNameOrKey: string,
@@ -67,11 +71,13 @@ export const getOrderedPuzzleIndexesForEvent = (
   return puzzles
     .map((puzzle, index) => ({ puzzle, index }))
     .filter(({ puzzle }) =>
-      puzzleSetRelationsFromRow(puzzle).some(
-        (puzzleSet) => String(puzzleSet["id"] ?? "") === requestedSetId,
-      ),
+      puzzle.opening_intro_set_id
+        ? String(puzzle.opening_intro_set_id) === requestedSetId
+        : puzzleSetRelationsFromRow(puzzle).some(
+            (puzzleSet) => String(puzzleSet["id"] ?? "") === requestedSetId,
+          ),
     )
-    .sort(({ puzzle: left }, { puzzle: right }) => left.puzzleId - right.puzzleId)
+    .sort(({ puzzle: left }, { puzzle: right }) => sortSetPuzzles(left, right))
     .map(({ index }) => index);
 };
 
@@ -150,7 +156,7 @@ export const groupPuzzlesByEvent = (puzzles: Puzzle[] = []): PuzzleEventGroup[] 
   return [...groups.values()]
     .map((group): PuzzleEventGroup => ({
       ...group,
-      puzzles: [...group.puzzles].sort((left, right) => left.puzzleId - right.puzzleId),
+      puzzles: [...group.puzzles].sort(sortSetPuzzles),
       authors: [...group.authors].sort((left, right) =>
         left.localeCompare(right, undefined, { sensitivity: "base" }),
       ),

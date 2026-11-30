@@ -14,12 +14,20 @@ const authHeaders = () => ({
 const puzzleFen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1";
 const beforeFen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 
-const createPuzzleQuery = () => {
+const createPuzzleQuery = (openingIntroSetId?: number) => {
   const query = {
     select: vi.fn(),
     in: vi.fn(),
     is: vi.fn(async () => ({
-      data: [{ id: 414, fen: puzzleFen, solution: "2. Nf3", game_moves: ["e4", "e5", "Nf3"] }],
+      data: [
+        {
+          id: 414,
+          fen: puzzleFen,
+          solution: "2. Nf3",
+          game_moves: ["e4", "e5", "Nf3"],
+          ...(openingIntroSetId ? { opening_intro_set_id: openingIntroSetId } : {}),
+        },
+      ],
       error: null,
     })),
   };
@@ -149,6 +157,26 @@ describe("puzzle-play function", () => {
     });
     expect(query.in).toHaveBeenCalledWith("id", [414]);
     expect(query.is).toHaveBeenCalledWith("deleted_at", null);
+  });
+
+  it("only serves an opening intro in its owning set", async () => {
+    const query = createPuzzleQuery(39);
+    const dailyAttemptQuery = createDailyAttemptQuery();
+    mocks.createClient.mockReturnValue({
+      rpc: vi.fn(async () => ({ data: [], error: null })),
+      from: vi.fn((table: string) => (table === "puzzles" ? query : dailyAttemptQuery)),
+    });
+    for (const setId of [undefined, "40", "39"]) {
+      const response = await handler({
+        httpMethod: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ puzzleIds: [414], setId }),
+      });
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body).puzzles).toEqual(
+        setId === "39" ? [expect.objectContaining({ id: 414, solution: "2. Nf3" })] : [],
+      );
+    }
   });
 
   it.each([false, true])("withholds excluded puzzle data (prefetch: %s)", async (prefetch) => {

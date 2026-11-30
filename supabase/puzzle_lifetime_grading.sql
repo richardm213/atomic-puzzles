@@ -2,6 +2,12 @@
 begin;
 set local lock_timeout='5s';
 set local statement_timeout='25s';
+
+alter table public.puzzles add column if not exists opening_intro_set_id bigint
+  check (opening_intro_set_id is null or opening_intro_set_id is not distinct from puzzle_set_id);
+create unique index if not exists puzzles_opening_intro_set_idx
+  on public.puzzles (opening_intro_set_id) where deleted_at is null and opening_intro_set_id is not null;
+
 -- Lifetime graded history determines colors. Practice remains untracked.
 alter table public.puzzle_solver_states
   add column if not exists graded_miss_count integer not null default 0 check(graded_miss_count>=0),
@@ -57,25 +63,58 @@ from public.puzzle_solver_states s where p.username=s.username and p.puzzle_id=s
 and(p.attempt_color,p.grading_available_at)is distinct from
 (public.puzzle_lifetime_attempt_color(s.graded_miss_count,p.has_solved,s.graded_solve_count),s.grading_available_at);
 
+create or replace function public.enforce_puzzle_rating_exclusion()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+declare exclusion public.puzzle_rating_exclusions%rowtype;
+begin
+  if exists (
+    select 1 from public.puzzles p where p.id=new.puzzle_id::bigint and p.opening_intro_set_id is not null
+  ) then
+    new.rated:=false;
+    return new;
+  end if;
+  select * into exclusion from public.puzzle_rating_exclusions e where e.username=new.username and e.puzzle_id=new.puzzle_id;
+  if exclusion.permanent or exclusion.expires_at>now() then
+    if not exists (
+      select 1 from public.puzzles p where p.id=new.puzzle_id::bigint
+        and public.canonical_user_username(p.author)=new.username
+    ) then
+      raise exception 'puzzle_rating_exclusion_active';
+    end if;
+    new.rated:=false;
+  end if;
+  if not new.rated and exclusion.category is distinct from 'abuse' then
+    insert into public.puzzle_rating_exclusions(username,puzzle_id,category,expires_at,reason)
+    values(new.username,new.puzzle_id,'retry',now()+interval '1 month','Unrated attempt cooldown')
+    on conflict(username,puzzle_id) do update
+      set expires_at=greatest(puzzle_rating_exclusions.expires_at,excluded.expires_at)
+      where puzzle_rating_exclusions.category<>'abuse';
+  end if;
+  return new;
+end;
+$$;
+
 create or replace function public.get_puzzle_grading_state(p_username text, p_puzzle_id text)
 returns jsonb language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object(
     'runId', r.id,
-    'graded', coalesce(s.graded_solve_count,0)<2 and not coalesce(e.permanent,false)
+    'graded', intro.opening_intro_set_id is not null or (coalesce(s.graded_solve_count,0)<2 and not coalesce(e.permanent,false)
       and coalesce(r.graded,
       coalesce(greatest(s.grading_available_at,
         case when e.category in ('creator','abuse') then e.expires_at end),
-        '-infinity'::timestamptz) <= now()),
-    'availableAt', case when coalesce(s.graded_solve_count,0)>=2 then null else greatest(s.grading_available_at,
+        '-infinity'::timestamptz) <= now())),
+    'availableAt', case when intro.opening_intro_set_id is not null or coalesce(s.graded_solve_count,0)>=2 then null else greatest(s.grading_available_at,
       case when e.expires_at > now() and e.category in ('creator', 'abuse') then e.expires_at end) end,
-    'permanent', coalesce(e.permanent, false) or coalesce(s.graded_solve_count,0)>=2,
+    'permanent', intro.opening_intro_set_id is null and (coalesce(e.permanent, false) or coalesce(s.graded_solve_count,0)>=2),
     'hasAttempted', p.username is not null,
     'hasSolved', coalesce(p.has_solved, false),
-    'misses', case when r.graded = false or coalesce(s.graded_solve_count,0)>=2 then 0 else coalesce(r.misses, 0) end,
+    'misses', case when r.graded = false or (intro.opening_intro_set_id is null and coalesce(s.graded_solve_count,0)>=2) then 0 else coalesce(r.misses, 0) end,
     'color', p.attempt_color
   )
   from (select public.canonical_user_username(p_username) as username, p_puzzle_id::bigint as puzzle_id) q
+  left join public.puzzles intro on intro.id = q.puzzle_id
   left join public.puzzle_progress p on p.username = q.username and p.puzzle_id = q.puzzle_id::text
   left join public.puzzle_solver_states s on s.username = q.username and s.puzzle_id = q.puzzle_id
   left join public.puzzle_rating_exclusions e on e.username = q.username and e.puzzle_id = q.puzzle_id::text
@@ -99,6 +138,7 @@ declare
   exclusion public.puzzle_rating_exclusions%rowtype;
   puzzle_author text;
   puzzle_level smallint;
+  is_opening_intro boolean;
   first_result boolean;
   result_rated boolean := false;
   coin_delta numeric := 0;
@@ -124,8 +164,8 @@ begin
       'grading',public.get_puzzle_grading_state(solver,puzzle_key::text));
   end if;
 
-  select public.canonical_user_username(p.author), coalesce(pr.human_level, pr.computed_level, 3)
-  into puzzle_author, puzzle_level from public.puzzles p
+  select public.canonical_user_username(p.author), coalesce(pr.human_level, pr.computed_level, 3), p.opening_intro_set_id is not null
+  into puzzle_author, puzzle_level, is_opening_intro from public.puzzles p
   left join public.puzzle_ratings pr on pr.puzzle_id = p.id
   where p.id = puzzle_key and p.deleted_at is null;
   if not found then raise exception 'Puzzle not found'; end if;
@@ -157,7 +197,8 @@ begin
     if p_outcome = 'resigned' and not coalesce(progress.has_solved,false) then
       raise exception 'puzzle_resignation_requires_move';
     end if;
-    factor := case when coalesce(progress.has_solved, false) then 0.25 else 1 end;
+    -- Opening intros use recorded runs so attempts, PGNs and colors persist without rewards.
+    factor := case when is_opening_intro then 0 when coalesce(progress.has_solved, false) then 0.25 else 1 end;
     insert into public.puzzle_runs(username,puzzle_id,graded,previously_solved,base_reward,base_penalty)
     values(solver,puzzle_key,
       (public.get_puzzle_grading_state(solver,puzzle_key::text)->>'graded')::boolean,
@@ -169,7 +210,7 @@ begin
 
   -- Practice retains only an active session marker and cooldown retry receipt.
   -- It cannot create history, miss counts, solved status, colors, coins, or ratings.
-  if not run.graded or state.graded_solve_count>=2 then
+  if not is_opening_intro and (not run.graded or state.graded_solve_count>=2) then
     run.graded := false;
     -- After a first solve, practice cannot extend its fixed cooldown.
     update public.puzzle_solver_states
@@ -198,7 +239,7 @@ begin
           and first_attempt_at < (date_trunc('day', at_time at time zone 'UTC') + interval '1 day') at time zone 'UTC') >= 200 then
       raise exception 'daily_puzzle_attempt_limit_reached';
     end if;
-    result_rated := true;
+    result_rated := not is_opening_intro;
     insert into public.puzzle_progress(username,puzzle_id,first_attempt_at,first_attempt_duration_ms,
       puzzle_correct,rated,incorrect_move,correct_move,has_solved,attempt_color)
     values(solver,puzzle_key::text,at_time,p_attempt_duration_ms,
@@ -250,7 +291,9 @@ begin
   if p_outcome in ('correct','resigned') then
     run.ended_at := at_time;
     run.outcome := p_outcome;
-    state.grading_available_at := coalesce(state.first_graded_solve_at,at_time) + interval '2 months';
+    if not is_opening_intro then
+      state.grading_available_at := coalesce(state.first_graded_solve_at,at_time) + interval '2 months';
+    end if;
   end if;
   if color is not null then
     update public.puzzle_progress set attempt_color=color

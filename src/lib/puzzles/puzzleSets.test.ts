@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { formatPuzzleSetDate, puzzleSetMetadataFromRow } from "../../../shared/domain/puzzles/puzzleSetMetadata";
+import {
+  formatPuzzleSetDate,
+  puzzleSetMetadataFromRow,
+} from "../../../shared/domain/puzzles/puzzleSetMetadata";
 import type { Puzzle } from "./puzzleLibrary";
 import {
   getOrderedPuzzleIndexesForEvent,
@@ -208,14 +211,25 @@ describe("getOrderedPuzzleIndexesForEvent", () => {
     expect(puzzleSetMetadataFromRow(puzzle, 10).eventName).toBe("ACL");
   });
 
-  it("returns every puzzle in the selected event in puzzle-id order", () => {
+  it("puts the opening intro first and keeps the remaining puzzle-id order", () => {
     const puzzles = [
       makePuzzle({ puzzleId: 8, puzzle_set_id: 10, puzzle_set: makeSet(10, "ACL") }),
       makePuzzle({ puzzleId: 2, puzzle_set_id: 20, puzzle_set: makeSet(20, "AWC") }),
       makePuzzle({ puzzleId: 3, puzzle_set_id: 10, puzzle_set: makeSet(10, "ACL") }),
+      makePuzzle({
+        puzzleId: 30,
+        puzzle_set_id: 10,
+        opening_intro_set_id: 10,
+        puzzle_set: makeSet(10, "ACL"),
+      }),
     ];
 
-    expect(getOrderedPuzzleIndexesForEvent(puzzles, "10")).toEqual([2, 0]);
+    expect(getOrderedPuzzleIndexesForEvent(puzzles, "10")).toEqual([3, 2, 0]);
+    expect(
+      groupPuzzlesByEvent(puzzles)
+        .find((group) => group.setId === 10)
+        ?.puzzles.map((p) => p.puzzleId),
+    ).toEqual([30, 3, 8]);
   });
 
   it("returns an empty list for an unknown event", () => {

@@ -15,15 +15,16 @@ const puzzleDetailsResponseSchema = z.object({
 export type PuzzleDetailRequestOptions = {
   activePuzzleId?: number | string | null;
   testMode?: boolean;
+  setId?: string;
 };
 
 export const fetchPuzzleDetails = async (
   puzzleIds: Array<number | string>,
-  { activePuzzleId = null, testMode = false }: PuzzleDetailRequestOptions = {},
+  { activePuzzleId = null, testMode = false, setId }: PuzzleDetailRequestOptions = {},
 ): Promise<PuzzleRow[]> => {
   const result = await postApi(
     "/api/puzzles/play",
-    { puzzleIds, activePuzzleId, ...(testMode ? { testMode } : {}) },
+    { puzzleIds, activePuzzleId, setId, ...(testMode ? { testMode } : {}) },
     {
       schema: puzzleDetailsResponseSchema,
       errorMessage: "Unable to load puzzle data.",

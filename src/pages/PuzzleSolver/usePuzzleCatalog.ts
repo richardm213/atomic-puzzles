@@ -37,9 +37,12 @@ export const usePuzzleCatalog = (
   routePuzzleId: string,
   routeSetKey: string,
   loadDetails = loadPuzzlesById,
+  dashboardSetId = "",
 ) => {
   const puzzleId = parsePuzzleId(routePuzzleId);
-  const fullCatalog = Boolean(routeSetKey);
+  const fullCatalog = Boolean(routeSetKey || dashboardSetId);
+  const setId = /^\d{1,16}$/.test(routeSetKey) ? routeSetKey : undefined;
+  const includeOpeningIntros = setId !== undefined;
   const [puzzles, setPuzzles] = useState<Puzzle[]>(() =>
     puzzleId === null ? [] : [puzzlePlaceholder(puzzleId)],
   );
@@ -68,9 +71,11 @@ export const usePuzzleCatalog = (
   const loadPuzzleDetails = useCallback(
     (ids: Array<number | string>, activePuzzleId: number | string | null = null) => {
       const uniqueIds = [...new Set(ids.map(String))];
-      const missing = uniqueIds.filter((id) => !requests.current.has(id));
+      const requestKey = (id: string) => `${setId ?? ""}:${id}`;
+      const missing = uniqueIds.filter((id) => !requests.current.has(requestKey(id)));
       if (missing.length) {
         const batch = loadDetails(missing.map(Number), {
+          ...(setId ? { setId } : {}),
           activePuzzleId:
             activePuzzleId !== null && missing.includes(String(activePuzzleId))
               ? activePuzzleId
@@ -80,8 +85,14 @@ export const usePuzzleCatalog = (
           if (mounted.current) {
             const loadedIds = new Set(loaded.map((puzzle) => String(puzzle.puzzleId)));
             const unavailable = missing.filter((id) => !loadedIds.has(id));
-            if (unavailable.length)
-              setUnavailablePuzzleIds((current) => new Set([...current, ...unavailable]));
+            setUnavailablePuzzleIds((current) => {
+              if (unavailable.length === 0 && ![...loadedIds].some((id) => current.has(id))) {
+                return current;
+              }
+              const next = new Set([...current, ...unavailable]);
+              for (const id of loadedIds) next.delete(id);
+              return next;
+            });
           }
           return loaded;
         });
@@ -89,23 +100,23 @@ export const usePuzzleCatalog = (
           const request = batch
             .then((loaded) => loaded.find((puzzle) => String(puzzle.puzzleId) === id))
             .catch((error: unknown) => {
-              requests.current.delete(id);
+              requests.current.delete(requestKey(id));
               throw error;
             });
-          requests.current.set(id, request);
+          requests.current.set(requestKey(id), request);
         }
       }
-      return Promise.all(uniqueIds.map((id) => requests.current.get(id)!)).then((loaded) =>
-        loaded.filter((puzzle): puzzle is Puzzle => puzzle !== undefined),
+      return Promise.all(uniqueIds.map((id) => requests.current.get(requestKey(id))!)).then(
+        (loaded) => loaded.filter((puzzle): puzzle is Puzzle => puzzle !== undefined),
       );
     },
-    [loadDetails, mergeLoadedPuzzles],
+    [loadDetails, mergeLoadedPuzzles, setId],
   );
 
   useEffect(() => {
     let active = true;
     setCatalogLoading(true);
-    void (fullCatalog ? loadPuzzleCatalog() : loadPuzzleSolverIndex())
+    void (fullCatalog ? loadPuzzleCatalog(includeOpeningIntros) : loadPuzzleSolverIndex())
       .then((catalog) => {
         if (active) mergeLoadedPuzzles(catalog);
       })
@@ -118,7 +129,7 @@ export const usePuzzleCatalog = (
     return () => {
       active = false;
     };
-  }, [fullCatalog, mergeLoadedPuzzles]);
+  }, [fullCatalog, includeOpeningIntros, mergeLoadedPuzzles]);
 
   return {
     puzzles,

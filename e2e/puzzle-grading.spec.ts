@@ -350,3 +350,109 @@ test("a previously solved puzzle permits confirmed resignation before a move", a
     /Graded attempts/,
   );
 });
+
+test("opening set shares its catalog with the solver and records the final move without rewards", async ({
+  page,
+}) => {
+  const setId = 2102;
+  const introId = 3000;
+  const initialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const puzzleSet = { id: setId, event_name: "Nf3 e4: Na6 defense" };
+  const catalogRow = {
+    id: introId,
+    opening_intro_set_id: setId,
+    puzzle_set_id: setId,
+    puzzle_set: puzzleSet,
+  };
+  const catalogCalls: string[] = [];
+  const playCalls: { activePuzzleId: number | null; setId?: string }[] = [];
+  const attempts: { puzzleCorrect: boolean; attempt: { pgn: string } }[] = [];
+  const grading = () => ({
+    runId: null,
+    graded: true,
+    availableAt: null,
+    permanent: false,
+    hasAttempted: attempts.length > 0,
+    hasSolved: attempts.length > 0,
+    misses: 0,
+    color: attempts.length > 0 ? "green" : null,
+  });
+  await page.route("**/api/public-data?resource=puzzle-*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    catalogCalls.push(query.toString());
+    return route.fulfill({
+      json: {
+        rows: [
+          { id: 120, puzzle_set_id: setId, puzzle_set: puzzleSet },
+          ...(query.get("openingIntros") === "1" ? [catalogRow] : []),
+        ],
+      },
+    });
+  });
+  await page.route("**/api/puzzles/play", (route) => {
+    playCalls.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        puzzles: [
+          {
+            ...catalogRow,
+            fen: "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1",
+            solution: "1... f6 2. e4 d5 3. Nc3 Bg4 4. d4 Na6",
+            intro: { beforeFen: initialFen, uci: "g1f3", san: "Nf3" },
+          },
+        ],
+      },
+    });
+  });
+  await page.route("**/api/puzzles/progress", (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action === "gradingState") return route.fulfill({ json: grading() });
+    attempts.push(body);
+    return route.fulfill({
+      json: {
+        coinDelta: 0,
+        rated: false,
+        graded: true,
+        ratingEvent: null,
+        unratedUntil: null,
+        grading: grading(),
+      },
+    });
+  });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/solve/sets?filter=openings");
+  const start = page.getByRole("link", { name: "Start set" });
+  await expect(start).toHaveAttribute("href", `/solve/set/${setId}/${introId}`);
+  await start.click();
+  await expect(page.getByRole("heading", { name: "Opening intro" })).toBeVisible();
+  await expect(page.getByText("No coins or rating", { exact: true })).toBeVisible();
+  await expect(page.locator(".orientation-black cg-board")).toBeVisible();
+  const analysis = page.getByRole("region", { name: "Puzzle analysis" });
+  for (const [move, reply] of [
+    ["f7f6", "e4"],
+    ["d7d5", "Nc3"],
+    ["c8g4", "d4"],
+  ] as const) {
+    await playBlackMove(page, move);
+    await expect(analysis.getByRole("button", { name: new RegExp(reply) })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+  }
+  expect(attempts).toHaveLength(0);
+  await playBlackMove(page, "b8a6");
+  await expect.poll(() => attempts.length).toBe(1);
+  expect(attempts[0]).toMatchObject({ puzzleCorrect: true });
+  expect(attempts[0]?.attempt.pgn).toContain("Na6");
+  await expect(page.getByRole("tab", { name: "Other attempts", exact: true })).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Comments", exact: true })).toBeVisible();
+  expect(catalogCalls).toEqual(["resource=puzzle-catalog&openingIntros=1"]);
+  expect(playCalls.filter((call) => call.activePuzzleId === introId)).toEqual([
+    expect.objectContaining({ setId: String(setId) }),
+  ]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".mobilePuzzleMeta").getByText("Opening intro")).toBeVisible();
+  await expect(page.locator(".mobilePuzzleMeta").getByText("No coins or rating")).toBeVisible();
+});

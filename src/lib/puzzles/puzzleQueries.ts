@@ -19,10 +19,12 @@ export const puzzleQueryKeys = {
   nicknames: playerNameQueryKeys.nicknames,
 };
 
-export const puzzleCatalogQueryOptions = () =>
+export const puzzleCatalogQueryOptions = (includeOpeningIntros = false) =>
   queryOptions({
-    queryKey: puzzleQueryKeys.catalog,
-    queryFn: loadPuzzleCatalog,
+    queryKey: includeOpeningIntros
+      ? [...puzzleQueryKeys.catalog, "opening-intros"]
+      : puzzleQueryKeys.catalog,
+    queryFn: () => loadPuzzleCatalog(includeOpeningIntros),
     staleTime: 10 * 60 * 1_000,
   });
 
