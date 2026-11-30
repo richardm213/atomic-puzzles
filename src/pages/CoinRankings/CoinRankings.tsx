@@ -41,7 +41,6 @@ type CoinRankingSortKey = (typeof rankingColumns)[number]["key"];
 
 const pnlExplanation =
   "Lifetime betting profit and loss. Coins returned from settled bets and closed trades minus their cost and trading fees.";
-const smallPnlThreshold = 100;
 
 type TransactionCategory =
   | "fines"
@@ -420,9 +419,6 @@ export const CoinRankingsPage = () => {
                           className="coinAmount"
                           data-label="P&L"
                           data-pnl={Math.sign(Math.round(entry.realizedPnl * 100))}
-                          data-pnl-size={
-                            Math.abs(entry.realizedPnl) < smallPnlThreshold ? "small" : undefined
-                          }
                           title={pnlExplanation}
                         >
                           {formatSignedCoinValue(entry.realizedPnl)}

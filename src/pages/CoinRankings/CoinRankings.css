@@ -132,14 +132,6 @@
   color: var(--color-pnl-loss);
 }
 
-.coinLeaderboardTable td[data-pnl="1"][data-pnl-size="small"] {
-  color: var(--color-pnl-profit-soft);
-}
-
-.coinLeaderboardTable td[data-pnl="-1"][data-pnl-size="small"] {
-  color: var(--color-pnl-loss-soft);
-}
-
 .coinLeaderboardTable tbody tr {
   transition: background-color 150ms ease;
 }
