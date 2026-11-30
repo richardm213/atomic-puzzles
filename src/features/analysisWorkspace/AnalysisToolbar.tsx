@@ -46,6 +46,7 @@ type AnalysisToolbarProps = PlaybackBarProps & {
   toggleClassName?: string;
   toggleDisabled?: boolean;
   toggleTitle: string;
+  afterToggle?: ReactNode;
 };
 
 export const AnalysisToolbar = ({
@@ -55,6 +56,7 @@ export const AnalysisToolbar = ({
   toggleClassName,
   toggleDisabled,
   toggleTitle,
+  afterToggle,
   ...playback
 }: AnalysisToolbarProps) => {
   const toggleClasses = ["analysisToolbarButton", toggleClassName, active ? "active" : undefined]
@@ -65,17 +67,20 @@ export const AnalysisToolbar = ({
     <AnalysisPlaybackBar
       {...playback}
       leading={
-        <button
-          type="button"
-          className={toggleClasses}
-          aria-label={toggleAriaLabel}
-          aria-pressed={active}
-          disabled={toggleDisabled}
-          title={toggleTitle}
-          onClick={onToggle}
-        >
-          <FontAwesomeIcon icon={faBookOpen} aria-hidden="true" />
-        </button>
+        <>
+          <button
+            type="button"
+            className={toggleClasses}
+            aria-label={toggleAriaLabel}
+            aria-pressed={active}
+            disabled={toggleDisabled}
+            title={toggleTitle}
+            onClick={onToggle}
+          >
+            <FontAwesomeIcon icon={faBookOpen} aria-hidden="true" />
+          </button>
+          {afterToggle}
+        </>
       }
     />
   );

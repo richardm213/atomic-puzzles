@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("plays a computer game and opens its moves in analysis and the opening explorer", async ({
+test("plays a computer game and toggles analysis and the explorer without a database", async ({
   page,
 }) => {
   const databaseRequests: string[] = [];
@@ -43,8 +43,24 @@ test("plays a computer game and opens its moves in analysis and the opening expl
   await expect(page.getByRole("button", { name: "Drop red at a1" })).toHaveCount(0);
   await page.getByRole("button", { name: "Analyze game", exact: true }).click();
   expect(databaseRequests).toEqual([]);
-  await page.getByText("Opening explorer", { exact: true }).click();
-  await expect(page.getByRole("table", { name: "Connect Four opening results" })).toBeVisible();
+  const engineToggle = page.getByRole("button", { name: "Toggle position analysis" });
+  await engineToggle.click();
+  await expect(engineToggle).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("l");
+  await expect(engineToggle).toHaveAttribute("aria-pressed", "true");
+  await engineToggle.click();
+
+  await page.getByRole("button", { name: "Clear board" }).click();
+  await page.keyboard.press("e");
+  const explorer = page.getByRole("region", { name: "Opening explorer", exact: true });
+  await expect(explorer.getByText("No opening database configured.")).toBeVisible();
+  await expect(board.getByRole("button", { name: "Drop red at e1" })).toBeEnabled();
+  await board.focus();
+  await page.keyboard.press("Shift+E");
+  await expect(board.getByRole("button", { name: "Drop yellow at e2" })).toBeEnabled();
+  expect(databaseRequests).toEqual([]);
+  await page.getByRole("button", { name: "Hide opening explorer" }).click();
+  await expect(explorer).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open settings" }).click();

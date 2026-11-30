@@ -14,6 +14,7 @@ import {
 import { pickConnectFourMove } from "../../../shared/domain/connectFourOpponent";
 import { CONNECT_FOUR_ANALYSIS_PATH, CONNECT_FOUR_ANALYSIS_TITLE } from "../../../shared/seo";
 import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
+import { AnalysisEngineToggle } from "../../components/AtomicDbEngine/AnalysisEngineHeader";
 import {
   AnalysisEvaluationBar,
   AnalysisEvaluationLine,
@@ -28,17 +29,17 @@ import { Seo } from "../../components/Seo/Seo";
 import { useKeyboardShortcutSettings } from "../../context/AppSettings";
 import { useVariantBoardSettings } from "../../context/VariantBoardSettings";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
-import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
+import { AnalysisToolbar } from "../../features/analysisWorkspace/AnalysisToolbar";
 import {
   AnalysisWorkspaceLayout,
   AnalysisWorkspacePanel,
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
+import { OpeningExplorerPanel } from "../../features/analysisWorkspace/OpeningExplorerPanel";
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
 import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { formatConnectFourEvaluation } from "./connectFourEvaluation";
-import { ConnectFourOpeningExplorer } from "./ConnectFourOpeningExplorer";
 import { useConnectFourSolution } from "./useConnectFourSolution";
 
 const ranks = Array.from(
@@ -65,8 +66,11 @@ export const ConnectFourPage = () => {
     setConnectFourEngine,
   } = useVariantBoardSettings();
   const keyboardShortcuts = useKeyboardShortcutSettings();
+  const explorerShortcutHint = keyboardShortcutHint(keyboardShortcuts, "toggleExplorer");
   const pauseShortcutHint = keyboardShortcutHint(keyboardShortcuts, "pausePractice");
   const [history, setHistory] = useState(initialHistory);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const toggleExplorer = () => setExplorerOpen((open) => !open);
   const [game, setGame] = useState<ComputerGame | null>(null);
   const { lines, lineIndex, ply } = history;
   const line = lines[lineIndex]!;
@@ -189,8 +193,7 @@ export const ConnectFourPage = () => {
   };
   const engineShortcuts: BoardActions = { pausePractice: toggleGame };
   if (!game) {
-    engineShortcuts.toggleEngine = () =>
-      setConnectFourEngine((current) => ({ ...current, enabled: !current.enabled }));
+    engineShortcuts.toggleExplorer = toggleExplorer;
     if (solvedMoves.length) engineShortcuts.playBestMove = () => playSolvedMove(0);
   }
   for (const index of solvedMoves.keys()) {
@@ -226,11 +229,12 @@ export const ConnectFourPage = () => {
   });
 
   const handleKeys = (event: KeyboardEvent<HTMLElement>) => {
+    const alternateColumnE = event.shiftKey && event.key.toLowerCase() === "e";
     if (
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.shiftKey ||
+      (event.shiftKey && !alternateColumnE) ||
       event.defaultPrevented ||
       (event.target instanceof Element && event.target.closest('[role="dialog"]'))
     )
@@ -304,7 +308,7 @@ export const ConnectFourPage = () => {
                   }
                   aria-describedby={`connectFour-column-${name}`}
                   aria-disabled={!legal}
-                  aria-keyshortcuts={name.toUpperCase()}
+                  aria-keyshortcuts={name === "e" && !game ? "Shift+E" : name.toUpperCase()}
                   onClick={() => play(file)}
                 >
                   {ranks.map((rank) => {
@@ -396,7 +400,7 @@ export const ConnectFourPage = () => {
       {!game ? (
         <div className="analysisRightRail">
           <AnalysisWorkspacePanel
-            className="analysisRightPanel explorerCollapsed"
+            className={`analysisRightPanel${explorerOpen ? "" : " explorerCollapsed"}`}
             aria-label="Analysis controls"
           >
             <AnalysisEngineExplorerPanels
@@ -406,7 +410,16 @@ export const ConnectFourPage = () => {
                   aria-label="Move evaluations"
                 >
                   <div className="atomicDbHeaderControls">
-                    <strong className="atomicDbTopEvaluation">
+                    <AnalysisEngineToggle
+                      enabled={engine.enabled}
+                      onToggle={() =>
+                        setConnectFourEngine((current) => ({
+                          ...current,
+                          enabled: !current.enabled,
+                        }))
+                      }
+                    />
+                    <strong className="atomicDbTopEvaluation" aria-live="polite">
                       {outcome || bestScore !== undefined ? evaluation : "Position analysis"}
                     </strong>
                   </div>
@@ -450,7 +463,17 @@ export const ConnectFourPage = () => {
                   )}
                 </section>
               }
-              explorer={<ConnectFourOpeningExplorer sequence={sequence} onPlay={play} />}
+              explorer={
+                explorerOpen ? (
+                  <OpeningExplorerPanel
+                    ariaLabel="Opening explorer"
+                    className="analysisExplorerPanel"
+                    tableClassName="analysisExplorerTableWrap"
+                  >
+                    <p className="connectFourExplorerMessage">No opening database configured.</p>
+                  </OpeningExplorerPanel>
+                ) : null
+              }
               moveContent={
                 <AnalysisMoveTree
                   lines={moveLines}
@@ -463,18 +486,28 @@ export const ConnectFourPage = () => {
                 />
               }
             />
-            <AnalysisPlaybackBar
-              ariaLabel="Move navigation"
+            <AnalysisToolbar
+              ariaLabel="Analysis menu"
+              active={explorerOpen}
+              className="connectFourAnalysisToolbar"
+              onToggle={toggleExplorer}
+              toggleAriaLabel={explorerOpen ? "Hide opening explorer" : "Show opening explorer"}
+              toggleClassName="explorer"
+              toggleTitle={
+                explorerShortcutHint
+                  ? `Opening explorer (${explorerShortcutHint})`
+                  : "Opening explorer"
+              }
               canStepBack={canStepBack}
               canStepForward={canStepForward}
               onNavigate={navigate}
-              leading={
+              afterToggle={
                 <button
                   className="analysisToolbarButton"
                   type="button"
                   title="Clear board"
                   aria-label="Clear board"
-                  disabled={!lines[0]?.length}
+                  disabled={!lines.some((variation) => variation.length > 0)}
                   onClick={() => setHistory(initialHistory)}
                 >
                   <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />

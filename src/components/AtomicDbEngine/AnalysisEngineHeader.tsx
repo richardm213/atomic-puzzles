@@ -8,6 +8,33 @@ import { useKeyboardShortcutSettings } from "../../context/AppSettings";
 import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { keyboardShortcutAria, keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 
+export const AnalysisEngineToggle = ({
+  enabled,
+  onToggle,
+}: {
+  enabled: boolean;
+  onToggle: () => void;
+}) => {
+  const keyboardShortcuts = useKeyboardShortcutSettings();
+  const engineShortcutHint = keyboardShortcutHint(keyboardShortcuts, "toggleEngine");
+  useBoardActionShortcuts({ toggleEngine: onToggle });
+  return (
+    <button
+      type="button"
+      className={`atomicDbEngineToggle ${enabled ? "active" : ""}`}
+      aria-label="Toggle position analysis"
+      aria-keyshortcuts={keyboardShortcutAria(keyboardShortcuts, "toggleEngine")}
+      aria-pressed={enabled}
+      title={`Toggle analysis${engineShortcutHint ? ` (${engineShortcutHint})` : ""}`}
+      onClick={onToggle}
+    >
+      <span className="atomicDbToggleTrack" aria-hidden="true">
+        <span />
+      </span>
+    </button>
+  );
+};
+
 export const AnalysisEngineHeader = ({
   enabled,
   lineCount,
@@ -33,11 +60,8 @@ export const AnalysisEngineHeader = ({
   moveArrows?: { enabled: boolean; onChange: (enabled: boolean) => void };
   children?: (closeSettings: () => void) => ReactNode;
 }) => {
-  const keyboardShortcuts = useKeyboardShortcutSettings();
-  const engineShortcutHint = keyboardShortcutHint(keyboardShortcuts, "toggleEngine");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
-  useBoardActionShortcuts({ toggleEngine: onToggle });
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -58,23 +82,13 @@ export const AnalysisEngineHeader = ({
 
   return (
     <div className="atomicDbHeaderControls" aria-label="Position analysis controls">
-      <button
-        type="button"
-        className={`atomicDbEngineToggle ${enabled ? "active" : ""}`}
-        aria-label="Toggle position analysis"
-        aria-keyshortcuts={keyboardShortcutAria(keyboardShortcuts, "toggleEngine")}
-        aria-pressed={enabled}
-        title={`Toggle analysis${engineShortcutHint ? ` (${engineShortcutHint})` : ""}`}
-        onClick={onToggle}
-      >
-        <span className="atomicDbToggleTrack" aria-hidden="true">
-          <span />
-        </span>
-      </button>
+      <AnalysisEngineToggle enabled={enabled} onToggle={onToggle} />
       <strong className="atomicDbTopEvaluation" aria-live="polite">
         {evaluation}
       </strong>
-      {source != null ? <span className="atomicDbTopSource">{source}</span> : null}
+      {source !== null && source !== undefined ? (
+        <span className="atomicDbTopSource">{source}</span>
+      ) : null}
       {beforeSettings ? <div className="atomicDbBeforeSettings">{beforeSettings}</div> : null}
       <div className="atomicDbSettings" ref={settingsRef}>
         <button

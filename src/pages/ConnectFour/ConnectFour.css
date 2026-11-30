@@ -245,64 +245,21 @@
   font-weight: 650;
 }
 
-.connectFourExplorer {
-  min-width: 0;
-  border-top: 1px solid var(--color-border);
+.connectFourAnalysisToolbar.analysisBottomToolbar {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.connectFourExplorer summary {
-  min-height: 44px;
+.connectFourExplorerMessage {
+  margin: 0;
   padding: var(--space-3);
-  color: var(--color-heading);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.connectFourExplorerBody {
-  padding: 0 var(--space-2) var(--space-2);
-}
-
-.connectFourExplorerBody > p {
-  margin: var(--space-2) var(--space-1);
-}
-
-.connectFourExplorer .analysisExplorerTable {
-  table-layout: fixed;
-  font-variant-numeric: tabular-nums;
-}
-
-.connectFourExplorer .analysisExplorerTable :is(th, td) {
-  padding-inline: var(--space-1);
-  text-align: center;
-}
-
-.connectFourExplorer .analysisExplorerMoveButton {
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.connectFourExplorer .connectFourExplorerSource {
   color: var(--color-muted);
-  font-size: var(--text-sm);
 }
 
 .analysisPage.connectFourPage[data-playing="true"] {
   grid-template-columns: minmax(0, var(--analysis-board-size, 516px));
 }
 
-.connectFourGameActions > button:focus-visible,
-.connectFourExplorer summary:focus-visible {
+.connectFourGameActions > button:focus-visible {
   outline: 2px solid var(--color-primary-ring);
   outline-offset: 2px;
-}
-
-.connectFourExplorerTable {
-  max-height: min(16rem, 42svh);
-  overflow: auto;
-}
-
-@media (width <= 560px) {
-  .connectFourExplorerTable {
-    max-height: none;
-  }
 }
