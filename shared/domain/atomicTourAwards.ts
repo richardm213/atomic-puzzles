@@ -295,7 +295,10 @@ export const knockoutAwards = async (
       description: `${earnedStage.replaceAll("-", " ")} placement`,
     });
     if (pointBreakdown.bonusPoints > 0) {
-      const latestLosersWin = losersWins.sort((left, right) => right.order - left.order)[0];
+      const latestLosersWin = losersWins.sort(
+        (left, right) =>
+          losersRoundOrder(right.round) - losersRoundOrder(left.round) || right.order - left.order,
+      )[0];
       const bonusDate = latestLosersWin?.played_on ?? fallbackDate;
       awards.push({
         award_key: awardKey(event.id, player, "losers-bonus"),
