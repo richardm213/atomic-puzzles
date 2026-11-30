@@ -3,7 +3,6 @@ import { z } from "zod";
 import { usePersistedState } from "./usePersistedState";
 
 const variants = {
-  connectFour: { key: "connect-four-engine-settings", maxLines: 7 },
   xiangqi: { key: "xiangqi-engine-settings", maxLines: 12 },
 } as const;
 

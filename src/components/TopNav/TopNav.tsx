@@ -55,6 +55,7 @@ import {
   PlayerCountryPicker,
   PlayerFlairPicker,
 } from "../PlayerSocialControls/PlayerSocialControls";
+import { ConnectFourEngineSettings } from "./ConnectFourEngineSettings";
 import { EngineSettings } from "./EngineSettings";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import { NavBrandMark } from "./NavBrandMark";
@@ -811,10 +812,16 @@ export const TopNav = () => {
                     </button>
                     <span>Engine settings</span>
                   </div>
-                  <div className="navSettingsSection navSettingsStack">
-                    <EngineSettings
-                      practice={pathname === "/practice" || pathname.startsWith("/practice/")}
-                    />
+                  <div
+                    className={`navSettingsSection navSettingsStack${boardVariant === "connectFour" ? " navConnectFourSettings" : ""}`}
+                  >
+                    {boardVariant === "connectFour" ? (
+                      <ConnectFourEngineSettings />
+                    ) : (
+                      <EngineSettings
+                        practice={pathname === "/practice" || pathname.startsWith("/practice/")}
+                      />
+                    )}
                   </div>
                 </div>
               ) : null}
@@ -1248,7 +1255,7 @@ export const TopNav = () => {
                       <span>Board settings</span>
                       <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
                     </button>
-                    {boardVariant ? null : (
+                    {boardVariant === "xiangqi" ? null : (
                       <button
                         type="button"
                         className="navSettingsPageLink"

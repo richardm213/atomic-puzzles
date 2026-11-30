@@ -2,7 +2,7 @@ import "./ConnectFour.css";
 
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   CONNECT_FOUR_FILES,
@@ -11,9 +11,9 @@ import {
   connectFourPosition,
   connectFourSquare,
 } from "../../../shared/domain/connectFour";
+import { pickConnectFourMove } from "../../../shared/domain/connectFourOpponent";
 import { CONNECT_FOUR_ANALYSIS_PATH, CONNECT_FOUR_ANALYSIS_TITLE } from "../../../shared/seo";
 import { AnalysisMoveTree } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
-import { AnalysisEngineHeader } from "../../components/AtomicDbEngine/AnalysisEngineHeader";
 import {
   AnalysisEvaluationBar,
   AnalysisEvaluationLine,
@@ -23,7 +23,9 @@ import {
   AnalysisMoveArrows,
 } from "../../components/AtomicDbEngine/AnalysisMoveArrows";
 import { useBoardShortcuts } from "../../components/Chessboard/boardShortcuts";
+import { PracticeMoveButtons } from "../../components/PracticeMoveButtons/PracticeMoveButtons";
 import { Seo } from "../../components/Seo/Seo";
+import { useKeyboardShortcutSettings } from "../../context/AppSettings";
 import { useVariantBoardSettings } from "../../context/VariantBoardSettings";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
@@ -33,15 +35,22 @@ import {
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
-import { useVariantAnalysisSettings } from "../../hooks/useVariantAnalysisSettings";
+import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { formatConnectFourEvaluation } from "./connectFourEvaluation";
+import { ConnectFourOpeningExplorer } from "./ConnectFourOpeningExplorer";
 import { useConnectFourSolution } from "./useConnectFourSolution";
 
 const ranks = Array.from(
   { length: CONNECT_FOUR_HEIGHT },
   (_, index) => CONNECT_FOUR_HEIGHT - index - 1,
 );
+
+type ComputerGame = {
+  sequence: string;
+  human: ConnectFourPosition["turn"];
+  paused: boolean;
+};
 
 const initialHistory = { lines: [""], lineIndex: 0, ply: 0 };
 const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
@@ -50,12 +59,18 @@ const positionStatus = ({ turn, outcome }: ConnectFourPosition): string => {
 };
 
 export const ConnectFourPage = () => {
-  const { connectFour: settings } = useVariantBoardSettings();
-  const engine = useVariantAnalysisSettings("connectFour");
+  const {
+    connectFour: settings,
+    connectFourEngine: engine,
+    setConnectFourEngine,
+  } = useVariantBoardSettings();
+  const keyboardShortcuts = useKeyboardShortcutSettings();
+  const pauseShortcutHint = keyboardShortcutHint(keyboardShortcuts, "pausePractice");
   const [history, setHistory] = useState(initialHistory);
+  const [game, setGame] = useState<ComputerGame | null>(null);
   const { lines, lineIndex, ply } = history;
   const line = lines[lineIndex]!;
-  const sequence = line.slice(0, ply);
+  const sequence = game?.sequence ?? line.slice(0, ply);
   const position = useMemo(() => connectFourPosition(sequence)!, [sequence]);
   const moveLines = useMemo(
     () => lines.map((variation) => connectFourPosition(variation)!.moves),
@@ -64,12 +79,61 @@ export const ConnectFourPage = () => {
   const boardRef = useRef<HTMLDivElement>(null);
   const { columns, moves, turn, outcome, winningCells } = position;
   const lastMove = moves.at(-1);
-  const canStepBack = ply > 0;
-  const canStepForward = ply < line.length;
+  const canStepBack = !game && ply > 0;
+  const canStepForward = !game && ply < line.length;
+  const computerTurn = game !== null && !outcome && turn !== game.human;
+  const paused = Boolean(game?.paused);
+  const computerCanMove = computerTurn && !paused;
+  const showAnalysis = !game && engine.enabled;
 
-  const solution = useConnectFourSolution(sequence, engine.enabled && !outcome);
+  const solution = useConnectFourSolution(sequence, !outcome && (showAnalysis || computerCanMove));
+  const { level, style } = engine;
+
+  useEffect(() => {
+    if (!game || !computerCanMove || !solution.data) return;
+    const scores = solution.data;
+    const timer = window.setTimeout(() => {
+      const file = pickConnectFourMove(scores, level, style);
+      if (file === undefined) return;
+      setGame((current) =>
+        current === game ? { ...game, sequence: game.sequence + String(file + 1) } : current,
+      );
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [computerCanMove, game, level, solution.data, style]);
+
+  const startGame = () => {
+    setGame({ human: engine.human, sequence: "", paused: false });
+  };
+
+  const toggleGame = (): void | false => {
+    if (!game) {
+      startGame();
+      return;
+    }
+    if (outcome) return false;
+    setGame((current) => (current ? { ...current, paused: !current.paused } : current));
+  };
+  const toggleLabel = game ? (paused ? "Resume game" : "Pause game") : "Start game";
+
+  const analyzeGame = () => {
+    if (game?.sequence) {
+      const gameLine = game.sequence;
+      setHistory((current) => {
+        const existing = current.lines.indexOf(gameLine);
+        return existing >= 0
+          ? { ...current, lineIndex: existing, ply: gameLine.length }
+          : {
+              lines: [...current.lines, gameLine],
+              lineIndex: current.lines.length,
+              ply: gameLine.length,
+            };
+      });
+    }
+    setGame(null);
+  };
   const solvedMoves =
-    engine.enabled && !outcome
+    showAnalysis && !outcome
       ? (solution.data ?? [])
           .flatMap((score, file) => (score === null ? [] : [{ file, score }]))
           .sort((left, right) => right.score - left.score)
@@ -97,8 +161,12 @@ export const ConnectFourPage = () => {
   const redPercent = decisive ? (redAdvantage ? 100 : 0) : 50;
 
   const play = (file: number) => {
-    if (outcome || columns[file]?.length === CONNECT_FOUR_HEIGHT) return;
+    if (outcome || paused || computerTurn || columns[file]?.length === CONNECT_FOUR_HEIGHT) return;
     const next = sequence + String(file + 1);
+    if (game) {
+      setGame((current) => (current === game ? { ...game, sequence: next } : current));
+      return;
+    }
     const existing = line.startsWith(next)
       ? lineIndex
       : lines.findIndex((variation) => variation.startsWith(next));
@@ -119,29 +187,36 @@ export const ConnectFourPage = () => {
     if (outcome || !move) return false;
     play(move.file);
   };
-  const engineShortcuts: BoardActions = solvedMoves.length
-    ? { playBestMove: () => playSolvedMove(0) }
-    : {};
+  const engineShortcuts: BoardActions = { pausePractice: toggleGame };
+  if (!game) {
+    engineShortcuts.toggleEngine = () =>
+      setConnectFourEngine((current) => ({ ...current, enabled: !current.enabled }));
+    if (solvedMoves.length) engineShortcuts.playBestMove = () => playSolvedMove(0);
+  }
   for (const index of solvedMoves.keys()) {
     engineShortcuts[`explorerMove${index + 1}` as keyof BoardActions] = () => playSolvedMove(index);
   }
-  useBoardActionShortcuts(engineShortcuts, !outcome, true);
+  useBoardActionShortcuts(engineShortcuts, true, true);
 
-  const navigate = useCallback((command: PlaybackCommand) => {
-    if (command !== "start" && command !== "previous" && command !== "next" && command !== "end")
-      return false;
-    setHistory((current) => {
-      const end = current.lines[current.lineIndex]!.length;
-      const next = {
-        start: 0,
-        previous: Math.max(0, current.ply - 1),
-        next: Math.min(end, current.ply + 1),
-        end,
-      };
-      return { ...current, ply: next[command] };
-    });
-    return true;
-  }, []);
+  const navigate = useCallback(
+    (command: PlaybackCommand) => {
+      if (game) return false;
+      if (command !== "start" && command !== "previous" && command !== "next" && command !== "end")
+        return false;
+      setHistory((current) => {
+        const end = current.lines[current.lineIndex]!.length;
+        const next = {
+          start: 0,
+          previous: Math.max(0, current.ply - 1),
+          next: Math.min(end, current.ply + 1),
+          end,
+        };
+        return { ...current, ply: next[command] };
+      });
+      return true;
+    },
+    [game],
+  );
   useBoardShortcuts(navigate, { captureInteractive: true, analysisLineNavigation: true });
   useBoardWheelNavigation({
     boardPanelRef: boardRef,
@@ -171,12 +246,13 @@ export const ConnectFourPage = () => {
       className="connectFourPage"
       data-board-style={settings.board}
       data-disc-style={settings.discs}
+      data-playing={Boolean(game)}
       aria-labelledby="connectFour-title"
       onKeyDown={handleKeys}
     >
       <Seo
         title={CONNECT_FOUR_ANALYSIS_TITLE}
-        description="Analyze a Connect Four position."
+        description="Analyze Connect Four positions, explore openings, or play against the computer."
         path={CONNECT_FOUR_ANALYSIS_PATH}
         robots="noindex,nofollow"
       />
@@ -195,7 +271,7 @@ export const ConnectFourPage = () => {
           <AnalysisEvaluationBar
             label={`Connect Four evaluation: ${evaluation}`}
             percent={redPercent}
-            enabled={engine.enabled}
+            enabled={showAnalysis}
             loading={!outcome && solution.isPending}
           />
           {settings.coordinates ? (
@@ -214,7 +290,7 @@ export const ConnectFourPage = () => {
             {CONNECT_FOUR_FILES.map((name, file) => {
               const column = columns[file]!;
               const full = column.length === CONNECT_FOUR_HEIGHT;
-              const legal = !outcome && !full;
+              const legal = !outcome && !paused && !computerTurn && !full;
               const landing = connectFourSquare(file, column.length);
               return (
                 <button
@@ -269,110 +345,145 @@ export const ConnectFourPage = () => {
             </div>
           ) : null}
         </div>
-        <p className="connectFourTurn" role="status">
-          {outcome !== "Draw" ? (
-            <span
-              className="connectFourDisc"
-              data-disc={(outcome ?? turn).toLowerCase()}
-              aria-hidden="true"
+        <div className="connectFourGameBar">
+          <p className="connectFourTurn" role="status">
+            {outcome !== "Draw" ? (
+              <span
+                className="connectFourDisc"
+                data-disc={(outcome ?? turn).toLowerCase()}
+                aria-hidden="true"
+              />
+            ) : null}
+            {paused
+              ? "Game paused"
+              : game && !outcome
+                ? computerTurn
+                  ? solution.isError
+                    ? "Computer unavailable"
+                    : "Computer thinking…"
+                  : `Your turn · ${turn}`
+                : positionStatus(position)}
+          </p>
+          <div className="connectFourGameActions">
+            <PracticeMoveButtons
+              paused={!game || paused}
+              onToggle={toggleGame}
+              toggleLabel={toggleLabel}
+              toggleTitle={
+                pauseShortcutHint ? `${toggleLabel} (${pauseShortcutHint})` : toggleLabel
+              }
+              toggleDisabled={Boolean(game && outcome)}
             />
-          ) : null}
-          {positionStatus(position)}
-        </p>
+            {game ? (
+              <>
+                {computerCanMove && solution.isError ? (
+                  <button type="button" onClick={() => void solution.refetch()}>
+                    Retry
+                  </button>
+                ) : null}
+                <button type="button" onClick={analyzeGame}>
+                  Analyze game
+                </button>
+                <button type="button" onClick={startGame}>
+                  New game
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
       </div>
 
-      <div className="analysisRightRail">
-        <AnalysisWorkspacePanel
-          className="analysisRightPanel explorerCollapsed"
-          aria-label="Analysis controls"
-        >
-          <AnalysisEngineExplorerPanels
-            engine={
-              <section
-                className="analysisEngineBlock connectFourEngine"
-                aria-label="Move evaluations"
-              >
-                <AnalysisEngineHeader
-                  enabled={engine.enabled}
-                  lineCount={engine.lineCount}
-                  maxLines={engine.maxLines}
-                  onToggle={engine.toggle}
-                  onLineCountChange={engine.setLineCount}
-                  moveArrows={{ enabled: engine.showMoveArrows, onChange: engine.setMoveArrows }}
-                  evaluation={outcome || bestScore !== undefined ? evaluation : null}
-                />
-                {outcome || !engine.enabled ? null : solution.isError ? (
-                  <div className="connectFourSolverMessage">
-                    <span role="status">Solver unavailable.</span>
-                    <button type="button" onClick={() => void solution.refetch()}>
-                      Retry
-                    </button>
+      {!game ? (
+        <div className="analysisRightRail">
+          <AnalysisWorkspacePanel
+            className="analysisRightPanel explorerCollapsed"
+            aria-label="Analysis controls"
+          >
+            <AnalysisEngineExplorerPanels
+              engine={
+                <section
+                  className="analysisEngineBlock connectFourEngine"
+                  aria-label="Move evaluations"
+                >
+                  <div className="atomicDbHeaderControls">
+                    <strong className="atomicDbTopEvaluation">
+                      {outcome || bestScore !== undefined ? evaluation : "Position analysis"}
+                    </strong>
                   </div>
-                ) : solution.isPending ? (
-                  <p className="connectFourSolverMessage" role="status">
-                    Loading moves…
-                  </p>
-                ) : (
-                  <ol className="atomicDbEngineLines connectFourSolvedMoves">
-                    {solvedMoves.map(({ file, score }, index) => {
-                      const square = connectFourSquare(file, columns[file]!.length);
-                      const label = formatConnectFourEvaluation(score, ply);
-                      return (
-                        <AnalysisEvaluationLine
-                          key={file}
-                          evaluation={label}
-                          mate={score !== 0}
-                          label={`Evaluation ${label}, move ${square}`}
-                        >
-                          <button
-                            type="button"
-                            className="atomicDbEngineMoveButton first"
-                            onClick={() => {
-                              playSolvedMove(index);
-                              boardRef.current?.focus({ preventScroll: true });
-                            }}
+                  {outcome || !engine.enabled ? null : solution.isError ? (
+                    <div className="connectFourSolverMessage">
+                      <span role="status">Solver unavailable.</span>
+                      <button type="button" onClick={() => void solution.refetch()}>
+                        Retry
+                      </button>
+                    </div>
+                  ) : solution.isPending ? (
+                    <p className="connectFourSolverMessage" role="status">
+                      Loading moves…
+                    </p>
+                  ) : (
+                    <ol className="atomicDbEngineLines connectFourSolvedMoves">
+                      {solvedMoves.map(({ file, score }, index) => {
+                        const square = connectFourSquare(file, columns[file]!.length);
+                        const label = formatConnectFourEvaluation(score, ply);
+                        return (
+                          <AnalysisEvaluationLine
+                            key={file}
+                            evaluation={label}
+                            mate={score !== 0}
+                            label={`Evaluation ${label}, move ${square}`}
                           >
-                            {square}
-                          </button>
-                        </AnalysisEvaluationLine>
-                      );
-                    })}
-                  </ol>
-                )}
-              </section>
-            }
-            moveContent={
-              <AnalysisMoveTree
-                lines={moveLines}
-                moves={moveLines[lineIndex]!}
-                currentPly={ply}
-                pinnedLineIndex={lineIndex}
-                onSelect={(nextLine, moveIndex) =>
-                  setHistory({ lines, lineIndex: nextLine, ply: moveIndex + 1 })
-                }
-              />
-            }
-          />
-          <AnalysisPlaybackBar
-            ariaLabel="Move navigation"
-            canStepBack={canStepBack}
-            canStepForward={canStepForward}
-            onNavigate={navigate}
-            leading={
-              <button
-                className="analysisToolbarButton"
-                type="button"
-                title="Clear board"
-                aria-label="Clear board"
-                disabled={!lines[0]?.length}
-                onClick={() => setHistory(initialHistory)}
-              >
-                <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
-              </button>
-            }
-          />
-        </AnalysisWorkspacePanel>
-      </div>
+                            <button
+                              type="button"
+                              className="atomicDbEngineMoveButton first"
+                              onClick={() => {
+                                playSolvedMove(index);
+                                boardRef.current?.focus({ preventScroll: true });
+                              }}
+                            >
+                              {square}
+                            </button>
+                          </AnalysisEvaluationLine>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </section>
+              }
+              explorer={<ConnectFourOpeningExplorer sequence={sequence} onPlay={play} />}
+              moveContent={
+                <AnalysisMoveTree
+                  lines={moveLines}
+                  moves={moveLines[lineIndex]!}
+                  currentPly={ply}
+                  pinnedLineIndex={lineIndex}
+                  onSelect={(nextLine, moveIndex) =>
+                    setHistory({ lines, lineIndex: nextLine, ply: moveIndex + 1 })
+                  }
+                />
+              }
+            />
+            <AnalysisPlaybackBar
+              ariaLabel="Move navigation"
+              canStepBack={canStepBack}
+              canStepForward={canStepForward}
+              onNavigate={navigate}
+              leading={
+                <button
+                  className="analysisToolbarButton"
+                  type="button"
+                  title="Clear board"
+                  aria-label="Clear board"
+                  disabled={!lines[0]?.length}
+                  onClick={() => setHistory(initialHistory)}
+                >
+                  <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
+                </button>
+              }
+            />
+          </AnalysisWorkspacePanel>
+        </div>
+      ) : null}
     </AnalysisWorkspaceLayout>
   );
 };

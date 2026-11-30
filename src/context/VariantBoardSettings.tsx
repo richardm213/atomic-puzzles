@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { z } from "zod";
 
+import { type ConnectFourStyle, connectFourStyles } from "../../shared/domain/connectFourOpponent";
 import { usePersistedState } from "../hooks/usePersistedState";
 
 const connectFourSchema = z.object({
@@ -9,6 +10,15 @@ const connectFourSchema = z.object({
   coordinates: z.boolean(),
   landingPreview: z.boolean(),
   lastMove: z.boolean(),
+});
+
+const connectFourEngineSchema = z.object({
+  enabled: z.boolean(),
+  lineCount: z.number().int().min(1).max(7),
+  showMoveArrows: z.boolean().default(false),
+  level: z.number().int().min(1).max(10).default(5),
+  style: z.enum(Object.keys(connectFourStyles) as ConnectFourStyle[]).default("balanced"),
+  human: z.enum(["Red", "Yellow"]).default("Red"),
 });
 
 export const xiangqiBoardOptions = {
@@ -66,12 +76,29 @@ const useVariantSettingsState = () => {
     connectFourSchema,
     defaultConnectFourSettings,
   );
+  const [connectFourEngine, setConnectFourEngine] = usePersistedState<
+    z.infer<typeof connectFourEngineSchema>
+  >("connect-four-engine-settings", connectFourEngineSchema, {
+    enabled: true,
+    lineCount: 5,
+    showMoveArrows: false,
+    level: 5,
+    style: "balanced",
+    human: "Red",
+  });
   const [xiangqi, setXiangqi] = usePersistedState(
     "xiangqi-board-settings",
     xiangqiSchema,
     defaultXiangqiSettings,
   );
-  return { connectFour, setConnectFour, xiangqi, setXiangqi };
+  return {
+    connectFour,
+    setConnectFour,
+    connectFourEngine,
+    setConnectFourEngine,
+    xiangqi,
+    setXiangqi,
+  };
 };
 
 const SettingsContext = createContext<ReturnType<typeof useVariantSettingsState> | null>(null);

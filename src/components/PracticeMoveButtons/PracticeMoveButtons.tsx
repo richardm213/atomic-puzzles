@@ -7,13 +7,13 @@ import type { ReactNode } from "react";
 type Props = {
   paused: boolean;
   onToggle: () => void;
-  onRandom: () => void;
-  onDifferent: () => void;
+  onRandom?: () => void;
+  onDifferent?: () => void;
   toggleLabel: string;
   toggleTitle?: string;
   toggleDisabled: boolean;
-  randomDisabled: boolean;
-  differentDisabled: boolean;
+  randomDisabled?: boolean;
+  differentDisabled?: boolean;
   afterToggle?: ReactNode;
   compact?: boolean;
 };
@@ -46,27 +46,31 @@ export const PracticeMoveButtons = ({
       <FontAwesomeIcon icon={paused ? faPlay : faPause} aria-hidden="true" />
     </button>
     {afterToggle}
-    <span className="practiceActionTooltip" data-tooltip="Practice random opponent">
-      <button
-        type="button"
-        className="practiceRandomBoppButton"
-        onClick={onRandom}
-        disabled={randomDisabled}
-        aria-label="Practice a random opponent"
-      >
-        <FontAwesomeIcon icon={faDice} />
-      </button>
-    </span>
-    <span className="practiceActionTooltip" data-tooltip="Swap opponent’s move">
-      <button
-        type="button"
-        className="practiceAlternateMoveButton"
-        onClick={onDifferent}
-        disabled={differentDisabled}
-        aria-label="Choose a different opponent move"
-      >
-        <FontAwesomeIcon icon={faShuffle} />
-      </button>
-    </span>
+    {onRandom ? (
+      <span className="practiceActionTooltip" data-tooltip="Practice random opponent">
+        <button
+          type="button"
+          className="practiceRandomBoppButton"
+          onClick={onRandom}
+          disabled={randomDisabled}
+          aria-label="Practice a random opponent"
+        >
+          <FontAwesomeIcon icon={faDice} />
+        </button>
+      </span>
+    ) : null}
+    {onDifferent ? (
+      <span className="practiceActionTooltip" data-tooltip="Swap opponent’s move">
+        <button
+          type="button"
+          className="practiceAlternateMoveButton"
+          onClick={onDifferent}
+          disabled={differentDisabled}
+          aria-label="Choose a different opponent move"
+        >
+          <FontAwesomeIcon icon={faShuffle} />
+        </button>
+      </span>
+    ) : null}
   </div>
 );
