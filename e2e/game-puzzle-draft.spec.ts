@@ -116,6 +116,7 @@ test("game puzzle drafts optionally copy editable continuations from the origina
 });
 
 test("an approved creator can publish from the practice board", async ({ page }) => {
+  await page.clock.install();
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({ json: { user: { username: "wolfram_ep" } } }),
   );
@@ -134,10 +135,12 @@ test("an approved creator can publish from the practice board", async ({ page })
   await pgn.fill("1. e4");
   await pgn.press("Enter");
   await composer.getByRole("button", { name: "Create puzzle", exact: true }).click();
-  await expect(page.getByRole("link", { name: "View puzzle", exact: true })).toHaveAttribute(
-    "href",
-    "/solve/103",
-  );
+  const viewPuzzle = page.getByRole("link", { name: "View puzzle", exact: true });
+  await expect(viewPuzzle).toHaveAttribute("href", "/solve/103");
+  await page.clock.fastForward(58_000);
+  await expect(viewPuzzle).toBeVisible();
+  await page.clock.fastForward(2_000);
+  await expect(viewPuzzle).toHaveCount(0);
 });
 
 test("opening explorer extends puzzle drafts without changing the source board", async ({

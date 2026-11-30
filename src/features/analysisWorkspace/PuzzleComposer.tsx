@@ -22,6 +22,8 @@ import { submitPuzzle } from "../../lib/supabase/puzzleQueue";
 import { getErrorMessage } from "../../utils/errors";
 import { PuzzleDraftFields } from "./PuzzleDraftFields";
 
+const PUZZLE_CREATION_CONFIRMATION_MS = 60_000;
+
 const usePuzzleSubmissionLabels = () => {
   const { user } = useAuth();
   return isApprovedPuzzleCreator(user?.username ?? "")
@@ -35,20 +37,35 @@ export const PuzzleCreationConfirmation = ({
 }: {
   result: PuzzleCreationResult;
   className?: string;
-}) => (
-  <p className={className} role="status">
-    {result.destination === "published" ? (
-      <>
-        Puzzle created.{" "}
-        <Link to="/solve/$puzzleId" params={{ puzzleId: String(result.puzzleId) }}>
-          View puzzle
-        </Link>
-      </>
-    ) : (
-      "Puzzle submitted for review."
-    )}
-  </p>
-);
+}) => {
+  const [dismissedResult, setDismissedResult] = useState<PuzzleCreationResult | null>(null);
+
+  useEffect(() => {
+    if (result.destination !== "published") return;
+    const timer = window.setTimeout(
+      () => setDismissedResult(result),
+      PUZZLE_CREATION_CONFIRMATION_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [result]);
+
+  if (dismissedResult === result) return null;
+
+  return (
+    <p className={className} role="status">
+      {result.destination === "published" ? (
+        <>
+          Puzzle created.{" "}
+          <Link to="/solve/$puzzleId" params={{ puzzleId: String(result.puzzleId) }}>
+            View puzzle
+          </Link>
+        </>
+      ) : (
+        "Puzzle submitted for review."
+      )}
+    </p>
+  );
+};
 
 export const PuzzleComposerButton = ({
   disabled,
