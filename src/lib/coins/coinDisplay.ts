@@ -1,5 +1,9 @@
 const normalizedCoinValue = (value: number): number => (Number.isFinite(value) ? value : 0);
 
+export const coinNetWorth = (
+  summary: { balance: number; inBets?: number | undefined } | undefined,
+): number | undefined => (summary ? summary.balance + (summary.inBets ?? 0) : undefined);
+
 export const displayedCoinBalance = (value: number): number =>
   Math.max(0, Math.floor(normalizedCoinValue(value)));
 

@@ -2,17 +2,22 @@ import "./PredictionOrderEditor.css";
 
 import { faTrash, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
+import { useAuth } from "../../context/AuthContext";
+import { coinNetWorth } from "../../lib/coins/coinDisplay";
+import { coinSummaryQueryOptions } from "../../lib/coins/coinQueries";
 import {
   amendPredictionOrder,
   cancelPredictionOrder,
   isPredictionOrderQuantity,
   isPredictionPrice,
   MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_ORDER_NET_WORTH_MESSAGE,
   predictionDisplayedOrderPrice,
   type PredictionOrder,
+  predictionOrderExceedsNetWorth,
   type PredictionOrderMutationResult,
   type PredictionOutcome,
 } from "../../lib/predictionMarkets/predictionMarkets";
@@ -31,6 +36,11 @@ export const PredictionOrderEditor = ({
   onClose: () => void;
   onUpdated: (result: PredictionOrderMutationResult) => Promise<unknown> | unknown;
 }) => {
+  const { isAuthenticated, user } = useAuth();
+  const { data: coinSummary } = useQuery({
+    ...coinSummaryQueryOptions(user?.username ?? "anonymous"),
+    enabled: isAuthenticated,
+  });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [selectedOrderId, setSelectedOrderId] = useState(orders[0]?.id ?? 0);
   const selectedOrder = useMemo(
@@ -69,16 +79,19 @@ export const PredictionOrderEditor = ({
   const quantity = Number(quantityInput);
   const displayedPrice = Number(priceInput);
   const valid = isPredictionOrderQuantity(quantity) && isPredictionPrice(displayedPrice);
+  const priceCents = selectedOrder?.outcome === outcome ? displayedPrice : 100 - displayedPrice;
+  const exceedsNetWorth =
+    valid && predictionOrderExceedsNetWorth(priceCents, quantity, coinNetWorth(coinSummary));
   const mutationError = amendMutation.error ?? cancelMutation.error;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedOrder || !valid) return;
+    if (!selectedOrder || !valid || exceedsNetWorth || pending) return;
     amendMutation.mutate({
       marketId,
       orderId: selectedOrder.id,
       quantity,
-      priceCents: selectedOrder.outcome === outcome ? displayedPrice : 100 - displayedPrice,
+      priceCents,
     });
   };
 
@@ -149,9 +162,11 @@ export const PredictionOrderEditor = ({
               <span aria-hidden="true">¢</span>
             </span>
           </label>
-          {mutationError ? (
+          {exceedsNetWorth || mutationError ? (
             <p className="predictionOrderEditorError" role="alert">
-              {getErrorMessage(mutationError, "Unable to update order.")}
+              {exceedsNetWorth
+                ? PREDICTION_ORDER_NET_WORTH_MESSAGE
+                : getErrorMessage(mutationError, "Unable to update order.")}
             </p>
           ) : null}
           <div className="predictionOrderEditorActions">
@@ -167,7 +182,7 @@ export const PredictionOrderEditor = ({
             <button
               type="submit"
               className="predictionOrderEditorSave"
-              disabled={!valid || pending}
+              disabled={!valid || exceedsNetWorth || pending}
             >
               {amendMutation.isPending ? "Saving…" : "Save changes"}
             </button>

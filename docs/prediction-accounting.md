@@ -55,6 +55,13 @@ reloads and errors, and coalesces simultaneous submissions. Only confirmed succe
 a later identical purchase gets a new UUID. Sportsbook retries retain the original execution quote
 for the same budget. The error action retries the original order even if available holdings change.
 
+The limit price times the unfilled quantity of a new or enlarged order cannot exceed current
+net worth. The database uses wallet balance plus the remaining cost of unsettled holdings, the
+same basis as Coin Rankings. The internal liquidity account uses its wallet balance. Buy fills
+still require available coins. Apply `supabase/prediction_order_net_worth.sql` in Firefox after
+request safety. It also resizes oversized live quotes in place to preserve price and priority,
+and cancels quotes that cannot fit one contract.
+
 The low-level payout functions accept only open/closed markets or an exact repeat of the same
 completed settlement. A refunded market cannot be settled again, and a fair-price result cannot be
 silently treated as a binary result. Apply `supabase/prediction_request_safety.sql` after the canonical

@@ -10,6 +10,8 @@ import {
   isPredictionPrice,
   isPredictionTradingOpen,
   MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_ORDER_NET_WORTH_MESSAGE,
+  predictionOrderExceedsNetWorth,
   predictionOutcomeCountryCode,
   predictionSportsbookOutcomeLabel,
   predictionTakerFee,
@@ -32,6 +34,7 @@ export const BettingOrderTicket = ({
   setOutcome,
   restrictionFor,
   balance,
+  netWorth,
   currentTime,
   betSlipRef,
   predictionStakeRef,
@@ -89,12 +92,18 @@ export const BettingOrderTicket = ({
   const cost = quote.fillCostCoins + fee;
   const fills = validPayout && quote.restingQuantity === 0;
   const insufficientBalance = isAuthenticated && cost > balance;
+  const exceedsNetWorth =
+    isAuthenticated &&
+    validPrice &&
+    (sportsbook ? validPayout : validQuantity) &&
+    predictionOrderExceedsNetWorth(price, sportsbook ? payout : quantity, netWorth);
   const restriction = definition && restrictionFor(definition, outcome, sportsbook ? "buy" : side);
   const open = isPredictionTradingOpen(state?.market, currentTime);
   const canSubmit =
     isAuthenticated &&
     open &&
     validPrice &&
+    !exceedsNetWorth &&
     !restriction &&
     !mutation.isPending &&
     (sportsbook ? fills && !insufficientBalance : validQuantity && hasSellInventory);
@@ -302,6 +311,9 @@ export const BettingOrderTicket = ({
               <InlineState kind="error">
                 {predictionOrderRestrictionMessage(restriction, group.id)}
               </InlineState>
+            ) : null}
+            {exceedsNetWorth ? (
+              <InlineState kind="error">{PREDICTION_ORDER_NET_WORTH_MESSAGE}</InlineState>
             ) : null}
             {successMessage ? <InlineState kind="success">{successMessage}</InlineState> : null}
             {isAuthenticated ? (

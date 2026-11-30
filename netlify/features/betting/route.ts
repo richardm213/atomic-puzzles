@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { MAX_PREDICTION_ORDER_QUANTITY } from "../../../shared/domain/betting";
+import {
+  MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_ORDER_NET_WORTH_MESSAGE,
+} from "../../../shared/domain/betting";
 import { isPublicBettor, privateBettorUsernames } from "../../../shared/domain/bettorProfile";
 import type { PredictionPositionFill } from "../../../shared/domain/predictionAccounting";
 import {
@@ -369,6 +372,9 @@ const loadPredictionMarketStates = async (
   });
 };
 
+const orderNetWorthError = () =>
+  new HttpError(409, PREDICTION_ORDER_NET_WORTH_MESSAGE, {}, "order_rejected");
+
 const presentOrderMutation = async (
   supabase: ReturnType<typeof createServerSupabase>,
   marketId: string,
@@ -569,6 +575,7 @@ export const bettingRoute = async (event: FunctionEvent) => {
       p_quantity: input.quantity,
     });
     if (error) {
+      if (error.code === "P0NW1") throw orderNetWorthError();
       if (/request ID.*different parameters/i.test(error.message))
         throw new HttpError(
           409,
@@ -657,6 +664,7 @@ export const bettingRoute = async (event: FunctionEvent) => {
       p_quantity: input.quantity,
     });
     if (error) {
+      if (error.code === "P0NW1") throw orderNetWorthError();
       if (/not found/i.test(error.message))
         throw new HttpError(404, "That open order was not found.");
       if (/not open/i.test(error.message))

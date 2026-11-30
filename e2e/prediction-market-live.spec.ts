@@ -48,7 +48,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   });
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (socket) => socket.close());
   await page.route("**/api/coins", (route) =>
-    route.fulfill({ json: { result: { balance: 200, dailyClaimAvailable: false } } }),
+    route.fulfill({ json: { result: { balance: 175, inBets: 25, dailyClaimAvailable: false } } }),
   );
   await page.route("**/api/betting", (route) => {
     const body = route.request().postDataJSON();
@@ -124,6 +124,18 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await expect(page.getByRole("button", { name: /jude 3\+ pts vs max/ })).toBeVisible();
   await page.getByRole("button", { name: "Order book view", exact: true }).click();
   await expect(page.getByText("jude 3+ pts vs max", { exact: true }).first()).toBeVisible();
+  await page
+    .getByLabel("jude 3+ pts vs max outcome", { exact: true })
+    .getByRole("button", { name: /No/ })
+    .click();
+  await page.getByRole("spinbutton", { name: "Limit price" }).fill("50");
+  const orderQuantity = page.getByRole("spinbutton", { name: "Contracts", exact: true });
+  await orderQuantity.fill("401");
+  await expect(page.getByText("This order is larger than your current net worth.")).toBeVisible();
+  const orderButton = page.getByRole("button", { name: /^(Bid|Buy) (Yes|No) · 50¢$/ });
+  await expect(orderButton).toBeDisabled();
+  await orderQuantity.fill("400");
+  await expect(orderButton).toBeEnabled();
   await expect(page.getByRole("button", { name: /jude less than 3 pts vs max/ })).toHaveCount(0);
   await allBets.click();
   await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveCount(0);

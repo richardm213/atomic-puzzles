@@ -1,4 +1,12 @@
 export const MAX_PREDICTION_ORDER_QUANTITY = 100_000;
+export const PREDICTION_ORDER_NET_WORTH_MESSAGE =
+  "This order is larger than your current net worth.";
+
+export const predictionOrderExceedsNetWorth = (
+  priceCents: number,
+  quantity: number,
+  netWorth: number | undefined,
+): boolean => netWorth !== undefined && priceCents * quantity > Math.floor(netWorth * 100 + 1e-8);
 
 export const isPredictionOrderQuantity = (quantity: number): boolean =>
   Number.isInteger(quantity) && quantity > 0 && quantity <= MAX_PREDICTION_ORDER_QUANTITY;

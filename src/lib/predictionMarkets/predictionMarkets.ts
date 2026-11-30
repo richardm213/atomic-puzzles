@@ -18,6 +18,8 @@ export type {
 export {
   isPredictionOrderQuantity,
   MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_ORDER_NET_WORTH_MESSAGE,
+  predictionOrderExceedsNetWorth,
   predictionOutcomes,
 } from "../../../shared/domain/betting";
 

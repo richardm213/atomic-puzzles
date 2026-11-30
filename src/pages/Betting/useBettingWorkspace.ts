@@ -18,6 +18,7 @@ import {
   type WinnerPosition,
   writeBettingLocation,
 } from "../../lib/betting/bettingLocation";
+import { coinNetWorth } from "../../lib/coins/coinDisplay";
 import { coinSummaryQueryOptions, updateCachedCoinBalance } from "../../lib/coins/coinQueries";
 import {
   tournamentBracketQueryOptions,
@@ -395,6 +396,7 @@ export const useBettingWorkspace = () => {
         setPredictionSelection((current) => (current ? { ...current, outcome } : null)),
       restrictionFor: predictionRestrictionFor,
       balance: coinSummaryQuery.data?.balance ?? 0,
+      netWorth: coinNetWorth(coinSummaryQuery.data),
       currentTime,
       betSlipRef,
       predictionStakeRef,

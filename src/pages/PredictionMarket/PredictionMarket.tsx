@@ -28,8 +28,8 @@ import {
   predictionOrderRestrictionMessage,
 } from "../../lib/betting/betting";
 import { predictionMarketGroupFromPath } from "../../lib/betting/bettingLocation";
-import { formatCoinVolume } from "../../lib/coins/coinDisplay";
-import { updateCachedCoinBalance } from "../../lib/coins/coinQueries";
+import { coinNetWorth, formatCoinVolume } from "../../lib/coins/coinDisplay";
+import { coinSummaryQueryOptions, updateCachedCoinBalance } from "../../lib/coins/coinQueries";
 import { tournamentBracketQueryOptions } from "../../lib/matches/tournamentQueries";
 import {
   patchPredictionMarketState,
@@ -44,9 +44,11 @@ import {
   isPredictionPrice,
   isPredictionTradingOpen,
   placePredictionOrder,
+  PREDICTION_ORDER_NET_WORTH_MESSAGE,
   type PredictionMarketDefinition,
   type PredictionMarketId,
   predictionMarketVolume,
+  predictionOrderExceedsNetWorth,
   type PredictionOrderSide,
   type PredictionOutcome,
   predictionOutcomeLabel,
@@ -63,6 +65,10 @@ export const PredictionMarketPage = () => {
   const { isAuthenticated, isLoading: authLoading, login, user } = useAuth();
   const queryClient = useQueryClient();
   const username = user?.username ?? "anonymous";
+  const { data: coinSummary } = useQuery({
+    ...coinSummaryQueryOptions(username),
+    enabled: isAuthenticated,
+  });
   const { pathname, searchStr } = useRouterState({ select: (state) => state.location });
   const requestedMarketId = new URLSearchParams(searchStr).get("market");
   const catalogQuery = useQuery(predictionMarketCatalogQueryOptions());
@@ -154,6 +160,11 @@ export const PredictionMarketPage = () => {
     sellQuote,
   } = quotePredictionOrder(marketState?.book[outcome], side, price, validQuantity ? quantity : 0);
   const marketOpen = isPredictionTradingOpen(marketState?.market, currentTime);
+  const exceedsNetWorth =
+    isAuthenticated &&
+    validPrice &&
+    validQuantity &&
+    predictionOrderExceedsNetWorth(price, quantity, coinNetWorth(coinSummary));
 
   const askPrices = useMemo(() => {
     if (!marketState) return { yes: undefined, no: undefined };
@@ -239,6 +250,7 @@ export const PredictionMarketPage = () => {
     isAuthenticated &&
     validPrice &&
     validQuantity &&
+    !exceedsNetWorth &&
     hasSellInventory &&
     marketOpen &&
     !orderRestriction &&
@@ -366,6 +378,9 @@ export const PredictionMarketPage = () => {
             <InlineState kind="error">
               {predictionOrderRestrictionMessage(orderRestriction, marketGroup?.id)}
             </InlineState>
+          ) : null}
+          {exceedsNetWorth ? (
+            <InlineState kind="error">{PREDICTION_ORDER_NET_WORTH_MESSAGE}</InlineState>
           ) : null}
           {placeMutation.error ? (
             <InlineState kind="error">
