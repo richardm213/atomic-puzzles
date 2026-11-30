@@ -49,7 +49,7 @@ export const PredictionResolvedMarket = ({
         : "Closed"
       : settlementPriceCents === null
         ? predictionOutcomeLabel(definition, outcome)
-        : `Settled ${settlementPriceCents}¢`;
+        : `Settled ${settlementPriceCents}%`;
 
   return (
     <div
