@@ -5,6 +5,7 @@ const bettingViews: readonly BettingView[] = ["markets", "mine", "all", "suggest
 const defaultMarketCategory = "AWC Finals";
 export const otherMarketCategories: readonly string[] = [
   "AWC Semifinals",
+  "AWC Losers 3",
   "AWC Losers 2",
   "AWC Quarterfinals",
   "AWC Round of 16",
@@ -14,6 +15,7 @@ export const otherMarketCategories: readonly string[] = [
 export const predictionGroupIdByCategory = {
   "AWC Finals": "awc-2026-finals",
   "AWC Semifinals": "awc-2026-semifinals",
+  "AWC Losers 4": "awc-2026-losers-round-4",
   "AWC Losers 3": "awc-2026-losers-round-3",
   "AWC Losers 2": "awc-2026-losers-round-2",
   "AWC Quarterfinals": "awc-2026-quarterfinals",

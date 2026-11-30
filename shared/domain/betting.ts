@@ -16,6 +16,7 @@ const awcRoundTitles: Readonly<Record<string, string>> = {
   "awc-2026-losers-round-1": "AWC Losers Round 1",
   "awc-2026-losers-round-2": "AWC Losers Round 2",
   "awc-2026-losers-round-3": "AWC Losers Round 3",
+  "awc-2026-losers-round-4": "AWC Losers Round 4",
 };
 
 export const awcBettingRoundTitle = (groupId: string | null): string | undefined =>
