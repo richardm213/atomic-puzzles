@@ -218,6 +218,7 @@ describe("PuzzleSubmissionPage fields", () => {
 
   afterEach(() => {
     window.localStorage.clear();
+    chessboardMocks.stateOnCommand = null;
     vi.unstubAllGlobals();
   });
 
@@ -312,16 +313,19 @@ describe("PuzzleSubmissionPage fields", () => {
     expect(screen.getByRole("textbox", { name: "FEN" })).toHaveValue(STARTING_FEN);
   });
 
-  it("warns about an existing FEN without blocking submission", async () => {
+  it("checks the displayed position and dismisses matches for that position only", async () => {
     const user = userEvent.setup();
+    const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
     let submissionRequestCount = 0;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       if (!url.includes("/api/puzzles/submit")) {
         return Promise.resolve(new Response(null, { status: 503 }));
       }
-      if (JSON.parse(String(init?.body)).action === "starting-fen-match") {
-        return Promise.resolve(Response.json({ puzzleId: 42 }));
+      const { action, fen } = JSON.parse(String(init?.body));
+      if (action === "starting-fen-match") {
+        const puzzleId = afterE4.startsWith(`${fen} `) ? 43 : 42;
+        return Promise.resolve(Response.json({ puzzleId }));
       }
       submissionRequestCount += 1;
       return Promise.resolve(
@@ -340,6 +344,25 @@ describe("PuzzleSubmissionPage fields", () => {
       "href",
       "/solve/42",
     );
+    await user.click(screen.getByRole("button", { name: "Dismiss existing puzzle notice" }));
+    expect(screen.queryByRole("link", { name: "puzzle 42" })).not.toBeInTheDocument();
+
+    chessboardMocks.stateOnCommand = {
+      ...c5NavigationState,
+      fen: afterE4,
+      turn: "black",
+      view: { line: { source: "solution", index: 0 }, position: 1 },
+    };
+    await user.click(screen.getByRole("button", { name: "Navigate c5 line" }));
+    await user.click(screen.getByRole("button", { name: "Previous move" }));
+    expect(await screen.findByRole("link", { name: "puzzle 43" })).toBeVisible();
+
+    chessboardMocks.stateOnCommand = {
+      ...c5NavigationState,
+      view: { line: { source: "solution", index: 0 }, position: 0 },
+    };
+    await user.click(screen.getByRole("button", { name: "Previous move" }));
+    expect(screen.queryByRole("link", { name: /puzzle (42|43)/ })).not.toBeInTheDocument();
     expect(submissionRequestCount).toBe(0);
     await user.click(screen.getByRole("button", { name: "Submit for review" }));
 

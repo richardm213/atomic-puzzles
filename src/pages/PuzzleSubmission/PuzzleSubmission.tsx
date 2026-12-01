@@ -6,7 +6,6 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { isApprovedPuzzleCreator } from "../../../shared/domain/puzzles/approvedPuzzleCreators";
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
-import { PuzzleStartingFenWarning } from "../../components/PuzzleStartingFenWarning/PuzzleStartingFenWarning";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
 import { useAuth } from "../../context/AuthContext";
@@ -123,7 +122,6 @@ export const PuzzleSubmissionPage = () => {
             ) : null
           }
           feedback={feedback}
-          beforeActions={<PuzzleStartingFenWarning fen={value.fen} />}
           actions={(disabled) => (
             <div className="puzzleSubmissionActions">
               <span>

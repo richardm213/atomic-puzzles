@@ -93,6 +93,7 @@ export const PuzzleComposer = ({
   match,
   positionHistory,
   fen,
+  currentFen,
   solution,
   children,
   moveContentRef,
@@ -104,6 +105,7 @@ export const PuzzleComposer = ({
   match?: { gameId: string; matchId: string };
   positionHistory: PuzzlePositionHistory;
   fen: string;
+  currentFen: string;
   solution: string;
   children: ReactNode;
   moveContentRef?: Ref<HTMLDivElement>;
@@ -198,7 +200,7 @@ export const PuzzleComposer = ({
             {error}
           </p>
         ) : null}
-        <PuzzleStartingFenWarning fen={fen} />
+        <PuzzleStartingFenWarning fen={currentFen} draft />
         <div className="boardPuzzleComposerActions">
           <button type="button" ref={cancelRef} disabled={saving} onClick={onCancel}>
             Cancel

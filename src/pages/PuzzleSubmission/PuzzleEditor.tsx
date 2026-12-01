@@ -11,6 +11,7 @@ import { Chessboard, type ChessboardProps } from "../../components/Chessboard/Ch
 import { CommentEditor } from "../../components/CommentEditor/CommentEditor";
 import { MoveNotation } from "../../components/MoveNotation/MoveNotation";
 import { PlaybackButtons } from "../../components/PlaybackButtons/PlaybackButtons";
+import { PuzzleStartingFenWarning } from "../../components/PuzzleStartingFenWarning/PuzzleStartingFenWarning";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisPlaybackBar } from "../../features/analysisWorkspace/AnalysisToolbar";
 import { AnalysisWorkspacePanel } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
@@ -785,6 +786,7 @@ const PuzzleEditorDraft = ({
           />
           <div className="boardPuzzleComposerFooter">
             {feedbackMessage}
+            <PuzzleStartingFenWarning fen={currentFen} draft />
             {beforeActions}
             {actionButtons}
           </div>

@@ -1484,6 +1484,7 @@ export const PracticePage = () => {
                 onSavingChange={setPuzzleSaving}
                 positionHistory={puzzleDraft.positionHistory}
                 fen={puzzleDraft.fen}
+                currentFen={draftBoard.currentFen}
                 solution={draftNavigation || draftDocument.pgn.error ? "" : draftMoveText}
                 onCancel={() => closePuzzle()}
                 onAdded={closePuzzle}

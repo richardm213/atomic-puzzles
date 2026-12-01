@@ -1558,6 +1558,7 @@ export const AnalysisPage = ({
                     ? { match: { gameId: game.game_id, matchId: game.external_match_id } }
                     : {})}
                   fen={puzzleDraft.fen}
+                  currentFen={currentFen}
                   solution={navigation || boardDocument.pgn.error ? "" : pgnText}
                   moveContentRef={moveContentRef}
                   onCancel={() => closePuzzle()}
