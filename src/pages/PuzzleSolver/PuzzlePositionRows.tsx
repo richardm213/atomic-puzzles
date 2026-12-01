@@ -10,20 +10,20 @@ type PuzzlePlayer = { name: string; label: string };
 
 export const PuzzlePositionRows = ({
   fen,
-  white,
-  black,
+  white = [],
+  black = [],
   mobile = false,
   showEmpty = false,
 }: {
   fen: string;
-  white?: PuzzlePlayer;
-  black?: PuzzlePlayer;
+  white?: PuzzlePlayer[];
+  black?: PuzzlePlayer[];
   mobile?: boolean;
   showEmpty?: boolean;
 }) => {
   const material = useMemo(() => materialCountFromFen(fen), [fen]);
   const castling = castlingRightsFromFen(fen);
-  const hasPlayerNames = Boolean(white?.name || black?.name);
+  const hasPlayerNames = white.length > 0 || black.length > 0;
   const hasCastling = showEmpty || castling.white.length > 0 || castling.black.length > 0;
   const hasMaterial =
     showEmpty || material.whitePieces.length > 0 || material.blackPieces.length > 0;
@@ -38,7 +38,19 @@ export const PuzzlePositionRows = ({
     >
       {(["white", "black"] as const).map((side) => {
         const label = side === "white" ? "White" : "Black";
-        const player = side === "white" ? white : black;
+        const players = side === "white" ? white : black;
+        const names = players.map(({ label }) => label).join(" & ");
+        const playerLinks = players.map(({ name, label }) => (
+          <PlayerLink
+            key={name}
+            className="puzzlePlayerLink"
+            username={normalizeUsername(name)}
+            variant="puzzles"
+            title={name}
+          >
+            {label}
+          </PlayerLink>
+        ));
         const rights = castling[side];
         const pieces = side === "white" ? material.whitePieces : material.blackPieces;
         const materialStatus = pieces.length ? pieces.join(", ") : "no extra material";
@@ -46,25 +58,20 @@ export const PuzzlePositionRows = ({
 
         return (
           <div
-            className={`puzzlePlayer${positionClasses}${player?.name || (mobile && hasPlayerNames) ? " hasPlayerName" : ""}`}
+            className={`puzzlePlayer${positionClasses}${players.length || (mobile && hasPlayerNames) ? " hasPlayerName" : ""}`}
             aria-label={
               showEmpty
                 ? label
-                : `${label}: ${player?.label || "unknown"}${hasMaterial ? `, material difference: ${materialStatus}` : ""}`
+                : `${label}: ${names || "unknown"}${hasMaterial ? `, material difference: ${materialStatus}` : ""}`
             }
-            role={showEmpty ? "group" : undefined}
+            role={showEmpty || players.length > 1 ? "group" : undefined}
             key={side}
           >
             <span className={`playerColorMarker ${side}`} aria-hidden="true" />
-            {player?.name ? (
-              <PlayerLink
-                className="puzzlePlayerLink"
-                username={normalizeUsername(player.name)}
-                variant="puzzles"
-                title={player.name}
-              >
-                {player.label}
-              </PlayerLink>
+            {players.length > 1 ? (
+              <span className="puzzlePlayerTeam">{playerLinks}</span>
+            ) : players.length ? (
+              playerLinks[0]
             ) : mobile && hasPlayerNames ? (
               <span className="puzzlePlayerNameSpacer" aria-hidden="true" />
             ) : null}

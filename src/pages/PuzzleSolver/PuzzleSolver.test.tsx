@@ -1287,6 +1287,34 @@ describe("PuzzleSolverPage solution options", () => {
     expect(await screen.findByRole("link", { name: "Puzzle Curator" })).toBeInTheDocument();
   });
 
+  it("links both teammates under their recorded side", async () => {
+    mocks.loadPuzzlesById.mockResolvedValue([
+      {
+        id: 1369,
+        puzzleId: 1369,
+        fen: "rn2k2r/pp5p/1qpp2p1/2Q5/1b2P3/2N5/PPP3PP/R3KB1R b KQkq - 1 12",
+        solution: "12... O-O",
+        white_player: "white-hand & white-brain",
+        black_player: "black-hand & black-brain",
+      },
+    ]);
+
+    render(<PuzzleSolverPage />);
+
+    const white = await screen.findByRole("group", { name: /^White: white-hand & white-brain/ });
+    const black = screen.getByRole("group", { name: /^Black: black-hand & black-brain/ });
+    expect(
+      within(white)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["white-hand", "white-brain"]);
+    expect(
+      within(black)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["black-hand", "black-brain"]);
+  });
+
   it("shows the issue report only after an attempt and submits the selected category", async () => {
     const user = userEvent.setup();
     render(<PuzzleSolverPage />);

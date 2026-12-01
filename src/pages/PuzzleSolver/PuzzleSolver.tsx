@@ -28,6 +28,7 @@ import {
 import { rewindPuzzleLeadIn } from "../../../shared/domain/puzzles/gameHistory";
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
 import { puzzleGradingLabel } from "../../../shared/domain/puzzles/puzzleGrading";
+import { puzzleSidePlayers } from "../../../shared/domain/puzzles/puzzleSetMetadata";
 import {
   normalizePuzzleLevel,
   type PuzzleLevel,
@@ -665,8 +666,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const hasMultiplePlayers = (activePuzzle?.players ?? []).some(
     (player) => player.trim().toLocaleLowerCase() === "multiple",
   );
-  const whitePlayer = hasMultiplePlayers ? "" : (activePuzzleSetMetadata?.whitePlayer ?? "");
-  const blackPlayer = hasMultiplePlayers ? "" : (activePuzzleSetMetadata?.blackPlayer ?? "");
+  const whitePlayers = puzzleSidePlayers(activePuzzleSetMetadata?.whitePlayer ?? "");
+  const blackPlayers = puzzleSidePlayers(activePuzzleSetMetadata?.blackPlayer ?? "");
+  const hasTeams = whitePlayers.length > 1 || blackPlayers.length > 1;
   const playerNicknames = useMemo(
     () =>
       new Map(
@@ -678,9 +680,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     [playerNicknamesQuery.data],
   );
   const authorLabel = playerNicknames.get(authorDashboardUsername) || author;
-  const whitePlayerLabel = playerNicknames.get(normalizeUsername(whitePlayer)) || whitePlayer;
-  const blackPlayerLabel = playerNicknames.get(normalizeUsername(blackPlayer)) || blackPlayer;
-  const hasKnownPlayers = Boolean(whitePlayer && blackPlayer);
+  const playerLabel = (name: string) => playerNicknames.get(normalizeUsername(name)) || name;
+  const hasKnownPlayers = whitePlayers.length > 0 && blackPlayers.length > 0;
   const puzzleSetParticipants =
     hasKnownPlayers || hasMultiplePlayers ? [] : (activePuzzleSetMetadata?.players ?? []);
   const puzzleSetParticipantsLabel =
@@ -1726,8 +1727,16 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const renderPlayerRows = (mobile = false) => (
     <PuzzlePositionRows
       fen={blindPosition?.beforeFen ?? currentFen}
-      white={{ name: whitePlayer, label: whitePlayerLabel }}
-      black={{ name: blackPlayer, label: blackPlayerLabel }}
+      white={
+        hasMultiplePlayers && !hasTeams
+          ? []
+          : whitePlayers.map((name) => ({ name, label: playerLabel(name) }))
+      }
+      black={
+        hasMultiplePlayers && !hasTeams
+          ? []
+          : blackPlayers.map((name) => ({ name, label: playerLabel(name) }))
+      }
       mobile={mobile}
     />
   );
@@ -2452,6 +2461,11 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                 />
               ) : null}
             </div>
+            {hasTeams && showPuzzleSetMetadata && activePuzzleSetMetadata ? (
+              <div className="puzzleHeaderSetMetadata">
+                <strong>{activePuzzleSetMetadata.eventName}</strong>
+              </div>
+            ) : null}
             {renderPlayerRows(true)}
             {permanentUnratedControl}
             {puzzleSaveNotices}

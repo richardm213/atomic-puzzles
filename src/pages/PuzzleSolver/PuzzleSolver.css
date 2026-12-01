@@ -682,9 +682,9 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .puzzleHeaderSetMetadata {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   gap: 8px 16px;
   min-width: 0;
   padding-bottom: 12px;
@@ -692,6 +692,8 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .puzzleHeaderSetMetadata > strong {
+  flex: 1 0 auto;
+  max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--color-heading);
   font-size: 14px;
@@ -718,9 +720,9 @@ button.puzzleRatingBadge.editable:focus-visible {
 .puzzleHeaderSetDetails {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 650;
@@ -835,6 +837,14 @@ button.puzzleRatingBadge.editable:focus-visible {
   min-width: 0;
 }
 
+.puzzlePlayerTeam {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+}
+
 .puzzlePlayer strong,
 .puzzlePlayerLink {
   min-width: 0;
@@ -855,6 +865,11 @@ button.puzzleRatingBadge.editable:focus-visible {
 .puzzlePlayerLink:hover {
   color: var(--color-heading);
   text-decoration: underline;
+}
+
+.puzzlePlayerTeam .puzzlePlayerLink {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .puzzlePlayerLink:focus-visible {

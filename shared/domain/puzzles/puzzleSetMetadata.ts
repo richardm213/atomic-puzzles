@@ -28,6 +28,9 @@ const ISO_PARTIAL_DATE = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01])
 export const normalizePuzzlePlayer = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
 
+export const puzzleSidePlayers = (side: string): string[] =>
+  side.split("&").map(normalizePuzzlePlayer).filter(Boolean);
+
 export const normalizePuzzlePlayers = (value: unknown): string[] => {
   const entries = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
   const players = new Set<string>();
@@ -50,8 +53,8 @@ export const normalizePuzzleSetMetadata = (value: PuzzleSetMetadataInput): Puzzl
   const suppliedPlayers = normalizePuzzlePlayers(value.players);
   const players = normalizePuzzlePlayers([
     ...suppliedPlayers,
-    ...(whitePlayer ? [whitePlayer] : []),
-    ...(blackPlayer ? [blackPlayer] : []),
+    ...puzzleSidePlayers(whitePlayer),
+    ...puzzleSidePlayers(blackPlayer),
   ]);
 
   return {
