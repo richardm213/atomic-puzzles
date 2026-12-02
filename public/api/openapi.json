@@ -686,7 +686,15 @@
         "in": "query",
         "schema": {
           "type": "string",
-          "enum": ["hyperbullet", "bullet", "blitz", "wolfrandom", "atomic960"]
+          "enum": [
+            "hyperbullet",
+            "bullet",
+            "blitz",
+            "wolfrandom",
+            "atomic960",
+            "rapid",
+            "ultrabullet"
+          ]
         }
       }
     },

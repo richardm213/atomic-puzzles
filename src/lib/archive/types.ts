@@ -1,4 +1,6 @@
-export type ArchiveMode = "hyperbullet" | "bullet" | "blitz" | "wolfrandom" | "atomic960" | "rapid";
+import type { Mode } from "../../constants/matches";
+
+export type ArchiveMode = Mode;
 
 export type ArchiveMatchSource =
   "lobby" | "arena" | "friend" | "swiss" | "chesscom" | "pychess" | "unknown";

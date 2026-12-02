@@ -39,7 +39,7 @@ const ratingFaq = [
     title: "How are time controls separated?",
     body: [
       "The pools are split by category. Rapid covers estimated durations from 480 through 1499 seconds, while classical controls of 1500 seconds or longer are excluded. Blitz, bullet, and hyperbullet retain their existing categories. Starting July 2026, eligible casual blitz games between players in the Wolfrandom pool feed a separate Wolfrandom leaderboard instead of blitz.",
-      "Estimated duration is the initial time in seconds plus 40 times the increment. Keeping Rapid, Blitz, Bullet, Hyperbullet, Wolfrandom, and Atomic960 separate preserves the meaning of each rating.",
+      "Estimated duration is the initial time in seconds plus 40 times the increment. Rapid, Blitz, Bullet, Hyperbullet, Ultrabullet, Wolfrandom, and Atomic960 have separate ratings.",
     ],
   },
   {

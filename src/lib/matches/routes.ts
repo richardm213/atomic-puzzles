@@ -1,4 +1,4 @@
-import type { Mode } from "../../constants/matches";
+import { isMode, type Mode } from "../../constants/matches";
 
 type MatchRouteInput = {
   mode?: string | null | undefined;
@@ -21,17 +21,7 @@ export const decodeRouteParam = (value: unknown): string => {
 
 export const normalizeMatchMode = (mode: unknown): Mode | "" => {
   const value = String(mode ?? "").toLowerCase();
-  if (
-    value === "blitz" ||
-    value === "bullet" ||
-    value === "hyperbullet" ||
-    value === "rapid" ||
-    value === "wolfrandom" ||
-    value === "atomic960"
-  ) {
-    return value;
-  }
-  return "";
+  return isMode(value) ? value : "";
 };
 
 export const buildMatchRouteParams = (

@@ -26,8 +26,17 @@ type PlayerHoverCardTriggerProps = {
   username: string;
 };
 
-const ratingModes: Mode[] = ["hyperbullet", "bullet", "blitz", "rapid", "wolfrandom", "atomic960"];
+const ratingModes: Mode[] = [
+  "ultrabullet",
+  "hyperbullet",
+  "bullet",
+  "blitz",
+  "rapid",
+  "wolfrandom",
+  "atomic960",
+];
 const ratingLichessIcons = {
+  ultrabullet: lichessIcons.ultraBullet,
   hyperbullet: lichessIcons.ultraBullet,
   bullet: lichessIcons.bullet,
   blitz: lichessIcons.blitz,
@@ -142,6 +151,7 @@ const PlayerHoverCardContent = ({
       <div className="playerHoverCardRatings" aria-label="Atomic ratings">
         {ratingModes.map((mode) => {
           const rating = ratings.get(mode);
+          if (mode === "ultrabullet" && !rating) return null;
           const value = rating?.rating;
           const display =
             value === null || value === undefined || !Number.isFinite(Number(value))

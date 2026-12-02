@@ -134,7 +134,8 @@ The normalized archive schema uses `players` and `time_controls` as lookup table
 time-control ID. The database intentionally has no declared foreign-key constraints, so readers
 must preserve those logical joins.
 
-Archive mode IDs are `0` hyperbullet, `1` bullet, `2` blitz, `3` wolfrandom, and `4` atomic960.
+Archive mode IDs are `0` hyperbullet, `1` bullet, `2` blitz, `3` wolfrandom, `4` atomic960,
+`5` rapid, and `6` ultrabullet.
 Match source IDs are `0` lobby, `1` arena, `2` friend, `3` swiss, `4` Chess.com, and `5` PyChess.
 Ratings and RDs are stored at ten times their display value and are scaled back in
 the Netlify function. The function also expands the pipe-separated compact `matches.games` value

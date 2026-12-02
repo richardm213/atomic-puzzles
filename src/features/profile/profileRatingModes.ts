@@ -1,8 +1,32 @@
-import { type Mode, modeOptions } from "../../constants/matches";
+import {
+  atomic960Enabled,
+  createModeRecord,
+  type Mode,
+  publicModeOptions,
+} from "../../constants/matches";
 import type { RatingDisplayByMode } from "../../hooks/usePlayerProfileData";
 
-const standardModes = ["blitz", "bullet", "hyperbullet"] as const satisfies readonly Mode[];
-const replacementModes = ["rapid", "wolfrandom", "atomic960"] as const satisfies readonly Mode[];
+const mainSlotCount = 3;
+const profileRatingModes = publicModeOptions.filter(
+  (mode) => atomic960Enabled || mode !== "atomic960",
+);
+const optionalModes: readonly Mode[] = profileRatingModes.filter(
+  (mode) => mode === "rapid" || mode === "wolfrandom" || mode === "atomic960",
+);
+
+export const getProfileRatingSlotOptions = (slotIndex: number): readonly Mode[] =>
+  slotIndex < mainSlotCount ? profileRatingModes : optionalModes;
+
+const representativeClockSeconds: Record<Mode, number> = {
+  ultrabullet: 15,
+  hyperbullet: 30,
+  bullet: 60,
+  blitz: 180,
+  rapid: 600,
+  wolfrandom: 180,
+  atomic960: 180,
+};
+const minimumProfileActivity = 50 * representativeClockSeconds.blitz;
 
 export const automaticProfileRatingSlot = "auto" as const;
 export type ProfileRatingSlotPreference = Mode | typeof automaticProfileRatingSlot;
@@ -20,73 +44,77 @@ export const defaultProfileRatingSlotPreferences: ProfileRatingSlotPreferences =
   automaticProfileRatingSlot,
 ];
 
-const byGamesDescending =
-  (ratings: RatingDisplayByMode) =>
-  (a: Mode, b: Mode): number =>
-    ratings[b].gamesPlayed - ratings[a].gamesPlayed ||
-    modeOptions.indexOf(a) - modeOptions.indexOf(b);
+const isFastMode = (mode: Mode): boolean => mode === "hyperbullet" || mode === "ultrabullet";
 
-const getAutomaticProfileRatingModes = (ratings: RatingDisplayByMode): Mode[] => {
-  const visible = new Set<Mode>(standardModes.filter((mode) => ratings[mode].gamesPlayed > 0));
-  const replaceable = [...visible].sort(
-    (a, b) =>
-      ratings[a].gamesPlayed - ratings[b].gamesPlayed ||
-      standardModes.indexOf(a as (typeof standardModes)[number]) -
-        standardModes.indexOf(b as (typeof standardModes)[number]),
+const getAutomaticOrder = (modesByActivity: Mode[], activity: Record<Mode, number>): Mode[] => {
+  // On equal activity, a standard pool keeps its place over an optional pool.
+  // If a stronger optional pool displaces a tied standard pool, the earlier row goes first.
+  const standardPriority = (mode: Mode) =>
+    optionalModes.includes(mode) ? 0 : profileRatingModes.indexOf(mode) + 1;
+  const mainModes = new Set(
+    [...modesByActivity]
+      .sort((a, b) => activity[b] - activity[a] || standardPriority(b) - standardPriority(a))
+      .slice(0, mainSlotCount),
   );
-
-  [...replacementModes].sort(byGamesDescending(ratings)).forEach((mode) => {
-    if (ratings[mode].gamesPlayed <= 0) return;
-    const standardMode = replaceable[0];
-    if (visible.size < 3) {
-      visible.add(mode);
-      return;
-    }
-    if (!standardMode || ratings[mode].gamesPlayed <= ratings[standardMode].gamesPlayed) return;
-    visible.delete(standardMode);
-    visible.add(mode);
-    replaceable.shift();
-  });
-
-  const firstThree = modeOptions.filter((mode) => visible.has(mode));
-  const fourthMode = [...replacementModes]
-    .filter((mode) => ratings[mode].gamesPlayed > 0 && !visible.has(mode))
-    .sort(byGamesDescending(ratings))[0];
-
-  return fourthMode ? [...firstThree, fourthMode] : firstThree;
+  const mainRows = profileRatingModes.filter((mode) => mainModes.has(mode));
+  const remaining = modesByActivity.filter((mode) => !mainModes.has(mode));
+  const fourthMode = remaining.find((mode) => optionalModes.includes(mode));
+  return fourthMode
+    ? [...mainRows, fourthMode, ...remaining.filter((mode) => mode !== fourthMode)]
+    : [...mainRows, ...remaining];
 };
 
 /**
- * Resolve four customizable rating slots. Automatic slots preserve the standard
- * Blitz/Bullet/Hyper order, let higher-volume optional pools displace them, and
- * use the strongest remaining optional pool for the fourth row. Saved choices
- * that are unavailable for a player fall back to that player's available pools.
+ * Resolve four customizable rating slots. The regular minimum is the equivalent
+ * of 50 Blitz games at 3+0. Below-minimum modes can fill up to three slots.
+ * Hyper and Ultra qualify automatically only as the favorite by games weighted
+ * by clock length. The fourth row uses the strongest remaining optional pool.
  */
 export const getVisibleProfileRatingModes = (
   ratings: RatingDisplayByMode,
   slotPreferences: ProfileRatingSlotPreferences = defaultProfileRatingSlotPreferences,
 ): Mode[] => {
-  const automaticModes = getAutomaticProfileRatingModes(ratings);
-  const availableModes = modeOptions
+  const activity = createModeRecord(
+    (mode) => ratings[mode].gamesPlayed * representativeClockSeconds[mode],
+  );
+  const playedModes = profileRatingModes
     .filter((mode) => ratings[mode].gamesPlayed > 0)
-    .sort(byGamesDescending(ratings));
-  const selected = new Set<Mode>();
-
-  return slotPreferences.flatMap((preference, slotIndex) => {
-    const allowed: readonly Mode[] = slotIndex === 3 ? replacementModes : modeOptions;
-    const preferredMode =
-      preference !== automaticProfileRatingSlot &&
-      allowed.includes(preference) &&
-      ratings[preference].gamesPlayed > 0 &&
-      !selected.has(preference)
-        ? preference
-        : null;
-    const fallbackMode = [...automaticModes, ...availableModes].find(
-      (mode) => allowed.includes(mode) && !selected.has(mode),
+    .sort(
+      (a, b) =>
+        activity[b] - activity[a] || representativeClockSeconds[a] - representativeClockSeconds[b],
     );
-    const mode = preferredMode ?? fallbackMode;
+  const favoriteMode = playedModes[0];
+  const automaticCandidates = playedModes.filter(
+    (mode) => !isFastMode(mode) || mode === favoriteMode,
+  );
+  const meetsMinimum = (mode: Mode) => activity[mode] >= minimumProfileActivity;
+  // Reserve valid manual choices before assigning automatic slots.
+  const assignedModes = new Set<Mode>();
+  const pinnedModes = slotPreferences.map((mode, slotIndex) => {
+    if (
+      mode === automaticProfileRatingSlot ||
+      assignedModes.has(mode) ||
+      !getProfileRatingSlotOptions(slotIndex).includes(mode) ||
+      !meetsMinimum(mode)
+    )
+      return undefined;
+    assignedModes.add(mode);
+    return mode;
+  });
+
+  const automaticOrder = getAutomaticOrder(automaticCandidates.filter(meetsMinimum), activity);
+  const selected = pinnedModes.flatMap((pinnedMode, slotIndex) => {
+    if (pinnedMode) return [pinnedMode];
+    const allowed = getProfileRatingSlotOptions(slotIndex);
+    const mode = automaticOrder.find(
+      (candidate) => allowed.includes(candidate) && !assignedModes.has(candidate),
+    );
     if (!mode) return [];
-    selected.add(mode);
+    assignedModes.add(mode);
     return [mode];
   });
+
+  if (selected.length >= mainSlotCount) return selected;
+  const remainingModes = automaticCandidates.filter((mode) => !assignedModes.has(mode));
+  return [...selected, ...remainingModes.slice(0, mainSlotCount - selected.length)];
 };

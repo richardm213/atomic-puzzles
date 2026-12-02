@@ -30,7 +30,7 @@ import {
   XIANGQI_ANALYSIS_ALIAS,
   XIANGQI_ANALYSIS_PATH,
 } from "../../../shared/seo";
-import { atomic960Enabled, modeLabels, publicModeOptions } from "../../constants/matches";
+import { modeLabels, publicModeOptions } from "../../constants/matches";
 import {
   getBoardThemeColors,
   hasComplimentarySiteThemes,
@@ -41,6 +41,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import {
   automaticProfileRatingSlot,
+  getProfileRatingSlotOptions,
   type ProfileRatingSlotPreference,
 } from "../../features/profile/profileRatingModes";
 import { useNotificationInbox } from "../../hooks/useNotificationInbox";
@@ -1036,14 +1037,7 @@ export const TopNav = () => {
                   <span className="navSettingsGroupTitle">Profile ratings</span>
                   <div className="navSettingsSlotGrid">
                     {profileRatingSlots.map((preference, slotIndex) => {
-                      const options = publicModeOptions.filter(
-                        (mode) =>
-                          (atomic960Enabled || mode !== "atomic960") &&
-                          (slotIndex < 3 ||
-                            mode === "rapid" ||
-                            mode === "wolfrandom" ||
-                            mode === "atomic960"),
-                      );
+                      const options = getProfileRatingSlotOptions(slotIndex);
                       const slotNumber = slotIndex + 1;
                       return (
                         <label

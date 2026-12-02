@@ -76,7 +76,7 @@ export const findRatingDataForPlayer = (
 export const parseTimeControlParts = (
   timeControl: string | null | undefined,
 ): { initial: string; increment: string } => {
-  const match = /^(\d+)\+(\d+)$/.exec(String(timeControl ?? "").trim());
+  const match = /^(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/.exec(String(timeControl ?? "").trim());
   if (!match) return { initial: "", increment: "" };
 
   return { initial: String(Number(match[1])), increment: String(Number(match[2])) };

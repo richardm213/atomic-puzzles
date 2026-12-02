@@ -16,6 +16,9 @@ export type PlayerDirectoryRow = {
   hyperbullet_rating: number | null;
   hyperbullet_peak: number | null;
   hyperbullet_rd: number | null;
+  ultrabullet_rating?: number | null;
+  ultrabullet_peak?: number | null;
+  ultrabullet_rd?: number | null;
   bullet_rating: number | null;
   bullet_peak: number | null;
   bullet_rd: number | null;

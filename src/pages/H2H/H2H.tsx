@@ -133,6 +133,7 @@ const defaultH2HModeFilters: Record<Mode, boolean> = {
   blitz: true,
   bullet: true,
   hyperbullet: true,
+  ultrabullet: true,
   rapid: true,
   wolfrandom: true,
   atomic960: true,
@@ -182,7 +183,11 @@ const h2hModeFiltersSchema = z
     if (Array.isArray(value)) {
       return {
         ...defaultH2HModeFilters,
-        ...Object.fromEntries(modeOptions.map((mode) => [mode, value.includes(mode)])),
+        ...Object.fromEntries(
+          modeOptions
+            .filter((mode) => mode !== "ultrabullet")
+            .map((mode) => [mode, value.includes(mode)]),
+        ),
       };
     }
 

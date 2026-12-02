@@ -38,7 +38,7 @@ const SettingsControl = () => {
       <button onClick={() => setShowRatingGraphLines(!showRatingGraphLines)}>
         Toggle lines in settings
       </button>
-      {["blitz", "hyperbullet", "bullet", "rapid", "atomic960"].map((mode) => (
+      {["blitz", "hyperbullet", "ultrabullet", "bullet", "rapid", "atomic960"].map((mode) => (
         <label key={mode}>
           Settings {mode}
           <input
@@ -142,6 +142,7 @@ describe("monthly rating graph", () => {
         rows={[
           row("2026-01", "blitz"),
           row("2026-01", "hyperbullet"),
+          row("2026-01", "ultrabullet"),
           row("2026-01", "bullet"),
           row("2026-01", "rapid"),
           row("2026-01", "atomic960"),
@@ -151,6 +152,7 @@ describe("monthly rating graph", () => {
     for (const [mode, label] of [
       ["blitz", "Blitz"],
       ["hyperbullet", "Hyper"],
+      ["ultrabullet", "Ultra"],
       ["bullet", "Bullet"],
       ["rapid", "Rapid"],
       ["atomic960", "Atomic960"],
@@ -165,6 +167,7 @@ describe("monthly rating graph", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(1);
     expect(JSON.parse(window.localStorage.getItem("profile.ratingGraph.hiddenModes")!)).toEqual([
       "hyperbullet",
+      "ultrabullet",
       "bullet",
       "rapid",
       "atomic960",
@@ -172,6 +175,7 @@ describe("monthly rating graph", () => {
     unmount();
     render(<RatingChart rows={[row("2026-01")]} />);
     expect(screen.getByRole("checkbox", { name: "Settings hyperbullet" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Settings ultrabullet" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Settings bullet" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Settings rapid" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Settings atomic960" })).not.toBeChecked();

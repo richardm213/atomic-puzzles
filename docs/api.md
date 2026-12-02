@@ -102,7 +102,8 @@ keeps the existing `rows` and `total` fields and also includes navigation metada
 
 Numeric filters must be finite numbers. `pairA`/`pairB` and `ratingMin`/`ratingMax` must be supplied
 as pairs; inverted time or rating ranges are rejected rather than silently ignored. Supported match
-modes are `hyperbullet`, `bullet`, `blitz`, `wolfrandom`, and `atomic960`.
+modes are `ultrabullet`, `hyperbullet`, `bullet`, `blitz`, `rapid`, `wolfrandom`, and
+`atomic960`.
 
 ## Examples
 

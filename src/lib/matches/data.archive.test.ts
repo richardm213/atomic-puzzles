@@ -17,6 +17,7 @@ describe("loadRawMatchesByMode archive rows", () => {
       blitz: 500,
       bullet: 400,
       hyperbullet: 300,
+      ultrabullet: 450,
       rapid: 250,
       wolfrandom: 200,
       atomic960: 100,
@@ -48,9 +49,12 @@ describe("loadRawMatchesByMode archive rows", () => {
 
     const result = await loadRawMatchesByMode("all", { page: 1, pageSize: 2 });
 
-    expect(result.total).toBe(6);
-    expect(result.matches.map((match) => match.match_id)).toEqual(["blitz-match", "bullet-match"]);
-    expect(fetchMatchRowsFromArchive).toHaveBeenCalledTimes(6);
+    expect(result.total).toBe(7);
+    expect(result.matches.map((match) => match.match_id)).toEqual([
+      "blitz-match",
+      "ultrabullet-match",
+    ]);
+    expect(fetchMatchRowsFromArchive).toHaveBeenCalledTimes(7);
   });
 
   it("decodes Turso's pipe-split compact game entries and preserves nullable ratings", async () => {
@@ -88,8 +92,22 @@ describe("loadRawMatchesByMode archive rows", () => {
         players: ["alice", "bob"],
         source: "unknown",
         games: [
-          { id: "game-1", game_index: 1, winner: "white", white: "alice", black: "bob" },
-          { id: "game-2", game_index: 2, winner: "draw", white: "bob", black: "alice" },
+          {
+            id: "game-1",
+            game_index: 1,
+            winner: "white",
+            white: "alice",
+            black: "bob",
+            time_control: "3+2",
+          },
+          {
+            id: "game-2",
+            game_index: 2,
+            winner: "draw",
+            white: "bob",
+            black: "alice",
+            time_control: "3+2",
+          },
         ],
         ratings: expect.objectContaining({
           alice: {

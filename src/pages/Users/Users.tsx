@@ -40,6 +40,7 @@ type UserRow = {
   blitz: RatingCells;
   bullet: RatingCells;
   hyperbullet: RatingCells;
+  ultrabullet: RatingCells;
   rapid: RatingCells;
   atomic960: RatingCells;
   aliasCount: number;
@@ -60,6 +61,7 @@ const getUserColumns = (
     { key: "blitz", label: `Blitz ${ratingLabel}` },
     { key: "bullet", label: `Bullet ${ratingLabel}` },
     { key: "hyperbullet", label: `Hyper ${ratingLabel}` },
+    { key: "ultrabullet", label: `Ultra ${ratingLabel}` },
     { key: "rapid", label: `Rapid ${ratingLabel}` },
     ...(atomic960Enabled ? [{ key: "atomic960" as const, label: `Atomic960 ${ratingLabel}` }] : []),
     { key: "openings", label: "Openings" },
@@ -68,6 +70,7 @@ const getUserColumns = (
 };
 
 const roundToTenth = (value: unknown): number | null => {
+  if (value === null || value === undefined) return null;
   const numeric = Number(value);
   return Number.isFinite(numeric) ? Math.round(numeric * 10) / 10 : null;
 };
@@ -136,6 +139,7 @@ export const buildUserRows = (
       blitz: emptyRatingCells,
       bullet: emptyRatingCells,
       hyperbullet: emptyRatingCells,
+      ultrabullet: emptyRatingCells,
       rapid: emptyRatingCells,
       atomic960: emptyRatingCells,
       aliasCount: aliasesLookup.get(username)?.aliases?.length ?? 0,
@@ -159,17 +163,19 @@ export const buildUserRows = (
 
 export const expandPlayerDirectoryRows = (rows: PlayerDirectoryRow[]): PlayerRatingRow[] =>
   rows.flatMap((row) =>
-    (["blitz", "bullet", "hyperbullet", "rapid", "atomic960"] as const).map((mode) => ({
-      username: row.username,
-      tc: mode,
-      rating: row[`${mode}_rating`],
-      peak: row[`${mode}_peak`],
-      rd: row[`${mode}_rd`],
-      peak_date: null,
-      games: null,
-      rank: null,
-      top20_wins: null,
-    })),
+    (["blitz", "bullet", "hyperbullet", "ultrabullet", "rapid", "atomic960"] as const).map(
+      (mode) => ({
+        username: row.username,
+        tc: mode,
+        rating: row[`${mode}_rating`] ?? null,
+        peak: row[`${mode}_peak`] ?? null,
+        rd: row[`${mode}_rd`] ?? null,
+        peak_date: null,
+        games: null,
+        rank: null,
+        top20_wins: null,
+      }),
+    ),
   );
 
 const UsersTablePage = () => {
@@ -374,6 +380,7 @@ const UsersTablePage = () => {
                   <td>{row.blitz[ratingDisplayMode].display}</td>
                   <td>{row.bullet[ratingDisplayMode].display}</td>
                   <td>{row.hyperbullet[ratingDisplayMode].display}</td>
+                  <td>{row.ultrabullet[ratingDisplayMode].display}</td>
                   <td>{row.rapid[ratingDisplayMode].display}</td>
                   {atomic960Enabled ? <td>{row.atomic960[ratingDisplayMode].display}</td> : null}
                   <td>

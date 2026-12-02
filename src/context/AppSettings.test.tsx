@@ -255,11 +255,11 @@ describe("AppSettings", () => {
 
   it("restores customized profile rating slots without changing the other slots", () => {
     const first = renderSettings();
-    act(() => first.result.current.setProfileRatingSlots(["rapid", "auto", "auto", "auto"]));
+    act(() => first.result.current.setProfileRatingSlots(["ultrabullet", "auto", "auto", "auto"]));
     first.unmount();
 
     expect(renderSettings().result.current.profileRatingSlots).toEqual([
-      "rapid",
+      "ultrabullet",
       "auto",
       "auto",
       "auto",
