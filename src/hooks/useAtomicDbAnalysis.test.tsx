@@ -412,13 +412,15 @@ describe("useAtomicDbAnalysis", () => {
     const { result } = renderHook(() => useAtomicDbAnalysis(fen, { lineCount: 5 }));
     await waitFor(() => expect(result.current.result?.position?.bestMove).toBe("d2d4"));
     expect(analyzeWithEngineMock).toHaveBeenCalledTimes(2);
-    expect(analyzeWithEngineMock.mock.calls[1]?.[5]?.searchMoves).toEqual(["e2e4", "g1f3", "a2a3"]);
+    expect(new Set(analyzeWithEngineMock.mock.calls[1]?.[5]?.searchMoves)).toEqual(
+      new Set(["e2e4", "g1f3", "a2a3"]),
+    );
     expect(result.current.result?.position?.moves).toMatchObject([
       { uci: "d2d4", mate: 5, origin: "engine" },
       { uci: "e2e4", mate: 8 },
-      { uci: "g1f3", mate: -3 },
       { uci: "a2a3", score: 4_000, mate: null },
       { uci: "c2c4", score: 3_999, mate: null },
+      { uci: "g1f3", mate: -3 },
     ]);
     expect(result.current.principalVariations.g1f3).toEqual(["g1f3", "d7d5"]);
   });
@@ -668,10 +670,48 @@ describe("useAtomicDbAnalysis", () => {
     expect(result.current.source).toBe("mixed");
     expect(result.current.engine).toBe("atomic-stockfish");
     expect(result.current.result?.position?.moves).toEqual([
-      expect.objectContaining({ uci: "e2e4", score: -10_000 }),
       expect.objectContaining({ uci: "d2d4", origin: "engine", score: -850 }),
+      expect.objectContaining({ uci: "e2e4", score: -10_000 }),
     ]);
     expect(result.current.principalVariations.e2e4).toEqual(["e2e4", "c7c5"]);
+  });
+
+  it("ranks confirmed mates above centipawn moves when the sources are mixed", async () => {
+    const fen = "r1bqBbnr/1p2p2p/3pk1p1/8/4P3/8/PPPP1PPP/R1B1K2R w KQ - 4 11";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        bundleResponse({
+          best_move: "d2d4",
+          score: 10_000,
+          moves: [
+            { uci: "d2d4", mate: 9 },
+            { uci: "e4e5", score: 10_000 },
+            { uci: "f2f4", score: 1286 },
+          ],
+        }),
+      ),
+    );
+    analyzeWithEngineMock
+      .mockResolvedValueOnce([
+        { move: "e8d7", scoreType: "mate", score: 8, multipv: 1 },
+        { move: "e8f7", scoreType: "mate", score: 10, multipv: 2 },
+      ])
+      .mockResolvedValueOnce([{ move: "d2d4", scoreType: "mate", score: 5, multipv: 1 }])
+      .mockResolvedValueOnce([{ move: "e4e5", scoreType: "mate", score: 6, multipv: 1 }]);
+
+    const { result } = renderHook(() =>
+      useAtomicDbAnalysis(fen, { debounceMs: 0, fallbackToEngine: true, lineCount: 5 }),
+    );
+    await waitFor(() =>
+      expect(result.current.result?.position?.moves).toMatchObject([
+        { uci: "d2d4", mate: 5 },
+        { uci: "e4e5", mate: 6 },
+        { uci: "e8d7", mate: 8 },
+        { uci: "e8f7", mate: 10 },
+        { uci: "f2f4", score: 1286 },
+      ]),
+    );
   });
 
   it("replaces unknown non-mating AtomicDB rows with Atomic-Stockfish evaluations", async () => {

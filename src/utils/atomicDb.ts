@@ -258,7 +258,6 @@ export const parseAtomicDbResponse = (value: unknown): AtomicDbPosition => {
     score: nullableNumber(response.score),
     point: nullableNumber(response.point),
     bestMove,
-    // AtomicDB ranks moves for the player to move. Preserve that order, including ties.
     moves,
   };
 };
@@ -418,6 +417,22 @@ export const getAtomicDbMoveEvaluation = (move: AtomicDbMove, fen: string): Atom
     outcome: move.outcome,
     turn: turnFromFen(fen),
   });
+
+export const rankAtomicDbMoves = (fen: string, moves: AtomicDbMove[]): AtomicDbMove[] => {
+  const perspective = turnFromFen(fen) === "white" ? 1 : -1;
+  return moves
+    .map((move) => {
+      const evaluation = getAtomicDbMoveEvaluation(move, fen);
+      if (evaluation.type === "unknown") return { move, rank: -Infinity };
+      const score = evaluation.value * perspective;
+      // A forced win beats any centipawn score. When losing, prefer the longest defense.
+      const rank =
+        evaluation.type === "mate" ? Math.sign(score) * Number.MAX_SAFE_INTEGER - score : score;
+      return { move, rank };
+    })
+    .sort((left, right) => right.rank - left.rank)
+    .map(({ move }) => move);
+};
 
 export const getAtomicDbPositionEvaluation = (
   position: AtomicDbPosition | null,

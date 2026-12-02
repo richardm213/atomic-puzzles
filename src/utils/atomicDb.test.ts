@@ -7,12 +7,39 @@ import {
   getAtomicDbMoveEvaluation,
   getAtomicDbPositionEvaluation,
   parseAtomicDbResponse,
+  rankAtomicDbMoves,
 } from "./atomicDb";
 
 const WHITE_TO_MOVE = "8/8/8/8/8/8/8/K6k w - - 0 1";
 const BLACK_TO_MOVE = "8/8/8/8/8/8/8/K6k b - - 0 1";
 
 describe("AtomicDB client", () => {
+  it("ranks Black's fastest wins and longest defenses from Black's perspective", () => {
+    const { moves } = parseAtomicDbResponse({
+      moves: [
+        { uci: "h8h7", mate: -3 },
+        { uci: "h8g8", score: -400 },
+        { uci: "h8g7", mate: 6 },
+        { uci: "h7h6" },
+        { uci: "h7g6", mate: 2 },
+        { uci: "h7g7", mate: -8 },
+        { uci: "h7h8", score: 200 },
+        { uci: "h7g8", mate: 2 },
+      ],
+    });
+
+    expect(rankAtomicDbMoves(BLACK_TO_MOVE, moves).map(({ uci }) => uci)).toEqual([
+      "h7g6",
+      "h7g8",
+      "h8g7",
+      "h7h8",
+      "h8g8",
+      "h7g7",
+      "h8h7",
+      "h7h6",
+    ]);
+  });
+
   it("parses valid fields and preserves the server's ranked move order", () => {
     const result = parseAtomicDbResponse({
       key: "position-key",

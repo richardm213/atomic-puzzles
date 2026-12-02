@@ -9,6 +9,7 @@ import {
   type AtomicDbPosition,
   getAtomicDbMoveEvaluation,
   getAtomicDbPositionEvaluation,
+  rankAtomicDbMoves,
 } from "../../utils/atomicDb";
 import { analyzeFairyStockfishPosition, type EngineCandidate } from "../practice/fairyStockfish";
 import { DEFAULT_LOCAL_ANALYSIS_ENGINE } from "../practice/localAnalysisEngine";
@@ -35,16 +36,17 @@ const engineMove = (candidate: EngineCandidate): AtomicDbPosition["moves"][numbe
   searchDepth: candidate.depth ?? null,
 });
 
-const enginePosition = (candidates: EngineCandidate[]): AtomicDbPosition => {
-  const best = candidates[0] ?? null;
+const enginePosition = (fen: string, candidates: EngineCandidate[]): AtomicDbPosition => {
+  const moves = rankAtomicDbMoves(fen, candidates.map(engineMove));
+  const best = moves[0];
   return {
     key: null,
     outcome: "UNKNOWN",
     closure: null,
-    score: best?.scoreType === "cp" ? best.score : null,
+    score: best?.score ?? null,
     point: null,
-    bestMove: best?.move ?? null,
-    moves: candidates.map(engineMove),
+    bestMove: best?.uci ?? null,
+    moves,
   };
 };
 
@@ -102,8 +104,11 @@ export const verifyAtomicDbMates = async (
   // A position score needs an unrestricted search. A candidate score needs that exact root.
   const best = verifyPosition ? (await search(1)).find(isMate) : undefined;
   const bestKey = best ? root(best.move) : null;
-  const preferLocalBest = best && bestKey && improves(positionEvaluation, best);
-  const movesToCheck = preferLocalBest && lineCount === 1 ? [] : mateSearchMoves;
+  const promoted =
+    best && bestKey && improves(positionEvaluation, best)
+      ? { key: bestKey, candidate: best }
+      : null;
+  const movesToCheck = promoted && lineCount === 1 ? [] : mateSearchMoves;
   const roots = new Set(
     movesToCheck.flatMap(({ uci }) => {
       const key = root(uci);
@@ -127,34 +132,27 @@ export const verifyAtomicDbMates = async (
     return { ...engineMove(candidate), uci };
   };
   const moves = position.moves.map((move) => {
-    const mate = mates.get(root(move.uci) ?? "");
-    return mate && improves(getAtomicDbMoveEvaluation(move, fen), mate)
+    const key = root(move.uci);
+    const mate = key ? mates.get(key) : undefined;
+    return mate && (key === promoted?.key || improves(getAtomicDbMoveEvaluation(move, fen), mate))
       ? withMate(move.uci, mate)
       : move;
   });
   let bestMove = position.bestMove;
-  if (preferLocalBest && best && bestKey) {
-    const index = moves.findIndex(({ uci }) => root(uci) === bestKey);
-    const existing = index >= 0 ? moves.splice(index, 1)[0] : undefined;
-    const verified =
-      existing?.origin === "engine" && existing.mate === best.score
-        ? existing
-        : withMate(existing?.uci ?? bestKey, best);
-    moves.unshift(verified);
-    bestMove = verified.uci;
+  if (promoted) {
+    const existing = moves.find(({ uci }) => root(uci) === promoted.key);
+    if (!existing) moves.push(withMate(promoted.key, promoted.candidate));
+    bestMove = existing?.uci ?? promoted.key;
   }
   if (mateLines === lines) return analysis;
   return {
     position: {
       ...position,
       bestMove,
-      moves,
+      moves: rankAtomicDbMoves(fen, moves),
       mate:
-        preferLocalBest && best
-          ? best.score
-          : positionEvaluation.type === "mate"
-            ? positionEvaluation.value * perspective
-            : null,
+        promoted?.candidate.score ??
+        (positionEvaluation.type === "mate" ? positionEvaluation.value * perspective : null),
     },
     lines: mateLines,
   };
@@ -296,7 +294,7 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
     }
     const bestMove = position.bestMove && (aliases.get(position.bestMove) ?? position.bestMove);
     return {
-      position: withMoves({ ...position, bestMove }, [...moves.values()]),
+      position: withMoves({ ...position, bestMove }, rankAtomicDbMoves(fen, [...moves.values()])),
       lines: normalizedLines,
     };
   };
@@ -309,10 +307,13 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
       for (const move of retained) unique.delete(rootMoveKey(move.uci));
       position = withMoves(
         database.position,
-        [...retained, ...Array.from(unique.values(), engineMove)].slice(0, lineCount),
+        rankAtomicDbMoves(fen, [...retained, ...Array.from(unique.values(), engineMove)]).slice(
+          0,
+          lineCount,
+        ),
       );
     } else {
-      position = enginePosition([...unique.values()].slice(0, lineCount));
+      position = enginePosition(fen, [...unique.values()].slice(0, lineCount));
     }
     const lines = linesForMoves(position.moves, database?.lines ?? {}, engineLinesFor(candidates));
     for (const move of position.moves.slice(0, lineCount)) {
