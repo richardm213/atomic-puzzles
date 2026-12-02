@@ -72,7 +72,7 @@ export const updateCachedCoinBalanceByDelta = (
 ): void => {
   if (!Number.isFinite(delta) || delta === 0) return;
   queryClient.setQueryData<CoinSummary>(coinQueryKeys.summary(username), (current) =>
-    current ? { ...current, balance: Math.max(0, current.balance + delta) } : current,
+    current ? { ...current, balance: current.balance + delta } : current,
   );
 };
 

@@ -10,6 +10,7 @@ import {
 describe("coin display", () => {
   it("shows balances as whole coins and deductions to the nearest tenth", () => {
     expect(displayedCoinBalance(1234.99)).toBe(1234);
+    expect(displayedCoinBalance(-0.25)).toBe(-1);
     expect(displayedCoinBalance(Number.NaN)).toBe(0);
     expect(displayedCoinDeduction(-1.26)).toBe(-1.3);
     expect(displayedCoinDeduction(-0.04)).toBe(0);

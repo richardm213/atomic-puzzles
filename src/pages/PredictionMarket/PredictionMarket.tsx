@@ -44,6 +44,7 @@ import {
   isPredictionPrice,
   isPredictionTradingOpen,
   placePredictionOrder,
+  PREDICTION_NEGATIVE_BALANCE_MESSAGE,
   PREDICTION_ORDER_NET_WORTH_MESSAGE,
   type PredictionMarketDefinition,
   type PredictionMarketId,
@@ -160,6 +161,8 @@ export const PredictionMarketPage = () => {
     sellQuote,
   } = quotePredictionOrder(marketState?.book[outcome], side, price, validQuantity ? quantity : 0);
   const marketOpen = isPredictionTradingOpen(marketState?.market, currentTime);
+  const negativeBalance = isAuthenticated && (coinSummary?.balance ?? 0) < 0;
+  const bettingBlocked = negativeBalance && side === "buy";
   const exceedsNetWorth =
     isAuthenticated &&
     validPrice &&
@@ -250,6 +253,7 @@ export const PredictionMarketPage = () => {
     isAuthenticated &&
     validPrice &&
     validQuantity &&
+    !bettingBlocked &&
     !exceedsNetWorth &&
     hasSellInventory &&
     marketOpen &&
@@ -379,7 +383,9 @@ export const PredictionMarketPage = () => {
               {predictionOrderRestrictionMessage(orderRestriction, marketGroup?.id)}
             </InlineState>
           ) : null}
-          {exceedsNetWorth ? (
+          {bettingBlocked ? (
+            <InlineState kind="error">{PREDICTION_NEGATIVE_BALANCE_MESSAGE}</InlineState>
+          ) : exceedsNetWorth ? (
             <InlineState kind="error">{PREDICTION_ORDER_NET_WORTH_MESSAGE}</InlineState>
           ) : null}
           {placeMutation.error ? (
@@ -387,7 +393,10 @@ export const PredictionMarketPage = () => {
               {getErrorMessage(placeMutation.error, "Unable to place this order.")}
               <button
                 type="button"
-                disabled={placeMutation.variables?.username !== username}
+                disabled={
+                  placeMutation.variables?.username !== username ||
+                  (negativeBalance && placeMutation.variables?.side === "buy")
+                }
                 onClick={() => {
                   if (placeMutation.variables) placeMutation.mutate(placeMutation.variables);
                 }}

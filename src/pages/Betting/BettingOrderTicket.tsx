@@ -10,6 +10,7 @@ import {
   isPredictionPrice,
   isPredictionTradingOpen,
   MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_NEGATIVE_BALANCE_MESSAGE,
   PREDICTION_ORDER_NET_WORTH_MESSAGE,
   predictionOrderExceedsNetWorth,
   predictionOutcomeCountryCode,
@@ -91,7 +92,9 @@ export const BettingOrderTicket = ({
   const fee = predictionTakerFee(quote.fillCostCoins);
   const cost = quote.fillCostCoins + fee;
   const fills = validPayout && quote.restingQuantity === 0;
-  const insufficientBalance = isAuthenticated && cost > balance;
+  const negativeBalance = isAuthenticated && balance < 0;
+  const bettingBlocked = negativeBalance && (sportsbook || side === "buy");
+  const insufficientBalance = isAuthenticated && !negativeBalance && cost > balance;
   const exceedsNetWorth =
     isAuthenticated &&
     validPrice &&
@@ -103,6 +106,7 @@ export const BettingOrderTicket = ({
     isAuthenticated &&
     open &&
     validPrice &&
+    !bettingBlocked &&
     !exceedsNetWorth &&
     !restriction &&
     !mutation.isPending &&
@@ -125,7 +129,11 @@ export const BettingOrderTicket = ({
   };
 
   const originalOrder = mutation.variables;
-  const canRetry = isAuthenticated && !mutation.isPending && originalOrder?.username === username;
+  const canRetry =
+    isAuthenticated &&
+    !mutation.isPending &&
+    originalOrder?.username === username &&
+    (!negativeBalance || originalOrder.side === "sell");
   const submitLabel = sportsbook
     ? fills
       ? `Place bet · ${formatCoinValue(cost)} coins`
@@ -312,7 +320,9 @@ export const BettingOrderTicket = ({
                 {predictionOrderRestrictionMessage(restriction, group.id)}
               </InlineState>
             ) : null}
-            {exceedsNetWorth ? (
+            {bettingBlocked ? (
+              <InlineState kind="error">{PREDICTION_NEGATIVE_BALANCE_MESSAGE}</InlineState>
+            ) : exceedsNetWorth ? (
               <InlineState kind="error">{PREDICTION_ORDER_NET_WORTH_MESSAGE}</InlineState>
             ) : null}
             {successMessage ? <InlineState kind="success">{successMessage}</InlineState> : null}

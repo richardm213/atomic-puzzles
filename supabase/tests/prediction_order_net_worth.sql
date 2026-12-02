@@ -58,6 +58,35 @@ begin
     or exists (select 1 from public.prediction_order_requests r where r.username = trader) then
     raise exception 'A rejected order or amendment changed the order book or request receipts';
   end if;
+
+  -- Positive net worth from holdings cannot fund a bet while the wallet is negative.
+  perform public.post_coin_transaction(trader,
+    -(select balance from public.coin_accounts where username = trader) - 0.25,
+    'puzzle_attempted', trader || ':puzzle-penalty', '{}', now(), true);
+  if (select balance from public.coin_accounts where username = trader) <> -0.25 then
+    raise exception 'The puzzle penalty did not take the wallet below zero';
+  end if;
+  begin
+    perform public.place_prediction_order_once(trader, request_id, quote_market, 'yes', 'buy', 50, 1);
+    raise exception 'A negative wallet placed a bid';
+  exception when sqlstate 'P0CB1' then null;
+  end;
+  begin
+    perform public.amend_prediction_order(trader, quote_market, valid_order_id, 50, 1);
+    raise exception 'A negative wallet replaced a bid';
+  exception when sqlstate 'P0CB1' then null;
+  end;
+  if not exists (select 1 from public.prediction_orders where id = valid_order_id and status = 'open') then
+    raise exception 'Rejected amendment cancelled the original bid';
+  end if;
+
+  perform public.place_prediction_order(maker, quote_market, 'no', 'buy', 50, 1);
+  if exists (select 1 from public.prediction_fills where market_id = quote_market)
+    or (select balance from public.coin_accounts where username = trader) <> -0.25 then
+    raise exception 'A resting bid filled from a negative wallet';
+  end if;
+  perform public.apply_coin_transaction(trader, 1.25, 'daily_bonus', trader || ':debt-repayment');
+  perform public.place_prediction_order_once(trader, request_id, quote_market, 'yes', 'buy', 10, 1);
 end;
 $$;
 

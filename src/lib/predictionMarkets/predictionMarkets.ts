@@ -18,6 +18,7 @@ export type {
 export {
   isPredictionOrderQuantity,
   MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_NEGATIVE_BALANCE_MESSAGE,
   PREDICTION_ORDER_NET_WORTH_MESSAGE,
   predictionOrderExceedsNetWorth,
   predictionOutcomes,

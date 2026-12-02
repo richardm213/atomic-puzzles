@@ -24,8 +24,7 @@ begin
   jsonb_build_object('auditVersion','prediction-accounting-v1','marketId',fixture_market,'expectedCash',0,'previousCash',10));
  if (select balance from public.coin_accounts where username=debtor)<>-5 then raise exception 'Correction was not idempotent'; end if;
  perform public.apply_coin_transaction(debtor,2,'daily_bonus',fixture_market||':debt-credit');
- if public.post_coin_transaction(debtor,-5,'puzzle_attempted',fixture_market||':capped','{}',now(),true)<>0
- or (select balance from public.coin_accounts where username=debtor)<>-3 then raise exception 'Debt repayment/capped debit failed'; end if;
+ if (select balance from public.coin_accounts where username=debtor)<>-3 then raise exception 'Debt repayment failed'; end if;
  rejected:=false;
  begin perform public.apply_coin_transaction(debtor,-1,'prediction_trade_fee',fixture_market||':forbidden');exception when others then rejected:=true;end;
  if not rejected then raise exception 'Ordinary spending created debt'; end if;

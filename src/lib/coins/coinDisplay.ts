@@ -5,7 +5,7 @@ export const coinNetWorth = (
 ): number | undefined => (summary ? summary.balance + (summary.inBets ?? 0) : undefined);
 
 export const displayedCoinBalance = (value: number): number =>
-  Math.max(0, Math.floor(normalizedCoinValue(value)));
+  Math.floor(normalizedCoinValue(value));
 
 export const displayedCoinDeduction = (value: number): number => {
   const rounded = Math.round(Math.abs(Math.min(0, normalizedCoinValue(value))) * 10) / 10;

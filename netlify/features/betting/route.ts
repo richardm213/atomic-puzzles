@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   MAX_PREDICTION_ORDER_QUANTITY,
+  PREDICTION_NEGATIVE_BALANCE_MESSAGE,
   PREDICTION_ORDER_NET_WORTH_MESSAGE,
 } from "../../../shared/domain/betting";
 import { isPublicBettor, privateBettorUsernames } from "../../../shared/domain/bettorProfile";
@@ -372,6 +373,9 @@ const loadPredictionMarketStates = async (
   });
 };
 
+const negativeBalanceError = () =>
+  new HttpError(409, PREDICTION_NEGATIVE_BALANCE_MESSAGE, {}, "order_rejected");
+
 const orderNetWorthError = () =>
   new HttpError(409, PREDICTION_ORDER_NET_WORTH_MESSAGE, {}, "order_rejected");
 
@@ -575,6 +579,7 @@ export const bettingRoute = async (event: FunctionEvent) => {
       p_quantity: input.quantity,
     });
     if (error) {
+      if (error.code === "P0CB1") throw negativeBalanceError();
       if (error.code === "P0NW1") throw orderNetWorthError();
       if (/request ID.*different parameters/i.test(error.message))
         throw new HttpError(
@@ -664,6 +669,7 @@ export const bettingRoute = async (event: FunctionEvent) => {
       p_quantity: input.quantity,
     });
     if (error) {
+      if (error.code === "P0CB1") throw negativeBalanceError();
       if (error.code === "P0NW1") throw orderNetWorthError();
       if (/not found/i.test(error.message))
         throw new HttpError(404, "That open order was not found.");

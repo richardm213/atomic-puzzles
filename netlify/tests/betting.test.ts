@@ -674,16 +674,15 @@ describe("betting function", () => {
       expect(JSON.parse(rejected.body).code).toBe(expectedCode);
     }
     for (const body of [order, { ...order, action: "amendExchangeOrder", orderId: 41 }]) {
-      rpc.mockResolvedValueOnce({
-        data: null,
-        error: { code: "P0NW1", message: "Order too large" },
-      });
-      const rejected = await handler({ ...orderRequest, body: JSON.stringify(body) });
-      expect(rejected.statusCode).toBe(409);
-      expect(JSON.parse(rejected.body)).toMatchObject({
-        code: "order_rejected",
-        error: "This order is larger than your current net worth.",
-      });
+      for (const [code, message] of [
+        ["P0NW1", "This order is larger than your current net worth."],
+        ["P0CB1", "You can’t place a bet while your coin balance is negative."],
+      ]) {
+        rpc.mockResolvedValueOnce({ data: null, error: { code, message: "Rejected by database" } });
+        const rejected = await handler({ ...orderRequest, body: JSON.stringify(body) });
+        expect(rejected.statusCode).toBe(409);
+        expect(JSON.parse(rejected.body)).toMatchObject({ code: "order_rejected", error: message });
+      }
     }
   });
 });

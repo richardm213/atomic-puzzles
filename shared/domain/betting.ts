@@ -1,4 +1,6 @@
 export const MAX_PREDICTION_ORDER_QUANTITY = 100_000;
+export const PREDICTION_NEGATIVE_BALANCE_MESSAGE =
+  "You can’t place a bet while your coin balance is negative.";
 export const PREDICTION_ORDER_NET_WORTH_MESSAGE =
   "This order is larger than your current net worth.";
 
