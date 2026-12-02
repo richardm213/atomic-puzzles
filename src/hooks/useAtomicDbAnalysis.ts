@@ -314,7 +314,7 @@ export const useAtomicDbAnalysis = (
               publishSupplement(progress, analysis),
             ).catch(() => analysis);
         publishSupplement(extended, analysis);
-        const verified = await verifyAtomicDbMates(fen, extended, controller.signal, true);
+        const verified = await verifyAtomicDbMates(fen, extended, controller.signal, lineCount);
         publishSupplement(verified, extended);
       })().catch(() => undefined);
     };

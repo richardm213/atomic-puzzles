@@ -19,7 +19,9 @@ type PositionAnalysis = { position: AtomicDbPosition; lines: AnalysisLines };
 const MATE_SEARCH_THRESHOLD_CP = 4_000;
 
 const needsMateSearch = (evaluation: AtomicDbEvaluation): boolean =>
-  evaluation.type === "centipawns" && Math.abs(evaluation.value) >= MATE_SEARCH_THRESHOLD_CP;
+  evaluation.type === "mate"
+    ? Math.abs(evaluation.value) > 1
+    : evaluation.type === "centipawns" && Math.abs(evaluation.value) >= MATE_SEARCH_THRESHOLD_CP;
 
 const engineMove = (candidate: EngineCandidate): AtomicDbPosition["moves"][number] => ({
   uci: candidate.move,
@@ -61,19 +63,28 @@ export const verifyAtomicDbMates = async (
   fen: string,
   analysis: PositionAnalysis,
   signal: AbortSignal,
-  verifyMoves = false,
+  lineCount: number,
 ): Promise<PositionAnalysis> => {
   const { position, lines } = analysis;
   const positionEvaluation = getAtomicDbPositionEvaluation(position, fen);
   const verifyPosition = needsMateSearch(positionEvaluation);
-  const extremeMoves = verifyMoves
-    ? position.moves.filter((move) => needsMateSearch(getAtomicDbMoveEvaluation(move, fen)))
-    : [];
-  if (!verifyPosition && !extremeMoves.length) return analysis;
+  const mateSearchMoves = analyzedAtomicDbMoves(fen, position)
+    .slice(0, lineCount)
+    .filter((move) => needsMateSearch(getAtomicDbMoveEvaluation(move, fen)));
+  if (!verifyPosition && !mateSearchMoves.length) return analysis;
 
   const board = positionForAnalysis(fen);
   if (!board || board.isEnd() || signal.aborted) return analysis;
   const root = (uci: string) => canonicalAtomicMoveUci(board, uci);
+  const perspective = board.turn === "white" ? 1 : -1;
+  const improves = (current: AtomicDbEvaluation, local: EngineCandidate) => {
+    if (current.type !== "mate") return true;
+    const currentMate = current.value * perspective;
+    return (
+      Math.sign(local.score) === Math.sign(currentMate) &&
+      Math.abs(local.score) < Math.abs(currentMate)
+    );
+  };
   const isMate = (candidate: EngineCandidate): boolean =>
     candidate.scoreType === "mate" &&
     Number.isSafeInteger(candidate.score) &&
@@ -91,8 +102,10 @@ export const verifyAtomicDbMates = async (
   // A position score needs an unrestricted search. A candidate score needs that exact root.
   const best = verifyPosition ? (await search(1)).find(isMate) : undefined;
   const bestKey = best ? root(best.move) : null;
+  const preferLocalBest = best && bestKey && improves(positionEvaluation, best);
+  const movesToCheck = preferLocalBest && lineCount === 1 ? [] : mateSearchMoves;
   const roots = new Set(
-    extremeMoves.flatMap(({ uci }) => {
+    movesToCheck.flatMap(({ uci }) => {
       const key = root(uci);
       return key && key !== bestKey ? [key] : [];
     }),
@@ -107,28 +120,41 @@ export const verifyAtomicDbMates = async (
   if (best && bestKey) mates.set(bestKey, best);
   if (signal.aborted || !mates.size) return analysis;
 
-  const mateLines = { ...lines };
+  let mateLines = lines;
   const withMate = (uci: string, candidate: EngineCandidate) => {
+    if (mateLines === lines) mateLines = { ...lines };
     mateLines[uci] = [uci, ...(candidate.principalVariation?.slice(1) ?? [])];
     return { ...engineMove(candidate), uci };
   };
   const moves = position.moves.map((move) => {
     const mate = mates.get(root(move.uci) ?? "");
-    return mate ? withMate(move.uci, mate) : move;
+    return mate && improves(getAtomicDbMoveEvaluation(move, fen), mate)
+      ? withMate(move.uci, mate)
+      : move;
   });
   let bestMove = position.bestMove;
-  if (best && bestKey) {
+  if (preferLocalBest && best && bestKey) {
     const index = moves.findIndex(({ uci }) => root(uci) === bestKey);
-    const verified = index >= 0 ? moves.splice(index, 1)[0]! : withMate(bestKey, best);
+    const existing = index >= 0 ? moves.splice(index, 1)[0] : undefined;
+    const verified =
+      existing?.origin === "engine" && existing.mate === best.score
+        ? existing
+        : withMate(existing?.uci ?? bestKey, best);
     moves.unshift(verified);
     bestMove = verified.uci;
   }
+  if (mateLines === lines) return analysis;
   return {
     position: {
       ...position,
       bestMove,
       moves,
-      ...(positionEvaluation.type === "mate" ? {} : { mate: best && bestKey ? best.score : null }),
+      mate:
+        preferLocalBest && best
+          ? best.score
+          : positionEvaluation.type === "mate"
+            ? positionEvaluation.value * perspective
+            : null,
     },
     lines: mateLines,
   };
@@ -291,7 +317,7 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
     const lines = linesForMoves(position.moves, database?.lines ?? {}, engineLinesFor(candidates));
     for (const move of position.moves.slice(0, lineCount)) {
       const verifiedLine = database?.lines[move.uci];
-      if (verifiedLine && move.origin === "engine" && move.mate !== null) {
+      if (verifiedLine && getAtomicDbMoveEvaluation(move, fen).type === "mate") {
         lines[move.uci] = verifiedLine.slice(0, plyCount);
       }
     }

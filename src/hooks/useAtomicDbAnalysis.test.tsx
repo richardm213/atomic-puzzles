@@ -446,6 +446,72 @@ describe("useAtomicDbAnalysis", () => {
     });
   });
 
+  it.each([
+    { fullMove: 905, localMove: "d7d5", localMate: 2, useLocal: true },
+    { fullMove: 906, localMove: "e7e5", localMate: 4, useLocal: false },
+    { fullMove: 907, localMove: "e7e5", localMate: 5, useLocal: false },
+    { fullMove: 908, localMove: "e7e5", localMate: -2, useLocal: false },
+  ])(
+    "only prefers a strictly shorter mate for the same winner ($fullMove)",
+    async ({ fullMove, localMove, localMate, useLocal }) => {
+      const fen = `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 ${fullMove}`;
+      const databaseLine = ["e7e5", "g1f3", "b8c6", "f1c4", "g8f6"];
+      const localLine = [localMove, "d2d3", "b8c6"];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          bundleResponse(
+            {
+              status: "BLACK_WIN",
+              closure: "MATE_PV",
+              score: 10_000,
+              point: useLocal ? 9_996 : null,
+              best_move: "e7e5",
+              moves: [{ uci: "e7e5", score: 9_996 }],
+            },
+            { e7e5: databaseLine },
+          ),
+        ),
+      );
+      let finishSearch: (
+        candidates: Awaited<ReturnType<typeof analyzeFairyStockfishPosition>>,
+      ) => void = () => {};
+      analyzeWithEngineMock
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishSearch = resolve;
+          }),
+        )
+        .mockResolvedValue([]);
+      const { result } = renderHook(() => useAtomicDbAnalysis(fen, { lineCount: 1 }));
+      await waitFor(() => expect(analyzeWithEngineMock).toHaveBeenCalled());
+      expect(result.current.principalVariations.e7e5).toEqual(databaseLine);
+
+      await act(async () => {
+        finishSearch([
+          {
+            move: localMove,
+            scoreType: "mate",
+            score: localMate,
+            multipv: 1,
+            principalVariation: localLine,
+          },
+        ]);
+      });
+
+      const bestMove = useLocal ? localMove : "e7e5";
+      expect(result.current.result?.position?.bestMove).toBe(bestMove);
+      expect(getAtomicDbPositionEvaluation(result.current.result?.position ?? null, fen)).toEqual({
+        type: "mate",
+        value: useLocal ? -localMate : -4,
+      });
+      expect(result.current.principalVariations[bestMove]).toEqual(
+        useLocal ? localLine : databaseLine,
+      );
+      expect(result.current.source).toBe(useLocal ? "mixed" : "atomicdb");
+    },
+  );
+
   it("uses Stockfish after two seconds and discards its search when AtomicDB wins or the board changes", async () => {
     vi.useFakeTimers();
     const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 625";
@@ -536,27 +602,30 @@ describe("useAtomicDbAnalysis", () => {
     expect(result.current.result?.position?.moves[1]?.score).toBe(82);
   });
 
-  it("fills and extends an AtomicDB mate row that has missing evaluations", async () => {
+  it("fills missing evaluations without replacing a faster AtomicDB mate continuation", async () => {
     const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        bundleResponse({
-          key: "partially-analyzed-position",
-          status: "BLACK_WIN",
-          score: -10_000,
-          best_move: "e2e4",
-          moves: [
-            {
-              uci: "e2e4",
-              status: "BLACK_WIN",
-              closure: "MATE_PV",
-              score: -10_000,
-              point: -9_993,
-            },
-            { uci: "d2d4", status: "UNKNOWN" },
-          ],
-        }),
+        bundleResponse(
+          {
+            key: "partially-analyzed-position",
+            status: "BLACK_WIN",
+            score: -10_000,
+            best_move: "e2e4",
+            moves: [
+              {
+                uci: "e2e4",
+                status: "BLACK_WIN",
+                closure: "MATE_PV",
+                score: -10_000,
+                point: -9_993,
+              },
+              { uci: "d2d4", status: "UNKNOWN" },
+            ],
+          },
+          { e2e4: ["e2e4", "c7c5"] },
+        ),
       ),
     );
     analyzeWithEngineMock.mockResolvedValue([
@@ -564,9 +633,9 @@ describe("useAtomicDbAnalysis", () => {
         move: "e2e4",
         multipv: 1,
         scoreType: "mate",
-        score: -4,
+        score: -8,
         depth: 20,
-        principalVariation: ["e2e4", "e7e5"],
+        principalVariation: ["e2e4", "e7e5", "g1f3"],
       },
       {
         move: "d2d4",
@@ -583,7 +652,7 @@ describe("useAtomicDbAnalysis", () => {
         debounceMs: 0,
         fallbackToEngine: true,
         lineCount: 2,
-        plyCount: 2,
+        plyCount: 3,
       }),
     );
 
@@ -602,7 +671,7 @@ describe("useAtomicDbAnalysis", () => {
       expect.objectContaining({ uci: "e2e4", score: -10_000 }),
       expect.objectContaining({ uci: "d2d4", origin: "engine", score: -850 }),
     ]);
-    expect(result.current.principalVariations.e2e4).toEqual(["e2e4", "e7e5"]);
+    expect(result.current.principalVariations.e2e4).toEqual(["e2e4", "c7c5"]);
   });
 
   it("replaces unknown non-mating AtomicDB rows with Atomic-Stockfish evaluations", async () => {

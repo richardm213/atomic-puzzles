@@ -134,6 +134,14 @@ const turnFromFen = (fen: string): AtomicDbTurn =>
 const fromSideToMovePerspective = (value: number, turn: AtomicDbTurn): number =>
   turn === "white" ? value : -value;
 
+const mateDistanceFromScore = (score: number | null): number | null =>
+  score !== null &&
+  Number.isInteger(score) &&
+  Math.abs(score) > 9500 &&
+  Math.abs(score) < TERMINAL_SCORE
+    ? Math.sign(score) * (TERMINAL_SCORE - Math.abs(score))
+    : null;
+
 const mateDistanceFromMatePv = ({
   closure,
   score,
@@ -146,11 +154,9 @@ const mateDistanceFromMatePv = ({
   if (closure !== "MATE_PV" || score === null || point === null) return null;
   if (Math.abs(score) !== TERMINAL_SCORE || Math.sign(score) !== Math.sign(point)) return null;
 
-  // AtomicDB encodes a mate bound as +/- (10_000 - plies) in `point` while
-  // `score` remains the terminal +/-10_000 value.
-  const distance = TERMINAL_SCORE - Math.abs(point);
-  if (!Number.isInteger(distance) || distance <= 0 || distance >= TERMINAL_SCORE) return null;
-  return Math.sign(score) * distance;
+  // For a proven mate the headline becomes +/-10_000, but the position's
+  // engine value can still encode 10_000 minus the moves to mate.
+  return mateDistanceFromScore(point);
 };
 
 const evaluationFromValues = ({
@@ -170,7 +176,8 @@ const evaluationFromValues = ({
 }): AtomicDbEvaluation => {
   // AtomicDB follows UCI: scores and mate distances use the side-to-move's perspective.
   // Convert once here so every UI surface consistently uses White's perspective.
-  const mateDistance = mate ?? mateDistanceFromMatePv({ closure, score, point });
+  const mateDistance =
+    mate ?? mateDistanceFromScore(score) ?? mateDistanceFromMatePv({ closure, score, point });
   if (mateDistance !== null) {
     return { type: "mate", value: fromSideToMovePerspective(mateDistance, turn) };
   }
@@ -425,9 +432,15 @@ export const getAtomicDbPositionEvaluation = (
   const bestMove = position.moves.find((move) => move.uci === position.bestMove);
   if (bestMove && position.mate === undefined) {
     const bestEvaluation = getAtomicDbMoveEvaluation(bestMove, fen);
+    const provenWinner =
+      position.score !== null && Math.abs(position.score) === TERMINAL_SCORE
+        ? Math.sign(fromSideToMovePerspective(position.score, turn))
+        : null;
     if (
       bestEvaluation.type === "mate" &&
-      (bestMove.mate !== null || bestMove.score === position.score)
+      (bestMove.mate !== null ||
+        bestMove.score === position.score ||
+        Math.sign(bestEvaluation.value) === provenWinner)
     ) {
       return bestEvaluation;
     }
