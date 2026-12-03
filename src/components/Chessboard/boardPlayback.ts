@@ -30,7 +30,8 @@ export const resolvePlayback = (
 
   if (view.position === "beforeIntro") {
     if (command === "start" || command === "previous" || command === "previousOption") return null;
-    if (command !== "end") return { position: 0 };
+    if (command === "next") return { position: 0 };
+    command = "end";
   }
 
   const sameLine = (line: PlaybackLine): boolean =>

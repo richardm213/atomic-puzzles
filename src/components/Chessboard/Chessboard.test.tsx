@@ -216,7 +216,7 @@ describe("Chessboard orchestration", () => {
         solved: true,
       });
       expect(states.at(-1)?.feedback).toBeUndefined();
-      command("end");
+      fireEvent.keyDown(window, { key: "ArrowDown" });
       expect(states.at(-1)).toMatchObject({ view: { position: 1 }, lineMoves: ["e5"] });
       expect(states.at(-1)?.feedback).toBeUndefined();
       expect(onAttemptResolved).toHaveBeenCalledTimes(1);
