@@ -1,3 +1,5 @@
+import { faStar } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -37,7 +39,10 @@ export const HomePlayerOfDay = () => {
   ];
   return (
     <section className="homeDailyPlayer" aria-labelledby="home-daily-player-title">
-      <h2 id="home-daily-player-title">Player of the day</h2>
+      <h2 id="home-daily-player-title">
+        <FontAwesomeIcon icon={faStar} aria-hidden="true" />
+        Player of the day
+      </h2>
       <div className="homeDailyPlayerCard">
         <div>
           <h3>

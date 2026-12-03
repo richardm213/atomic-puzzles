@@ -196,13 +196,22 @@
   align-items: center;
   gap: var(--space-6);
   padding: clamp(var(--space-5), 4vw, var(--space-8));
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-accent-soft-border);
+  border-inline-start: 3px solid var(--color-primary-soft);
   border-radius: var(--radius-ui);
-  background: var(--color-panel);
+  background: color-mix(in srgb, var(--color-primary-soft) 5%, var(--color-panel));
 }
 
 .homeDailyPlayer h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-block-start: 0;
+}
+
+.homeDailyPlayer h2 svg {
+  color: var(--color-primary-soft);
+  font-size: 0.8em;
 }
 
 .homeDailyPlayerCard:has(> :only-child) {
