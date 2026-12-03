@@ -329,7 +329,9 @@ test("shop categories filter rewards and show prices in ascending order", async 
   );
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
   await expect(
-    page.getByRole("article").filter({ hasText: /12-hour AtomicDB|prize tournament format/ }),
+    page
+      .getByRole("article")
+      .filter({ hasText: /12-hour AtomicDB|prize tournament format|Change username/ }),
   ).toHaveCount(0);
 
   await categories.getByRole("button", { name: "Discord", exact: true }).click();

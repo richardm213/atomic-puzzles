@@ -100,13 +100,6 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("redeem"),
     itemKey: z.enum(REDEEMABLE_SHOP_ITEM_KEYS),
-    requestedUsername: z
-      .string()
-      .trim()
-      .min(3)
-      .max(30)
-      .regex(/^[a-z0-9_-]+$/i, "Use only letters, numbers, underscores, and hyphens.")
-      .optional(),
   }),
   z
     .object({
@@ -365,28 +358,6 @@ export const coinsRoute = async (event: FunctionEvent) => {
       .limit(1);
     if (error) throw new Error(`Unable to check theme ownership: ${error.message}`);
     return identityResponse(identity, 200, { owned: Boolean(data?.length) });
-  }
-  if (input.action === "redeem" && input.itemKey === "username_change") {
-    if (!input.requestedUsername) {
-      throw new HttpError(400, "Enter the username you want to request.");
-    }
-    const { data, error } = await supabase.rpc("request_username_change", {
-      p_username: username,
-      p_requested_username: input.requestedUsername,
-    });
-    if (error) {
-      if (/not enough coins/i.test(error.message)) {
-        throw new HttpError(409, "You need 100 coins to request a username change.");
-      }
-      if (/username change already pending/i.test(error.message)) {
-        throw new HttpError(409, "You already have a username change awaiting approval.");
-      }
-      if (/requested username is unchanged/i.test(error.message)) {
-        throw new HttpError(400, "Enter a username different from your current one.");
-      }
-      throw new Error(`Unable to request a username change: ${error.message}`);
-    }
-    return identityResponse(identity, 200, { result: data });
   }
   const rpc = (() => {
     if (input.action === "summary") {

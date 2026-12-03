@@ -68,7 +68,6 @@ export const SHOP_ITEM_COSTS = {
 export const REDEEMABLE_SHOP_ITEM_KEYS = [
   ...SHOP_THEME_KEYS,
   ...(SHOP_TEXTURES_FOR_SALE ? SHOP_TEXTURE_KEYS : []),
-  "username_change",
   "discord_nitro_month",
   "discord_nitro_year",
   "discord_nitro_full_month",

@@ -214,8 +214,7 @@ export const claimDailyCoins = async (): Promise<CoinSummary> => {
   if (result.awarded) announceCoinsEarned(result.awarded, "Daily bonus claimed");
   return result;
 };
-export const redeemShopItem = (itemKey: ShopItemKey, requestedUsername?: string) =>
-  request({ action: "redeem", itemKey, ...(requestedUsername ? { requestedUsername } : {}) });
+export const redeemShopItem = (itemKey: ShopItemKey) => request({ action: "redeem", itemKey });
 export const checkShopThemeAccess = async (itemKey: ShopThemeKey): Promise<boolean> => {
   const result = await postApi(
     "/api/coins",

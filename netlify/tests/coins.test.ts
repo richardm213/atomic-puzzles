@@ -616,13 +616,7 @@ describe("coins function", () => {
     });
   });
 
-  it("stores a username-change request with the signed-in buyer", async () => {
-    const rpc = vi.fn(async () => ({
-      data: { balance: 250, redemptionId: 14, status: "pending" },
-      error: null,
-    }));
-    mocks.createClient.mockReturnValue({ rpc });
-
+  it("rejects username changes as a shop redemption", async () => {
     const response = await handler({
       httpMethod: "POST",
       headers: requestHeaders("Current_Name"),
@@ -633,11 +627,8 @@ describe("coins function", () => {
       }),
     });
 
-    expect(response.statusCode).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("request_username_change", {
-      p_username: "current_name",
-      p_requested_username: "New_Name",
-    });
+    expect(response.statusCode).toBe(400);
+    expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
   it("stores a structured AtomicDB request for the signed-in user", async () => {
