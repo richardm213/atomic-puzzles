@@ -23,10 +23,17 @@ import {
   SHOP_TEXTURE_KEYS,
   SHOP_TEXTURE_LABELS,
   SHOP_TEXTURES_FOR_SALE,
+  SHOP_THEME_ITEMS,
+  SHOP_THEME_KEYS,
+  type ShopThemePalette,
 } from "../../../shared/domain/coins";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
-import { hasComplimentarySiteThemes, type Theme, useAppSettings } from "../../context/AppSettings";
+import {
+  hasComplimentarySiteThemes,
+  SITE_THEME_LABELS,
+  useAppSettings,
+} from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import { formatCoinBalance } from "../../lib/coins/coinDisplay";
 import {
@@ -65,17 +72,20 @@ const shopItems: {
   icon: ShopItemIcon;
   priceImage: string;
   description?: string;
-  theme?: Theme;
+  theme?: ShopThemePalette;
 }[] = [
-  {
-    key: "theme_red_charcoal",
-    theme: "ruby",
-    category: "site",
-    name: "Red Charcoal theme",
-    cost: SHOP_ITEM_COSTS.theme_red_charcoal,
-    icon: { kind: "fontawesome", icon: faPalette },
-    priceImage: COIN_PRICE_IMAGE,
-  },
+  ...(Object.keys(SHOP_THEME_ITEMS) as ShopThemePalette[]).map((theme) => {
+    const key = SHOP_THEME_ITEMS[theme];
+    return {
+      key,
+      theme,
+      category: "site" as const,
+      name: `${SITE_THEME_LABELS[theme]} theme`,
+      cost: SHOP_ITEM_COSTS[key],
+      icon: { kind: "fontawesome" as const, icon: faPalette },
+      priceImage: COIN_PRICE_IMAGE,
+    };
+  }),
   ...SHOP_TEXTURE_KEYS.map((key) => ({
     key,
     category: "site" as const,
@@ -271,9 +281,12 @@ export const ShopPage = () => {
       }
       const purchasedItem = shopItems.find((item) => item.key === variables.itemKey);
       if (purchasedItem?.theme && data.status === "fulfilled") {
-        if (purchasedItem.theme === "ruby") {
-          queryClient.setQueryData(coinQueryKeys.redCharcoalAccess(username), true);
-        }
+        const accessKey = coinQueryKeys.themeAccess(
+          username,
+          SHOP_THEME_ITEMS[purchasedItem.theme],
+        );
+        void queryClient.cancelQueries({ queryKey: accessKey, exact: true });
+        queryClient.setQueryData(accessKey, true);
         setTheme(purchasedItem.theme);
       }
       setPurchaseToast(
@@ -319,7 +332,7 @@ export const ShopPage = () => {
       .map((purchase) => purchase.itemKey),
   );
   if (isAuthenticated && hasComplimentarySiteThemes(user?.username)) {
-    unavailableItemKeys.add("theme_red_charcoal");
+    SHOP_THEME_KEYS.forEach((key) => unavailableItemKeys.add(key));
   }
   const busy = daily.isPending || redeem.isPending;
   const errorValue = summary.error ?? daily.error ?? redeem.error;

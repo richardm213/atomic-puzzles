@@ -5,8 +5,10 @@ import {
   type CoinTransactionReason,
   SHOP_ITEM_KEYS,
   SHOP_REDEMPTION_STATUSES,
+  SHOP_THEME_ITEMS,
   type ShopItemKey,
   type ShopRedemptionStatus,
+  type ShopThemeKey,
 } from "../../../shared/domain/coins";
 import { postApi } from "../api/postApi";
 import { announceCoinsEarned } from "./coinEvents";
@@ -214,10 +216,12 @@ export const claimDailyCoins = async (): Promise<CoinSummary> => {
 };
 export const redeemShopItem = (itemKey: ShopItemKey, requestedUsername?: string) =>
   request({ action: "redeem", itemKey, ...(requestedUsername ? { requestedUsername } : {}) });
-export const checkRedCharcoalAccess = async (): Promise<boolean> => {
+export const checkShopThemeAccess = async (itemKey: ShopThemeKey): Promise<boolean> => {
   const result = await postApi(
     "/api/coins",
-    { action: "redCharcoalAccess" },
+    itemKey === SHOP_THEME_ITEMS.ruby
+      ? { action: "redCharcoalAccess" }
+      : { action: "themeAccess", itemKey },
     {
       schema: z.object({ owned: z.boolean() }),
       errorMessage: "Unable to check theme ownership.",

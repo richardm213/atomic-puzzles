@@ -137,7 +137,7 @@ export const getTextureColorPreviews = (theme: Theme, texture: SiteTexture) => {
 export const canUseSiteTexture = (
   texture: SiteTexture,
   hasAllSiteThemes: boolean,
-  ownsRedCharcoal: boolean,
+  ownedThemes: { ruby: boolean; amethyst: boolean },
   purchases: readonly { itemKey: string; status: string }[] | undefined,
 ): boolean => {
   if (isShopTextureKey(texture)) {
@@ -151,7 +151,8 @@ export const canUseSiteTexture = (
     texture === "auto" ||
     texture === "plain" ||
     hasAllSiteThemes ||
-    (texture === "industrial" && ownsRedCharcoal)
+    (texture === "industrial" && ownedThemes.ruby) ||
+    (texture === "crystal" && ownedThemes.amethyst)
   );
 };
 

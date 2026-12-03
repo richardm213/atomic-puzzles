@@ -4,10 +4,13 @@ import { z } from "zod";
 import {
   COIN_TRANSACTION_REASONS,
   isShopTextureKey,
+  isShopThemeKey,
   REDEEMABLE_SHOP_ITEM_KEYS,
   SHOP_ITEM_COSTS,
   SHOP_REOPENS_AT,
   SHOP_TEXTURE_KEYS,
+  SHOP_THEME_ITEMS,
+  SHOP_THEME_KEYS,
 } from "../../../shared/domain/coins";
 import {
   isUnsettledPredictionMarket,
@@ -69,6 +72,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("summary") }),
   z.object({ action: z.literal("history") }),
   z.object({ action: z.literal("redCharcoalAccess") }),
+  z.object({ action: z.literal("themeAccess"), itemKey: z.enum(SHOP_THEME_KEYS) }),
   z.object({ action: z.literal("leaderboard") }),
   z.object({
     action: z.literal("transactions"),
@@ -350,12 +354,13 @@ export const coinsRoute = async (event: FunctionEvent) => {
     canonicalRecipientUsername = recipientIdentity;
   }
   const supabase = createServerSupabase("Atomic Coins service");
-  if (input.action === "redCharcoalAccess") {
+  if (input.action === "redCharcoalAccess" || input.action === "themeAccess") {
+    const itemKey = input.action === "themeAccess" ? input.itemKey : SHOP_THEME_ITEMS.ruby;
     const { data, error } = await supabase
       .from("shop_redemptions")
       .select("id")
       .eq("username", username)
-      .eq("item_key", "theme_red_charcoal")
+      .eq("item_key", itemKey)
       .eq("status", "fulfilled")
       .limit(1);
     if (error) throw new Error(`Unable to check theme ownership: ${error.message}`);
@@ -407,7 +412,7 @@ export const coinsRoute = async (event: FunctionEvent) => {
       });
     }
     return supabase.rpc(
-      input.itemKey === "theme_red_charcoal" || isShopTextureKey(input.itemKey)
+      isShopThemeKey(input.itemKey) || isShopTextureKey(input.itemKey)
         ? "purchase_shop_theme"
         : "redeem_shop_item",
       {

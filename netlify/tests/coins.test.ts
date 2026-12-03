@@ -93,29 +93,32 @@ describe("coins function", () => {
       "portfolio_owner",
     );
   });
-  it("purchases a permanent theme for the signed-in user without accepting a client price", async () => {
-    const rpc = vi.fn(async () => ({
-      data: { balance: 100, redemptionId: 8, status: "fulfilled" },
-      error: null,
-    }));
-    mocks.createClient.mockReturnValue({ rpc });
-    const response = await handler({
-      httpMethod: "POST",
-      headers: requestHeaders("Theme_Buyer"),
-      body: JSON.stringify({
-        action: "redeem",
-        itemKey: "theme_red_charcoal",
-        username: "another_player",
-        cost: 1,
-      }),
-    });
-    expect(rpc).toHaveBeenCalledWith("purchase_shop_theme", {
-      p_username: "theme_buyer",
-      p_item_key: "theme_red_charcoal",
-    });
-    expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body).result).toMatchObject({ balance: 100, status: "fulfilled" });
-  });
+  it.each(["theme_red_charcoal", "theme_amethyst"])(
+    "purchases %s for the signed-in user without accepting a client price",
+    async (itemKey) => {
+      const rpc = vi.fn(async () => ({
+        data: { balance: 100, redemptionId: 8, status: "fulfilled" },
+        error: null,
+      }));
+      mocks.createClient.mockReturnValue({ rpc });
+      const response = await handler({
+        httpMethod: "POST",
+        headers: requestHeaders("Theme_Buyer"),
+        body: JSON.stringify({
+          action: "redeem",
+          itemKey,
+          username: "another_player",
+          cost: 1,
+        }),
+      });
+      expect(rpc).toHaveBeenCalledWith("purchase_shop_theme", {
+        p_username: "theme_buyer",
+        p_item_key: itemKey,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body).result).toMatchObject({ balance: 100, status: "fulfilled" });
+    },
+  );
 
   it("blocks direct redemption of a hidden texture", async () => {
     const response = await handler({
@@ -127,21 +130,27 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
-  it("checks theme ownership only for the authenticated account and fulfilled purchases", async () => {
-    const limit = vi.fn(async () => ({ data: [{ id: 8 }], error: null }));
-    const query = { eq: vi.fn(), limit };
-    query.eq.mockReturnValue(query);
-    mocks.createClient.mockReturnValue({ from: vi.fn(() => ({ select: vi.fn(() => query) })) });
-    const response = await handler({
-      httpMethod: "POST",
-      headers: requestHeaders("Theme_Buyer"),
-      body: JSON.stringify({ action: "redCharcoalAccess", username: "another_player" }),
-    });
-    expect(query.eq).toHaveBeenCalledWith("username", "theme_buyer");
-    expect(query.eq).toHaveBeenCalledWith("item_key", "theme_red_charcoal");
-    expect(query.eq).toHaveBeenCalledWith("status", "fulfilled");
-    expect(JSON.parse(response.body)).toEqual({ owned: true });
-  });
+  it.each([
+    { action: "redCharcoalAccess", itemKey: "theme_red_charcoal" },
+    { action: "themeAccess", itemKey: "theme_amethyst" },
+  ])(
+    "checks ownership of $itemKey only for the authenticated account and fulfilled purchases",
+    async ({ action, itemKey }) => {
+      const limit = vi.fn(async () => ({ data: [{ id: 8 }], error: null }));
+      const query = { eq: vi.fn(), limit };
+      query.eq.mockReturnValue(query);
+      mocks.createClient.mockReturnValue({ from: vi.fn(() => ({ select: vi.fn(() => query) })) });
+      const response = await handler({
+        httpMethod: "POST",
+        headers: requestHeaders("Theme_Buyer"),
+        body: JSON.stringify({ action, itemKey, username: "another_player" }),
+      });
+      expect(query.eq).toHaveBeenCalledWith("username", "theme_buyer");
+      expect(query.eq).toHaveBeenCalledWith("item_key", itemKey);
+      expect(query.eq).toHaveBeenCalledWith("status", "fulfilled");
+      expect(JSON.parse(response.body)).toEqual({ owned: true });
+    },
+  );
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-03T00:00:01.000Z"));

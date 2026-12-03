@@ -99,6 +99,7 @@ const selectedReasonsFor = (categories: TransactionCategory[]) =>
 
 const shopItemLabels: Record<string, string> = {
   theme_red_charcoal: "the Red Charcoal theme",
+  theme_amethyst: "the Amethyst theme",
   username_change: "a username change",
   atomicdb_analysis_12h: "AtomicDB analysis",
   game_analysis: "Game analysis",

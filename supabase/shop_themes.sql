@@ -4,6 +4,7 @@ begin;
 do $$
 declare
   constraint_name text;
+  current_expression text;
   old_expression text;
   texture_predicate constant text := $textures$item_key in (
     'texture_stormlight', 'texture_dream_haze', 'texture_brushed_steel', 'texture_dune'
@@ -16,6 +17,7 @@ begin
     if old_expression is null then
       raise exception 'Missing shop constraint %', constraint_name;
     end if;
+    current_expression := old_expression;
     if strpos(old_expression, 'texture_brushed_steel') = 0 then
       -- Existing Red Charcoal redemptions keep their original price.
       if strpos(old_expression, 'cost = ANY (ARRAY[100, 200])') = 0 then
@@ -24,10 +26,20 @@ begin
           old_expression
         );
       end if;
+      old_expression := format(
+        'case when %s then cost = 100 else (%s) end', texture_predicate, old_expression
+      );
+    end if;
+    if strpos(old_expression, 'theme_amethyst') = 0 then
+      old_expression := format(
+        'case when item_key = ''theme_amethyst'' then cost = 100 else (%s) end', old_expression
+      );
+    end if;
+    if old_expression is distinct from current_expression then
       execute format('alter table public.shop_redemptions drop constraint %I', constraint_name);
       execute format(
-        'alter table public.shop_redemptions add constraint %I check (case when %s then cost = 100 else (%s) end)',
-        constraint_name, texture_predicate, old_expression
+        'alter table public.shop_redemptions add constraint %I check (%s)',
+        constraint_name, old_expression
       );
     end if;
   end loop;
@@ -42,6 +54,10 @@ create unique index if not exists shop_redemptions_theme_owned_idx
   on public.shop_redemptions (username, item_key)
   where item_key = 'theme_red_charcoal' and status = 'fulfilled';
 
+create unique index if not exists shop_redemptions_amethyst_owned_idx
+  on public.shop_redemptions (username, item_key)
+  where item_key = 'theme_amethyst' and status = 'fulfilled';
+
 create or replace function public.purchase_shop_theme(p_username text, p_item_key text)
 returns jsonb
 language plpgsql
@@ -52,7 +68,7 @@ declare
   theme_cost constant integer := case
     when p_item_key = 'theme_red_charcoal' then 200
     when p_item_key in (
-      'texture_stormlight', 'texture_dream_haze', 'texture_brushed_steel', 'texture_dune'
+      'theme_amethyst', 'texture_stormlight', 'texture_dream_haze', 'texture_brushed_steel', 'texture_dune'
     ) then 100
   end;
   normalized_username text := lower(btrim(coalesce(p_username, '')));

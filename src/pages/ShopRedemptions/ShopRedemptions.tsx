@@ -24,6 +24,7 @@ type RedemptionFilter = "all" | ShopRedemptionStatus;
 
 const itemNames = {
   theme_red_charcoal: "Red Charcoal theme",
+  theme_amethyst: "Amethyst theme",
   username_change: "Change username",
   discord_nitro_month: "1 month Discord Nitro Basic",
   discord_nitro_year: "1 year Discord Nitro Basic",

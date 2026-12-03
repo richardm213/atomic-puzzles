@@ -4,7 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { SHOP_ITEM_COSTS } from "../../../shared/domain/coins";
+import {
+  isShopThemePalette,
+  SHOP_ITEM_COSTS,
+  SHOP_THEME_ITEMS,
+  type ShopThemePalette,
+} from "../../../shared/domain/coins";
 import {
   canUseSiteTexture,
   type ColorMode,
@@ -21,8 +26,8 @@ import {
 } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import {
-  redCharcoalAccessQueryOptions,
   redemptionHistoryQueryOptions,
+  shopThemeAccessQueryOptions,
 } from "../../lib/coins/coinQueries";
 import { getErrorMessage } from "../../utils/errors";
 import { normalizeUsername } from "../../utils/playerNames";
@@ -48,21 +53,34 @@ export const ThemeSettings = ({
   } = useAppSettings();
   const { isAuthenticated, user, login } = useAuth();
   const username = normalizeUsername(user?.username);
-  const [showRedCharcoalUnlock, setShowRedCharcoalUnlock] = useState(false);
-  const themeAccess = useQuery({
-    ...redCharcoalAccessQueryOptions(username),
+  const [unlockTheme, setUnlockTheme] = useState<ShopThemePalette | null>(null);
+  const redCharcoalAccess = useQuery({
+    ...shopThemeAccessQueryOptions(username, SHOP_THEME_ITEMS.ruby),
+    enabled: isAuthenticated && !hasAllSiteThemes,
+  });
+  const amethystAccess = useQuery({
+    ...shopThemeAccessQueryOptions(username, SHOP_THEME_ITEMS.amethyst),
     enabled: isAuthenticated && !hasAllSiteThemes,
   });
   const purchases = useQuery({
     ...redemptionHistoryQueryOptions(username),
     enabled: isAuthenticated && !hasAllSiteThemes,
   });
-  const ownsRedCharcoal = isAuthenticated && themeAccess.data === true;
+  const themeAccess = { ruby: redCharcoalAccess, amethyst: amethystAccess };
+  const ownedThemes = {
+    ruby: isAuthenticated && redCharcoalAccess.data === true,
+    amethyst: isAuthenticated && amethystAccess.data === true,
+  };
+  const themeChoices = hasAllSiteThemes
+    ? CUSTOM_THEMES
+    : (Object.keys(SHOP_THEME_ITEMS) as ShopThemePalette[]);
+  const unlockAccess = unlockTheme ? themeAccess[unlockTheme] : null;
+  const accessError = unlockAccess?.error ?? redCharcoalAccess.error ?? amethystAccess.error;
   const allowedTextures = (Object.keys(SITE_TEXTURE_LABELS) as SiteTexture[]).filter((texture) =>
     canUseSiteTexture(
       texture,
       hasAllSiteThemes,
-      ownsRedCharcoal,
+      ownedThemes,
       isAuthenticated ? purchases.data : undefined,
     ),
   );
@@ -94,39 +112,38 @@ export const ThemeSettings = ({
             </label>
             <select
               id="site-theme-select"
-              value={hasAllSiteThemes || theme === "ruby" ? theme : "default"}
-              disabled={themeAccess.isFetching}
+              value={hasAllSiteThemes || isShopThemePalette(theme) ? theme : "default"}
+              disabled={redCharcoalAccess.isFetching || amethystAccess.isFetching}
               onChange={(event) => {
                 const nextTheme = event.target.value as Theme;
-                setShowRedCharcoalUnlock(false);
-                if (!hasAllSiteThemes && !ownsRedCharcoal && nextTheme === "ruby") {
+                setUnlockTheme(null);
+                if (!hasAllSiteThemes && isShopThemePalette(nextTheme) && !ownedThemes[nextTheme]) {
                   if (!isAuthenticated) {
                     void login(window.location.pathname + window.location.search);
                     return;
                   }
-                  if (themeAccess.isError) void themeAccess.refetch();
-                  setShowRedCharcoalUnlock(true);
+                  if (themeAccess[nextTheme].isError) void themeAccess[nextTheme].refetch();
+                  setUnlockTheme(nextTheme);
                   return;
                 }
                 setTheme(nextTheme);
               }}
             >
               <option value="default">{SITE_THEME_LABELS.default}</option>
-              {(hasAllSiteThemes ? CUSTOM_THEMES : (["ruby"] as const)).map((palette) => (
+              {themeChoices.map((palette) => (
                 <option key={palette} value={palette}>
                   {SITE_THEME_LABELS[palette]}
                 </option>
               ))}
             </select>
-            {showRedCharcoalUnlock && themeAccess.data === false ? (
+            {unlockTheme && unlockAccess?.data === false ? (
               <Link to="/shop" onClick={onOpenShop}>
-                Unlock Red Charcoal · {SHOP_ITEM_COSTS.theme_red_charcoal} coins
+                Unlock {SITE_THEME_LABELS[unlockTheme]} ·{" "}
+                {SHOP_ITEM_COSTS[SHOP_THEME_ITEMS[unlockTheme]]} coins
               </Link>
             ) : null}
-            {themeAccess.error ? (
-              <p role="alert">
-                {getErrorMessage(themeAccess.error, "Unable to check theme ownership.")}
-              </p>
+            {accessError ? (
+              <p role="alert">{getErrorMessage(accessError, "Unable to check theme ownership.")}</p>
             ) : null}
           </div>
           <div className="navSettingsField">
