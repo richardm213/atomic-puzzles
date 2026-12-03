@@ -444,15 +444,7 @@ describe("PuzzleSolverPage solution options", () => {
         activePuzzleId: 1369,
         testMode: true,
       });
-      expect(await screen.findByRole("region", { name: "Puzzle tags" })).toBeVisible();
-      if (puzzleCorrect) {
-        mocks.voteOnPuzzleTag.mockResolvedValue([{ tag: "endgame", up: 3, down: 0, vote: 1 }]);
-        await user.click(screen.getByRole("button", { name: "Add tag" }));
-        await user.type(screen.getByRole("searchbox", { name: "Search tags" }), "endgame");
-        await user.click(screen.getByRole("button", { name: /^Upvote Endgame \(/ }));
-        expect(mocks.voteOnPuzzleTag).toHaveBeenCalledWith(1369, "endgame", 1);
-        await user.click(screen.getByRole("button", { name: "Close tag picker" }));
-      }
+      expect(screen.queryByRole("region", { name: "Puzzle tags" })).not.toBeInTheDocument();
       const explanationTab = screen.getByRole("tab", { name: "Explanation" });
       const attemptsTab = screen.getByRole("tab", { name: "Other attempts" });
       expect(explanationTab).toBeDisabled();
@@ -470,11 +462,22 @@ describe("PuzzleSolverPage solution options", () => {
       if (!puzzleCorrect) {
         expect(explanationTab).toBeDisabled();
         expect(attemptsTab).toBeDisabled();
+        expect(screen.queryByRole("region", { name: "Puzzle tags" })).not.toBeInTheDocument();
         expect(mocks.fetchPuzzleAttemptsForPuzzle).not.toHaveBeenCalled();
         await user.click(
           await screen.findByRole("button", { name: "Resign and reveal the solution" }),
         );
         fireEvent.click(await screen.findByRole("button", { name: "Confirm resignation" }));
+      }
+
+      expect(await screen.findByRole("region", { name: "Puzzle tags" })).toBeVisible();
+      if (puzzleCorrect) {
+        mocks.voteOnPuzzleTag.mockResolvedValue([{ tag: "endgame", up: 3, down: 0, vote: 1 }]);
+        await user.click(screen.getByRole("button", { name: "Add tag" }));
+        await user.type(screen.getByRole("searchbox", { name: "Search tags" }), "endgame");
+        await user.click(screen.getByRole("button", { name: /^Upvote Endgame \(/ }));
+        expect(mocks.voteOnPuzzleTag).toHaveBeenCalledWith(1369, "endgame", 1);
+        await user.click(screen.getByRole("button", { name: "Close tag picker" }));
       }
 
       expect(explanationTab).toHaveAttribute("aria-selected", "true");

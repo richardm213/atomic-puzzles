@@ -1863,7 +1863,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   };
 
   const puzzleTagVoting =
-    activePuzzleId && (testMode ? normalizedUsername === PUZZLE_ADMIN_USERNAME : isAnalysisMode) ? (
+    activePuzzleId && isAnalysisMode ? (
       <PuzzleTagVotingPanel
         key={`${activePuzzleId}:${normalizedUsername}`}
         puzzleId={activePuzzleId}
