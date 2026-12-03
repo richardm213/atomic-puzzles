@@ -381,7 +381,9 @@
   font-weight: 700;
 }
 
-.navSettingsLinks {
+.navSettingsLinks,
+.navShortcutSection,
+.navShortcutPreferences {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-ui);
   background: var(--color-panel);
@@ -1846,63 +1848,101 @@
 
 .navSettingsMenu.keyboardSettingsPage {
   width: 380px;
+  padding-block-start: 0;
+  scroll-padding-block-start: calc(var(--control-height-touch) + var(--space-2));
+}
+
+.navSettingsKeyboardPage {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.navShortcutPreferences {
+  padding: 0 var(--space-3) var(--space-2);
 }
 
 .navShortcutInstructions {
-  margin: var(--space-3) 0;
+  margin: 0;
   color: var(--color-muted);
-  font-size: 14px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
 }
 
 .navShortcutError {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--space-1);
   color: var(--color-danger);
-  font-size: 14px;
+  font-size: 0.8125rem;
 }
 
-.navShortcutSection h3 {
-  margin: 0 0 var(--space-2);
+.navShortcutSection > h3 {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-ui) var(--radius-ui) 0 0;
+  background: var(--color-panel-strong);
 }
 
 .navShortcutRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 142px;
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) min(42%, 136px);
+  gap: 0 var(--space-2);
   align-items: center;
-  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
+  border-block-start: 1px solid var(--color-border);
 }
 
 .navShortcutEnabled {
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  min-height: 44px;
+  min-height: var(--control-height-touch);
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 0.875rem;
+  line-height: 1.3;
   cursor: pointer;
+}
+
+.navShortcutEnabled input {
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--color-primary);
 }
 
 .navShortcutBinding {
   min-width: 0;
   width: 100%;
-  min-height: 44px;
-  padding: var(--space-2);
+  min-height: var(--control-height-touch);
+  padding-inline: var(--space-1);
+  border: 1px solid var(--color-input-border);
+  border-block-end-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-panel-strong);
+  color: var(--color-heading);
+  font:
+    600 0.8125rem ui-monospace,
+    monospace;
   text-align: center;
   cursor: pointer;
 }
 
-.navSettingsKeyboardPage .navSettingsPageHeader {
-  min-height: 44px;
-  grid-template-columns: 44px 1fr 44px;
+.navShortcutBinding:is(:hover, :focus) {
+  border-color: var(--color-primary);
 }
 
-.navSettingsKeyboardPage .navSettingsBackButton {
-  width: 44px;
-  height: 44px;
+.navSettingsKeyboardPage .navSettingsPageHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: var(--control-height-touch);
+  background: var(--color-panel-strong);
 }
 
 .navSettingsKeyboardPage .navSettingsCheckbox,
 .navSettingsKeyboardPage .navSecondaryButton {
-  min-height: 44px;
+  min-height: var(--control-height-touch);
+}
+
+.navSettingsKeyboardPage .navSecondaryButton {
+  margin-block-start: 0;
 }
 
 .navBoardResetActions {
