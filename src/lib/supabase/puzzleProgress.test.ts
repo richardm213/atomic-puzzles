@@ -97,7 +97,6 @@ describe("fetchPuzzleProgressPage", () => {
     expect((coinChangeListener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
       amount: -3.21644,
       label: "Incorrect attempt",
-      precise: true,
     });
     window.removeEventListener("atomic-puzzles:coins-earned", coinChangeListener);
   });
@@ -168,7 +167,7 @@ describe("fetchPuzzleProgressPage", () => {
       await recordPuzzleProgress(input);
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(listener).toHaveBeenCalledOnce();
-      expect(listener.mock.calls[0]?.[0].detail).toMatchObject({ amount: -0.5, precise: true });
+      expect(listener.mock.calls[0]?.[0].detail).toMatchObject({ amount: -0.5 });
       const payloads = fetchMock.mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
       expect(payloads[0].attempt).toEqual(input.attempt);
       expect(payloads[1].attempt).toEqual(input.attempt);

@@ -1,7 +1,6 @@
 export type CoinEarnedDetail = {
   amount: number;
   label: string;
-  precise?: boolean;
   preview?: boolean;
 };
 
@@ -13,11 +12,11 @@ const dispatchCoinChange = (detail: CoinEarnedDetail): void => {
   window.dispatchEvent(new CustomEvent<CoinEarnedDetail>(COINS_EARNED_EVENT, { detail }));
 };
 
-export const announceCoinChange = (amount: number, label: string, precise = false): void =>
-  dispatchCoinChange({ amount, label, precise });
+export const announceCoinChange = (amount: number, label: string): void =>
+  dispatchCoinChange({ amount, label });
 
 export const previewCoinChange = (amount: number, label: string): void =>
-  dispatchCoinChange({ amount, label, precise: true, preview: true });
+  dispatchCoinChange({ amount, label, preview: true });
 
 export const announceCoinsEarned = (amount: number, label: string): void => {
   if (amount <= 0) return;

@@ -1,16 +1,21 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { announceCoinChange, previewCoinChange } from "../../lib/coins/coinEvents";
 import { coinQueryKeys } from "../../lib/coins/coinQueries";
 import { CoinEarnedToast } from "./CoinEarnedToast";
 
+const appSettings = vi.hoisted(() => ({ showCoinChangePopups: false }));
+
 vi.mock("../../context/AppSettings", () => ({
-  useAppSettings: () => ({ showCoinChangePopups: false }),
+  useAppSettings: () => appSettings,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  appSettings.showCoinChangePopups = false;
+});
 
 describe("CoinEarnedToast", () => {
   it("refreshes the wallet without adding a reward the balance already includes", () => {
@@ -36,5 +41,20 @@ describe("CoinEarnedToast", () => {
       data: { balance: 100.25 },
       isInvalidated: true,
     });
+  });
+
+  it("rounds real and preview coin changes to hundredths", () => {
+    appSettings.showCoinChangePopups = true;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CoinEarnedToast />
+      </QueryClientProvider>,
+    );
+
+    act(() => announceCoinChange(0.375, "Puzzle solved"));
+    act(() => previewCoinChange(-0.03125, "Puzzle test"));
+
+    expect(screen.getByText("+0.38 coins")).toBeInTheDocument();
+    expect(screen.getByText("-0.03 coins")).toBeInTheDocument();
   });
 });
