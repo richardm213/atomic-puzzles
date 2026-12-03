@@ -102,7 +102,6 @@ export const PuzzleOpeningExplorer = ({
     setSettings((current) => ({ ...current, ...patch }));
   const switchPlayerColor = () =>
     updateSettings({ playerColor: playerColor === "white" ? "black" : "white" });
-  const loading = enabled && status !== "ready" && status !== "error";
 
   return (
     <>
@@ -111,12 +110,12 @@ export const PuzzleOpeningExplorer = ({
         ariaLabel="Opening explorer"
         tableClassName="analysisExplorerTableWrap"
         displayProps={
-          filtersOpen || loading
+          filtersOpen
             ? undefined
             : {
                 moves,
                 recentGames,
-                status: status === "idle" ? "ready" : status,
+                status: missingPlayer ? "ready" : status,
                 error,
                 emptyMessage: missingPlayer
                   ? "Enter a username for player explorer."
@@ -143,7 +142,6 @@ export const PuzzleOpeningExplorer = ({
           }}
           switchPlayerColor={switchPlayerColor}
         />
-        {loading ? <span role="status">Loading opening explorer…</span> : null}
       </OpeningExplorerPanel>
       {picker.isOpen ? (
         <UsernamePickerModal
