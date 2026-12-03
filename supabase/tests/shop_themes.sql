@@ -1,4 +1,4 @@
--- Run in Firefox against the current database; all fixture writes roll back.
+-- Run from the terminal against the current database. All fixture writes roll back.
 begin;
 do $$
 declare

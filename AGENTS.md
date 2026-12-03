@@ -27,8 +27,8 @@ have all been handled and verified.
 
 ## SQL tooling
 
-- Use the Supabase API from the terminal for database reads and supported writes. Use existing RPCs for application operations.
-- Always use Firefox when running SQL for this project. Do not use Chrome or another browser for SQL workflows.
+- Use Supabase from the terminal for all database work. Prefer the REST API and existing RPCs for application reads and writes.
+- Run raw SQL and migrations from the terminal through the Supabase Management API, Supabase CLI, or a direct PostgreSQL connection. This rule supersedes older browser directions in playbooks and SQL comments.
 - Always use the new/current database. Never query, modify, or otherwise use the old/legacy database.
 
 ## Prediction market liquidity
