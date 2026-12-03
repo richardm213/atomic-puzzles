@@ -137,6 +137,11 @@ test("game review connects the recorded moves to the puzzle and its branches", a
 
   await expect(review).toHaveAttribute("aria-keyshortcuts", "g");
   await expect(review.getByText("G", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Puzzle analysis" })
+      .getByRole("button", { name: "Game moves", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("g");
   await expect(back).toBeVisible();
   await expect(back.getByText("G", { exact: true })).toBeVisible();

@@ -1702,6 +1702,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       explorerOpen={explorerOpen && canUseOpeningExplorer}
       onToggleExplorer={toggleOpeningExplorer}
       boardFrameRef={isMobileLayout ? undefined : boardPanelRef}
+      gameMovesAction={gameReviewAction}
       analysisActions={
         user?.username ? (
           <PuzzleComposerButton
@@ -2476,7 +2477,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       {!isMobileLayout ? (
         <div className="puzzleSolveRail">
           {blindPuzzlePanel ?? puzzleAnalysisPanel}
-          {gameReviewAction}
           {permanentUnratedControl}
           {puzzleSaveNotices}
         </div>
@@ -2581,7 +2581,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         <div className="mobileWorkflowPanel">
           <div className="mobileActionCard">
             {renderPuzzleInfoSection(true)}
-            {gameReviewAction}
+            {!showSolution ? gameReviewAction : null}
           </div>
         </div>
       ) : null}
