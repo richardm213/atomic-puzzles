@@ -85,12 +85,16 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   const tree = played.getByRole("list", { name: "Analysis variations" });
   const review = page.getByRole("button", { name: "Game moves", exact: true });
   const back = page.getByRole("button", { name: "Back to puzzle moves" });
-  for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+  const attempts = page.getByRole("tab", { name: "Other attempts" });
+  for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "g", "o"]) {
     await page.keyboard.press(key);
   }
   await expect(review).toHaveCount(0);
   await expect(back).toHaveCount(0);
   await expect(tree).toHaveCount(0);
+  await expect(attempts).toBeDisabled();
+  await expect(attempts).toHaveAttribute("aria-selected", "false");
+  await expect(page.getByText("No other attempts yet.")).toHaveCount(0);
   await page.getByRole("button", { name: "Resign and reveal the solution" }).click();
   await expect(review).toHaveCount(0);
   await page.getByRole("button", { name: "Confirm resignation" }).click();
@@ -100,6 +104,12 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   const firstPuzzleMove = tree.getByRole("button", { name: "2. Nf3", exact: true });
   const lastPuzzleMove = tree.getByRole("button", { name: "2... Nc6", exact: true });
   const goToStart = played.getByRole("button", { name: "Go to start" });
+  await expect(attempts).toHaveAttribute("aria-keyshortcuts", "o");
+  await page.keyboard.press("o");
+  await expect(attempts).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("No other attempts yet.")).toBeVisible();
+  await page.keyboard.press("o");
+  await expect(attempts).toHaveAttribute("aria-selected", "false");
   await firstPuzzleMove.click();
   const choices = played.getByRole("group", { name: "Choose continuation" });
   await page.keyboard.press("ArrowDown");
@@ -125,8 +135,11 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   const puzzleCustomMove = tree.getByRole("button", { name: /Nf6/ });
   await expect(puzzleCustomMove).toHaveAttribute("aria-current", "step");
 
-  await review.click();
+  await expect(review).toHaveAttribute("aria-keyshortcuts", "g");
+  await expect(review.getByText("G", { exact: true })).toBeVisible();
+  await page.keyboard.press("g");
   await expect(back).toBeVisible();
+  await expect(back.getByText("G", { exact: true })).toBeVisible();
   await expect(explorerToggle).toHaveCount(0);
   await expect(puzzleCustomMove).toHaveAttribute("aria-current", "step");
   await page.keyboard.press("ArrowLeft");
@@ -167,7 +180,7 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   const otherPuzzleCustomMove = tree.getByRole("button", { name: /d5/ });
   await expect(otherPuzzleCustomMove).toHaveAttribute("aria-current", "step");
 
-  await back.click();
+  await page.keyboard.press("g");
   await expect(review).toBeVisible();
   await expect(puzzleStart).toHaveCount(0);
   await expect(otherPuzzleCustomMove).toHaveAttribute("aria-current", "step");
@@ -268,7 +281,7 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   expect(gameRequests).toEqual([{ action: "status", gameId }]);
   expect(explorerRequests).toEqual([]);
 
-  await page.getByRole("button", { name: "Game moves", exact: true }).click();
+  await page.keyboard.press("g");
   await expect(open).toHaveAttribute("aria-pressed", "false");
   const analysisPane = page.getByRole("region", { name: "Puzzle analysis", exact: true });
   const toolbar = analysisPane.getByLabel("Move navigation");
@@ -321,7 +334,7 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   await expect(
     page.getByRole("list", { name: "Analysis variations" }).getByRole("button", { name: /Nc3/ }),
   ).toHaveAttribute("aria-current", "step");
-  await page.getByRole("button", { name: "Back to puzzle moves", exact: true }).click();
+  await page.keyboard.press("g");
   await expect(explorer).toHaveCount(0);
   await expect(open).toHaveCount(0);
 });
@@ -351,6 +364,7 @@ test("mobile Puzzle Test offers game review after solving standalone puzzles", a
   await expect(explorer).toHaveCount(0);
   await page.getByRole("tab", { name: /Solution/ }).click();
   await expect(page.getByRole("button", { name: "Show opening explorer" })).toHaveCount(0);
+  await expect(review.getByText("G", { exact: true })).toHaveCount(0);
   await review.click();
   await expect(page.getByRole("tab", { name: /Solution/ })).toHaveAttribute(
     "aria-selected",

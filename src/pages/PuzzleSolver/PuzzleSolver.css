@@ -1358,6 +1358,17 @@ button.puzzleRatingBadge.editable:focus-visible {
 
 .puzzleGameReviewToggle {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.puzzleGameReviewToggle kbd {
+  padding-inline: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font: inherit;
 }
 
 .puzzleExplanationEditButton {

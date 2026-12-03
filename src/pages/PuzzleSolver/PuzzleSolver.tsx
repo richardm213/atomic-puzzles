@@ -50,7 +50,11 @@ import {
   matchingLineIndexes,
   sortMatchingLineIndexes,
 } from "../../components/VariationTree/VariationTree";
-import { PUZZLE_REPLY_DELAYS_MS, useAppSettings } from "../../context/AppSettings";
+import {
+  PUZZLE_REPLY_DELAYS_MS,
+  useAppSettings,
+  useKeyboardShortcutSettings,
+} from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import {
   PuzzleComposerButton,
@@ -67,6 +71,7 @@ import {
 } from "../../lib/analysis/boardState";
 import { movePrefix, startingPlyFromFen } from "../../lib/chess/pgn";
 import { previewCoinChange } from "../../lib/coins/coinEvents";
+import { keyboardShortcutAria, keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import {
   fetchCustomPuzzleSet,
   getOrderedPuzzleIndexesForCustomSet,
@@ -222,6 +227,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     dashboardSetId: routeDashboardSetId = "",
   } = useParams({ strict: false });
   const { isLoading: isAuthLoading, login, user } = useAuth();
+  const keyboardShortcuts = useKeyboardShortcutSettings();
   const normalizedUsername = normalizeUsername(user?.username);
   const userPuzzleRatingQuery = useQuery({
     ...puzzleUserRatingQueryOptions(normalizedUsername),
@@ -1316,6 +1322,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     });
   };
 
+  const toggleOtherPuzzleAttempts = () =>
+    selectPuzzleInfoTab(otherPuzzleAttemptsOpen ? null : "attempts");
+
   const handleSelectOtherPuzzleAttemptsTab = () => {
     if (!isAnalysisMode) return;
 
@@ -1323,7 +1332,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       void otherAttemptsQuery.refetch();
       return;
     }
-    selectPuzzleInfoTab(otherPuzzleAttemptsOpen ? null : "attempts");
+    toggleOtherPuzzleAttempts();
   };
 
   const handleSelectExplanationTab = () => {
@@ -1628,11 +1637,28 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     setSolutionNavigation({ type: "restoreAnalysis", snapshot });
     setShowGameMoves(!showGameMoves);
   };
-  useBoardActionShortcuts({ toggleExplorer: toggleOpeningExplorer }, canUseOpeningExplorer);
+  useBoardActionShortcuts(
+    {
+      ...(canUseOpeningExplorer ? { toggleExplorer: toggleOpeningExplorer } : {}),
+      ...(gameReview ? { togglePuzzleGameMoves: toggleGameReview } : {}),
+      togglePuzzleOtherAttempts: toggleOtherPuzzleAttempts,
+    },
+    isAnalysisMode,
+  );
   const gameReviewLabel = activeGameReview ? "Back to puzzle moves" : "Game moves";
+  const gameReviewShortcut = isMobileLayout
+    ? ""
+    : keyboardShortcutHint(keyboardShortcuts, "togglePuzzleGameMoves");
   const gameReviewAction = gameReview ? (
-    <button type="button" className="puzzleGameReviewToggle" onClick={toggleGameReview}>
+    <button
+      type="button"
+      className="puzzleGameReviewToggle"
+      aria-keyshortcuts={keyboardShortcutAria(keyboardShortcuts, "togglePuzzleGameMoves")}
+      title={gameReviewShortcut ? `${gameReviewLabel} (${gameReviewShortcut})` : undefined}
+      onClick={toggleGameReview}
+    >
       {gameReviewLabel}
+      {gameReviewShortcut ? <kbd aria-hidden="true">{gameReviewShortcut}</kbd> : null}
     </button>
   ) : null;
   const startPuzzleDraft = () => {
@@ -1746,6 +1772,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       }}
       attempts={{
         canView: isAnalysisMode,
+        shortcut: isAnalysisMode
+          ? keyboardShortcutAria(keyboardShortcuts, "togglePuzzleOtherAttempts")
+          : undefined,
         puzzleKey: activePuzzleKey,
         status: otherPuzzleAttemptsStatus,
         rows: otherAttemptsQuery.data ?? [],

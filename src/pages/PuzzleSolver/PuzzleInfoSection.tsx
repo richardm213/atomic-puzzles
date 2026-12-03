@@ -50,6 +50,7 @@ type PuzzleInfoSectionProps = {
   };
   attempts: {
     canView: boolean;
+    shortcut?: string | undefined;
     puzzleKey: string;
     status: "idle" | "loading" | "loaded" | "error";
     rows: PuzzleProgressWithUsernameRow[];
@@ -316,6 +317,7 @@ export const PuzzleInfoSection = ({
           onClick={attempts.onToggle}
           disabled={!attempts.canView || !attempts.puzzleKey || attempts.status === "loading"}
           aria-label={mobile ? "Attempts" : "Other attempts"}
+          aria-keyshortcuts={attempts.shortcut}
           aria-expanded={showAttempts}
           aria-selected={showAttempts}
           title={
