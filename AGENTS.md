@@ -27,6 +27,7 @@ have all been handled and verified.
 
 ## SQL tooling
 
+- Use the Supabase API from the terminal for database reads and supported writes. Use existing RPCs for application operations.
 - Always use Firefox when running SQL for this project. Do not use Chrome or another browser for SQL workflows.
 - Always use the new/current database. Never query, modify, or otherwise use the old/legacy database.
 
