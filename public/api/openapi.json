@@ -669,6 +669,7 @@
           "enum": [
             "matches",
             "player_game_counts",
+            "player_of_day",
             "latest_match",
             "aliases",
             "weekly_ratings",

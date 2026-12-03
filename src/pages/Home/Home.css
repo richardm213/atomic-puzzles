@@ -14,6 +14,7 @@
 }
 
 .homeHero,
+.homeDailyPlayer,
 .homeDirectory {
   width: 100%;
   max-width: 900px;
@@ -157,7 +158,7 @@
   margin: 0;
 }
 
-.homeDirectory h2 {
+:is(.homeDirectory, .homeDailyPlayer) h2 {
   margin-bottom: var(--space-4);
   color: var(--color-heading);
   font-size: 19px;
@@ -171,22 +172,86 @@
   list-style: none;
 }
 
-.homeDirectory a {
+:is(.homeDirectory, .homeDailyPlayer) a {
   color: var(--color-heading);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.homeDirectory a:is(:hover, :focus-visible) {
+:is(.homeDirectory, .homeDailyPlayer) a:is(:hover, :focus-visible) {
   color: var(--color-primary-pale);
   text-decoration: underline;
   text-underline-offset: 0.22em;
 }
 
-.homeDirectory a:focus-visible {
+:is(.homeDirectory, .homeDailyPlayer) a:focus-visible {
   border-radius: var(--radius-sm);
   outline: 2px solid var(--color-primary-ring);
   outline-offset: 3px;
+}
+
+.homeDailyPlayerCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  padding: clamp(var(--space-5), 4vw, var(--space-8));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-panel);
+}
+
+.homeDailyPlayerCard:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.homeDailyPlayerCard :is(h3, p, dl, dd) {
+  margin: 0;
+}
+
+.homeDailyPlayerCard h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: clamp(22px, 2.6vw, 29px);
+  line-height: 1.15;
+}
+
+.homeDailyPlayerCard h3 + p {
+  margin-top: var(--space-2);
+}
+
+.homeDailyPlayerCard h3 a {
+  display: inline-grid;
+  min-height: var(--control-height-touch);
+  align-items: center;
+}
+
+.homeDailyPlayerCard p {
+  color: var(--color-muted);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.homeDailyPlayerCard dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-5);
+  padding-inline-start: var(--space-6);
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.homeDailyPlayerCard dt {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.homeDailyPlayerCard dd {
+  color: var(--color-heading);
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .homeFeaturedTournament {
@@ -325,8 +390,19 @@
 }
 
 @media (max-width: 680px) {
+  .homeDailyPlayerCard,
   .homeDirectory {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .homeDailyPlayerCard dl {
+    padding-block-start: var(--space-5);
+    padding-inline-start: 0;
+    border-block-start: 1px solid var(--color-border);
+    border-inline-start: 0;
+  }
+
+  .homeDirectory {
     gap: var(--space-6);
   }
 

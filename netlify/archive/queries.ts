@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { type Mode, rankingEligibilityByMode } from "../../src/constants/matches";
+import { loadAllPages } from "../../shared/lib/pagination";
+import { isMode, type Mode, rankingEligibilityByMode } from "../../src/constants/matches";
+import type { PlayerOfDay } from "../../src/lib/archive/types";
+import { createServerSupabase } from "../platform/environment";
 import { getArchiveClient } from "./client";
 import {
   decodePackedTimeline,
@@ -84,6 +87,7 @@ const RESOURCE_PARAMETERS: Record<string, ReadonlySet<string>> = {
   weekly_ratings: new Set(["resource", "username", "mode"]),
   ratings: new Set(["resource", "username", "mode", "limit"]),
   player_directory: new Set(["resource", "limit"]),
+  player_of_day: new Set(["resource"]),
   leaderboard: new Set(["resource", "month", "mode", "username", "limit"]),
   yearly_leaderboard: new Set(["resource", "year", "mode", "limit"]),
   leaderboard_counts: new Set(["resource"]),
@@ -328,19 +332,16 @@ const queryMatches = async (params: URLSearchParams) => {
     }
   }
   const where = clauses.length ? clauses.join(" and ") : "1 = 1";
-  const gamesSelection =
-    normalizedSchema
-      ? `(select group_concat(game_entry, '|') from (
+  const gamesSelection = normalizedSchema
+    ? `(select group_concat(game_entry, '|') from (
           select g.game_id || ',,' || (g.result >> 1) || ',' || ((g.result & 1) + 1)${schemaVersion >= 5 ? " || ',' || gtc.value" : ""} game_entry
           from games g${schemaVersion >= 5 ? " join time_controls gtc on gtc.id=g.time_control_id" : ""} where g.match_id=m.id order by g.game_index)) games`
-      : "m.games";
+    : "m.games";
   const tournamentSelection = normalizedSchema ? "t.value tournament_id" : "m.tournament_id";
-  const sourceSelection =
-    supportsPychess
-      ? "case m.source when 0 then 'lobby' when 1 then 'arena' when 2 then 'friend' when 3 then 'swiss' when 4 then 'chesscom' when 5 then 'pychess' else 'unknown' end"
-      : "case m.source when 0 then 'lobby' when 1 then 'arena' when 2 then 'friend' when 3 then 'swiss' when 4 then 'chesscom' else 'unknown' end";
-  const tournamentJoin =
-    normalizedSchema ? " left join tournaments t on t.id=m.tournament_id" : "";
+  const sourceSelection = supportsPychess
+    ? "case m.source when 0 then 'lobby' when 1 then 'arena' when 2 then 'friend' when 3 then 'swiss' when 4 then 'chesscom' when 5 then 'pychess' else 'unknown' end"
+    : "case m.source when 0 then 'lobby' when 1 then 'arena' when 2 then 'friend' when 3 then 'swiss' when 4 then 'chesscom' else 'unknown' end";
+  const tournamentJoin = normalizedSchema ? " left join tournaments t on t.id=m.tournament_id" : "";
   const selectMatch = `select m.match_id,${modeNameSql("m.mode")} mode,p1.username player_1,p2.username player_2,m.start_ts,tc.value time_control,
       ${sourceSelection} source,
       ${tournamentSelection},${gamesSelection},m.p1_before_rating/10.0 p1_before_rating,m.p1_after_rating/10.0 p1_after_rating,
@@ -422,7 +423,7 @@ const querySpectatorChat = async (gameId: string) => {
     });
     const raw = result.rows[0]?.messages;
     return typeof raw === "string"
-      ? spectatorChatSchema.safeParse(JSON.parse(raw)).data ?? null
+      ? (spectatorChatSchema.safeParse(JSON.parse(raw)).data ?? null)
       : null;
   } catch (error) {
     if (
@@ -482,7 +483,14 @@ const queryGame = async (params: URLSearchParams) => {
   };
 };
 
-const queryAliases = async (params: URLSearchParams) => {
+const hasAliasBotColumn = async (): Promise<boolean> => {
+  const result = await getArchiveClient().execute(
+    "select 1 as present from pragma_table_info('aliases') where name='bot' limit 1",
+  );
+  return result.rows.length > 0;
+};
+
+const queryAliases = async (params: URLSearchParams): Promise<JsonRow[]> => {
   const requested = boundedStringParam(params, "username", 100);
   const search = boundedStringParam(params, "query", 100).toLowerCase();
   if (search && !USERNAME_SEARCH_PATTERN.test(search)) {
@@ -505,10 +513,7 @@ const queryAliases = async (params: URLSearchParams) => {
     });
     canonical = String(resolved.rows[0]?.username ?? canonical);
   }
-  const botColumn = await archive.execute(
-    "select 1 as present from pragma_table_info('aliases') where name='bot' limit 1",
-  );
-  const botSelection = botColumn.rows.length > 0 ? "a.bot" : "0 as bot";
+  const botSelection = (await hasAliasBotColumn()) ? "a.bot" : "0 as bot";
   const searchPattern = `%${escapeLikePattern(search)}%`;
   const result = await archive.execute(
     search
@@ -589,6 +594,95 @@ const queryPlayerDirectory = async (params: URLSearchParams) => {
     args: [limit],
   });
   return normalizedRows(result.rows);
+};
+
+const queryPlayerOfDay = async (timestamp: number): Promise<PlayerOfDay | null> => {
+  const day = new Date(timestamp).toISOString().slice(0, 10);
+  const supabase = createServerSupabase("Player of the day");
+  const { data: saved, error: readError } = await supabase
+    .from("daily_player_features")
+    .select("username,summary,reward_recipient,reward_transfer_id")
+    .eq("featured_on", day)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (saved?.summary && (!saved.reward_recipient || saved.reward_transfer_id)) {
+    return saved.summary as PlayerOfDay;
+  }
+
+  let username = saved?.username as string | undefined;
+  if (!username) {
+    const siteUsers = await loadAllPages(async (offset, size) => {
+      const { data, error } = await supabase
+        .from("users")
+        .select("username")
+        .order("username")
+        .range(offset, offset + size - 1);
+      if (error) throw error;
+      return data ?? [];
+    });
+    const { rows } = await getArchiveClient().execute({
+      sql: `select lower(username) username from players
+        union select lower(u.value) username from json_each(?) u
+        where not exists (
+          select 1 from aliases a
+          where a.alias=lower(u.value) collate nocase and a.count_games in ('y','n','o')
+        )`,
+      args: [JSON.stringify(siteUsers.map((user) => user.username))],
+    });
+    const { data, error } = await supabase.rpc("draw_daily_player", {
+      p_day: day,
+      p_usernames: rows.map((row) => String(row.username)),
+    });
+    if (error) throw error;
+    if (!data) return null;
+    username = data as string;
+  }
+
+  let result = saved?.summary as PlayerOfDay | null | undefined;
+  let lichessNames: string[] = [];
+  if (!result) {
+    const params = new URLSearchParams({ username });
+    const [accounts, ratings, summary] = await Promise.all([
+      queryAliases(params),
+      queryRatings(params),
+      queryPlayerSummary(username),
+    ]);
+    const identity = accounts.filter((row) => row.username === username);
+    const canonicalBanned = identity.some(
+      (row) => row.banned && String(row.alias).toLowerCase() === username,
+    );
+    const bestRating = ratings
+      .filter((row) => Number(row.games) > 0 && Number(row.rating) > 0)
+      .sort((a, b) => Number(b.rating) - Number(a.rating))[0];
+    const alternateNames = (excludedSources: string[]) => [
+      ...new Set(
+        identity
+          .filter((row) => !excludedSources.includes(String(row.count_games)))
+          .map((row) => String(row.alias).trim().toLowerCase())
+          .filter((alias) => alias && alias !== username),
+      ),
+    ];
+    lichessNames = [username, ...alternateNames(["p", "c"])];
+    result = {
+      username,
+      banned: canonicalBanned || (identity.length > 0 && identity.every((row) => row.banned)),
+      aliases: alternateNames(["p"]),
+      rating:
+        bestRating && isMode(bestRating.tc)
+          ? { tc: bestRating.tc, value: Number(bestRating.rating) }
+          : null,
+      firstPlayedAt: summary.start_ts,
+      games: summary.total_games,
+    };
+  }
+
+  const { data, error } = await supabase.rpc("finish_daily_player", {
+    p_day: day,
+    p_summary: result,
+    p_lichess_names: lichessNames,
+  });
+  if (error) throw error;
+  return data as PlayerOfDay;
 };
 
 // Weekly aggregates are maintained by the matches pipeline, not recomputed here.
@@ -748,46 +842,44 @@ export const queryAchievementRatingPeaks = async (
   });
 };
 
-export const queryArchiveResource = async (params: URLSearchParams): Promise<unknown> => {
+const queryPlayerSummary = async (username: string) => {
+  const schemaVersion = await getSchemaVersion();
+  const normalizedSchema = schemaVersion >= 3;
+  const playerIdSql = `(select coalesce(
+    (select a.player_id from aliases a where a.alias=? or (a.count_games<>'p' and lower(a.alias)=?)
+      order by case when a.alias=? then 0 else 1 end limit 1),
+    (select p.id from players p where p.username=? limit 1)
+  ))`;
+  const gameCountSql = normalizedSchema
+    ? "count(g.game_id)"
+    : "sum(case when trim(coalesce(m.games, ''), '|') = '' then 0 else length(trim(m.games, '|')) - length(replace(trim(m.games, '|'), '|', '')) + 1 end)";
+  const result = await getArchiveClient().execute({
+    sql: `select min(m.start_ts) start_ts,coalesce(${gameCountSql},0) total_games
+      from matches m${normalizedSchema ? " join games g on g.match_id=m.id" : ""}
+      where m.player_1_id=${playerIdSql} or m.player_2_id=${playerIdSql}`,
+    args: [username, username, username, username, username, username, username, username],
+  });
+  const row = result.rows[0];
+  return {
+    start_ts: row?.start_ts === null || row?.start_ts === undefined ? null : Number(row.start_ts),
+    total_games: Number(row?.total_games) || 0,
+  };
+};
+
+export const queryArchiveResource = async (
+  params: URLSearchParams,
+  timestamp = Date.now(),
+): Promise<unknown> => {
   const resource = boundedStringParam(params, "resource", 50);
   validateResourceParameters(params, resource);
   if (resource === "game") return queryGame(params);
   if (resource === "matches") return queryMatches(params);
   if (resource === "player_summary") {
     const username = boundedStringParam(params, "username", 100).toLowerCase();
-    if (!username || !USERNAME_SEARCH_PATTERN.test(username)) {
+    if (!USERNAME_SEARCH_PATTERN.test(username)) {
       throw new ArchiveRequestError("Valid username is required");
     }
-    const schemaVersion = await getSchemaVersion();
-    const normalizedSchema = schemaVersion >= 3;
-    const playerIdSql = `(select coalesce(
-      (select a.player_id from aliases a where a.alias=? or (a.count_games<>'p' and lower(a.alias)=?)
-        order by case when a.alias=? then 0 else 1 end limit 1),
-      (select p.id from players p where p.username=? limit 1)
-    ))`;
-    const gameCountSql = normalizedSchema
-      ? "count(g.game_id)"
-      : "sum(case when trim(coalesce(m.games, ''), '|') = '' then 0 else length(trim(m.games, '|')) - length(replace(trim(m.games, '|'), '|', '')) + 1 end)";
-    const result = await getArchiveClient().execute({
-      sql: `select min(m.start_ts) start_ts,coalesce(${gameCountSql},0) total_games
-        from matches m${normalizedSchema ? " join games g on g.match_id=m.id" : ""}
-        where m.player_1_id=${playerIdSql} or m.player_2_id=${playerIdSql}`,
-      args: [
-        username,
-        username,
-        username,
-        username,
-        username,
-        username,
-        username,
-        username,
-      ],
-    });
-    const row = result.rows[0];
-    return {
-      start_ts: row?.start_ts === null || row?.start_ts === undefined ? null : Number(row.start_ts),
-      total_games: Number(row?.total_games) || 0,
-    };
+    return queryPlayerSummary(username);
   }
   if (resource === "player_game_counts") {
     const username = boundedStringParam(params, "username", 100).toLowerCase();
@@ -818,6 +910,7 @@ export const queryArchiveResource = async (params: URLSearchParams): Promise<unk
   if (resource === "weekly_ratings") return queryWeeklyRatings(params);
   if (resource === "ratings") return queryRatings(params);
   if (resource === "player_directory") return queryPlayerDirectory(params);
+  if (resource === "player_of_day") return queryPlayerOfDay(timestamp);
   if (resource === "leaderboard") return queryLeaderboard(params);
   if (resource === "yearly_leaderboard") return queryYearlyLeaderboard(params);
   if (resource === "leaderboard_counts") return queryLeaderboardCounts();

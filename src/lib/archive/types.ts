@@ -35,6 +35,15 @@ export type LeaderboardRow = {
   tc: ArchiveMode;
 };
 
+export type PlayerOfDay = {
+  username: string;
+  banned: boolean;
+  rating: { tc: ArchiveMode; value: number } | null;
+  firstPlayedAt: number | null;
+  games: number;
+  aliases: string[];
+};
+
 export type LeaderboardPlayerCountRow = {
   month_value: string;
   mode: string;
