@@ -24,7 +24,6 @@ import {
   SHOP_TEXTURE_LABELS,
   SHOP_TEXTURES_FOR_SALE,
   SHOP_THEME_ITEMS,
-  SHOP_THEME_KEYS,
   type ShopThemePalette,
 } from "../../../shared/domain/coins";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
@@ -204,6 +203,7 @@ export const ShopPage = () => {
   const { setTheme } = useAppSettings();
   const queryClient = useQueryClient();
   const username = normalizeUsername(user?.username) || "anonymous";
+  const hasIncludedThemes = isAuthenticated && hasComplimentarySiteThemes(user?.username);
   const summary = useQuery({
     ...coinSummaryQueryOptions(username),
     enabled: isAuthenticated,
@@ -331,15 +331,18 @@ export const ShopPage = () => {
       })
       .map((purchase) => purchase.itemKey),
   );
-  if (isAuthenticated && hasComplimentarySiteThemes(user?.username)) {
-    SHOP_THEME_KEYS.forEach((key) => unavailableItemKeys.add(key));
-  }
   const busy = daily.isPending || redeem.isPending;
+  const canBuy = (item: (typeof shopItems)[number]) =>
+    !unavailableItemKeys.has(item.key) &&
+    !(item.theme && hasIncludedThemes) &&
+    !shopClosed &&
+    balance >= item.cost &&
+    !busy;
   const errorValue = summary.error ?? daily.error ?? redeem.error;
   const error = getErrorMessage(errorValue, "");
 
   const redeemItem = (item: (typeof shopItems)[number]) => {
-    if (unavailableItemKeys.has(item.key) || shopClosed || balance < item.cost || busy) return;
+    if (!canBuy(item)) return;
     redeem.reset();
     setRequestedUsername("");
     setSelectedReward(item);
@@ -351,15 +354,7 @@ export const ShopPage = () => {
 
   const confirmRedemption = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (
-      shopClosed ||
-      !selectedReward ||
-      unavailableItemKeys.has(selectedReward.key) ||
-      balance < selectedReward.cost ||
-      busy
-    ) {
-      return;
-    }
+    if (!selectedReward || !canBuy(selectedReward)) return;
     const requested = requestedUsername.trim();
     if (selectedReward.key === "username_change" && !/^[A-Za-z0-9_-]{3,30}$/.test(requested)) {
       return;
@@ -610,16 +605,14 @@ export const ShopPage = () => {
                       <h3>{item.name}</h3>
                       {item.description ? <p>{item.description}</p> : null}
                     </div>
-                    <button
-                      type="button"
-                      disabled={shopClosed || balance < item.cost || busy}
-                      onClick={() => redeemItem(item)}
-                    >
-                      {shopClosed
-                        ? "Closed"
-                        : redeem.isPending && redeem.variables?.itemKey === item.key
-                          ? "Buying…"
-                          : "Buy"}
+                    <button type="button" disabled={!canBuy(item)} onClick={() => redeemItem(item)}>
+                      {item.theme && hasIncludedThemes
+                        ? "Included"
+                        : shopClosed
+                          ? "Closed"
+                          : redeem.isPending && redeem.variables?.itemKey === item.key
+                            ? "Buying…"
+                            : "Buy"}
                     </button>
                   </article>
                 ))}

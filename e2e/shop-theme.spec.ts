@@ -29,7 +29,10 @@ test("hidden textures are selectable only for the complimentary account", async 
     }),
   );
   await page.goto("/shop");
-  await expect(page.getByRole("heading", { name: "Change username", exact: true })).toBeVisible();
+  const amethyst = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "Amethyst theme", exact: true }),
+  });
+  await expect(amethyst.getByRole("button", { name: "Included" })).toBeDisabled();
   await expect(page.getByRole("heading", { name: / texture$/ })).toHaveCount(0);
 
   const openTextures = async () => {
