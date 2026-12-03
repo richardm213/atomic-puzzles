@@ -153,6 +153,9 @@
 }
 
 :root[data-palette="ruby"] {
+  --color-puzzle-feedback-correct: #2aa57d;
+  --color-puzzle-feedback-incorrect: #e34d4d;
+  --color-puzzle-feedback-retry: #bd821a;
   --puzzle-level-hue-1: 80;
   --puzzle-level-hue-2: 340;
   --puzzle-level-hue-3: 210;
@@ -177,6 +180,9 @@
 }
 
 :root[data-palette="emerald"] {
+  --color-puzzle-feedback-correct: #239b65;
+  --color-puzzle-feedback-incorrect: #d6494d;
+  --color-puzzle-feedback-retry: #6665df;
   --puzzle-level-hue-1: 155;
   --puzzle-level-hue-2: 245;
   --puzzle-level-hue-3: 90;
@@ -194,6 +200,9 @@
 }
 
 :root[data-palette="amethyst"] {
+  --color-puzzle-feedback-correct: #209988;
+  --color-puzzle-feedback-incorrect: #dd455d;
+  --color-puzzle-feedback-retry: #8570e3;
   --puzzle-level-hue-1: 265;
   --puzzle-level-hue-2: 175;
   --puzzle-level-hue-3: 55;
@@ -428,6 +437,9 @@
 
 /* Inception pairs steel-blue architecture with a pale blue horizon. */
 :root[data-theme="dark"][data-palette="inception"] {
+  --color-puzzle-feedback-correct: #34b98b;
+  --color-puzzle-feedback-incorrect: #f05a54;
+  --color-puzzle-feedback-retry: #d89d3c;
   --color-page-top: #132639;
   --color-page-bottom: #080f1b;
   --theme-panel-ink: #142335;
@@ -966,6 +978,9 @@
 
 /* Black changes the materials, not the dark mode's depth or semantic colors. */
 :root[data-palette="black"] {
+  --color-puzzle-feedback-correct: #76a941;
+  --color-puzzle-feedback-incorrect: #e15047;
+  --color-puzzle-feedback-retry: #369ed3;
   --puzzle-level-hue-1: 220;
   --puzzle-level-hue-2: 165;
   --puzzle-level-hue-3: 85;
