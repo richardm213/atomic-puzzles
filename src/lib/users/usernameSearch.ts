@@ -21,6 +21,7 @@ export type UsernameSearchSuggestion = {
 
 type UsernameSearchSuggestionOptions = {
   excludePyChessAliases?: boolean;
+  includeBannedAliases?: boolean;
 };
 
 type RankedUsernameSearchSuggestion = UsernameSearchSuggestion & {
@@ -137,14 +138,22 @@ export const searchUsernameSuggestions = async (
     const isPyChessOnly = (name: string) => pyChessNames.has(name) && !otherNames.has(name);
 
     aliasRows.forEach((row) => {
-      const members = [
-        { value: row.username, matchType: "username" as const },
-        ...row.aliases.map((alias) => ({ value: alias, matchType: "alias" as const })),
-      ];
+      const members = new Map([row.username, ...row.aliases].map((name) => [name, row.banned]));
+      if (options.includeBannedAliases) {
+        for (const account of row.accounts) {
+          if (account.banned && !account.bot && !members.has(account.alias)) {
+            members.set(account.alias, true);
+          }
+        }
+      }
 
-      members.forEach((member) => {
-        const normalizedMatchedName = normalizeUsername(member.value);
+      members.forEach((banned, name) => {
+        const normalizedMatchedName = normalizeUsername(name);
         if (isPyChessOnly(normalizedMatchedName)) return;
+        const matchType = name === row.username ? "username" : "alias";
+        const rank = getSuggestionRank(query, normalizedMatchedName, matchType);
+        if (rank === null) return;
+
         const pyChessAccount = options.excludePyChessAliases
           ? undefined
           : row.accounts.find(
@@ -156,14 +165,12 @@ export const searchUsernameSuggestions = async (
         const matchedName = pyChessAccount
           ? String(pyChessAccount.alias).trim()
           : normalizedMatchedName;
-        const rank = getSuggestionRank(query, normalizedMatchedName, member.matchType);
-        if (rank === null) return;
 
         addSuggestion(suggestionsByMatchedName, {
           username: row.username,
           matchedName,
-          matchType: member.matchType,
-          banned: Boolean(row.banned),
+          matchType,
+          banned,
           accountUsername: null,
           hasAtomicTourPoints: false,
           rank,
@@ -172,7 +179,7 @@ export const searchUsernameSuggestions = async (
     });
 
     usernames.forEach((username) => {
-      if (isPyChessOnly(username)) return;
+      if (isPyChessOnly(username) || suggestionsByMatchedName.get(username)?.banned) return;
       const rank = getSuggestionRank(query, username, "username");
       if (rank === null) return;
 
@@ -200,7 +207,7 @@ export const searchUsernameSuggestions = async (
     const aliasRowsByUsername = new Map(aliasRows.map((row) => [row.username, row]));
     const accountCandidatesBySuggestion = suggestions.map((suggestion) => {
       const identity = aliasRowsByUsername.get(suggestion.username);
-      if (identity?.banned || identity?.bot) return [];
+      if (suggestion.banned || identity?.bot) return [];
 
       return [
         suggestion.matchedName,

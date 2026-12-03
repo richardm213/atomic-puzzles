@@ -1,6 +1,7 @@
 .bannedPlayerMark {
   display: inline-flex;
   align-items: center;
+  flex: none;
   margin-inline-start: var(--space-1);
   color: var(--color-danger);
   font-size: 0.8em;

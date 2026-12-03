@@ -16,6 +16,7 @@ import {
 } from "react";
 
 import type { UsernameSearchSuggestion } from "../../lib/users/usernameSearch";
+import { BannedPlayerIcon } from "../BannedPlayerMark/BannedPlayerMark";
 import { PlayerLink } from "../PlayerLink/PlayerLink";
 import { TournamentPlayerLink } from "../TournamentPlayerLink/TournamentPlayerLink";
 
@@ -101,7 +102,10 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
       setSuggestionsPending(true);
       void import("../../lib/users/usernameSearch")
         .then(({ searchUsernameSuggestions }) =>
-          searchUsernameSuggestions(trimmedQuery, undefined, { excludePyChessAliases: true }),
+          searchUsernameSuggestions(trimmedQuery, undefined, {
+            excludePyChessAliases: true,
+            includeBannedAliases: true,
+          }),
         )
         .then((results) => {
           if (requestId !== requestIdRef.current) return;
@@ -238,6 +242,7 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
                       <span className="navSearchResultName">
                         {suggestion.matchedName.toLowerCase()}
                       </span>
+                      {suggestion.banned ? <BannedPlayerIcon /> : null}
                     </span>
                     <PlayerLink
                       className="navSearchResultDefault"
