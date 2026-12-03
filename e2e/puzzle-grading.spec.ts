@@ -26,6 +26,10 @@ test("a graded run survives reload, retries a failed save, and requires confirme
   let misses = 0;
   let ended = false;
   let failedOnce = false;
+  let finishResignation: () => void = () => undefined;
+  const pendingResignation = new Promise<void>((resolve) => {
+    finishResignation = resolve;
+  });
   const grading = () => ({
     runId: misses && !ended ? runId : null,
     graded: !ended,
@@ -50,7 +54,7 @@ test("a graded run survives reload, retries a failed save, and requires confirme
       },
     }),
   );
-  await page.route("**/api/puzzles/progress", (route) => {
+  await page.route("**/api/puzzles/progress", async (route) => {
     const body = route.request().postDataJSON();
     if (body.action === "gradingState") return route.fulfill({ json: grading() });
     requests.push(body);
@@ -58,8 +62,12 @@ test("a graded run survives reload, retries a failed save, and requires confirme
       failedOnce = true;
       return route.fulfill({ status: 503, json: { error: "Temporary interruption" } });
     }
-    if (body.attempt.resigned) ended = true;
-    else misses += 1;
+    if (body.attempt.resigned) {
+      await pendingResignation;
+      ended = true;
+    } else {
+      misses += 1;
+    }
     return route.fulfill({
       json: {
         coinDelta: ended ? 0 : -1.5 * Math.pow(0.5, misses - 1),
@@ -126,7 +134,13 @@ test("a graded run survives reload, retries a failed save, and requires confirme
   await expect(confirm).toHaveAttribute("aria-pressed", "true");
   expect(requests).toHaveLength(3);
   await confirm.click();
-  await expect.poll(() => requests.length).toBe(4);
+  try {
+    await expect(page.getByRole("button", { name: "Resigning…" })).toBeDisabled();
+    await expect(page.getByRole("tab", { name: "Other attempts", exact: true })).toBeDisabled();
+    await expect.poll(() => requests.length).toBe(4);
+  } finally {
+    finishResignation();
+  }
   expect(requests[3]?.attempt.resigned).toBe(true);
   await page.getByRole("tab", { name: "Other attempts", exact: true }).click();
   await expect(page.getByLabel("Played 1... a6")).toBeVisible();

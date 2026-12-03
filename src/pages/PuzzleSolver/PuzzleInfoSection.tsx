@@ -2,6 +2,7 @@ import {
   faCircleInfo,
   faClockRotateLeft,
   faFlag,
+  faHourglassHalf,
   faMagnifyingGlassChart,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
@@ -27,6 +28,7 @@ type PuzzleInfoSectionProps = {
   solution: {
     canReveal: boolean;
     canGiveUp: boolean;
+    resigning?: boolean;
     resignArmed?: boolean;
     buttonTitle: string;
     mobileAnalysis?: ReactNode;
@@ -261,20 +263,29 @@ export const PuzzleInfoSection = ({
             className={`puzzleInfoTab ${showSolution ? "active" : ""} ${solution.resignArmed ? "isArmed" : ""}`}
             onClick={solution.onToggle}
             disabled={!solution.canReveal}
+            aria-busy={solution.resigning || undefined}
             aria-selected={showSolution}
             aria-expanded={showSolution}
             title={showSolution ? "Hide the solution panel" : solution.buttonTitle}
           >
             <FontAwesomeIcon
-              icon={solution.canGiveUp ? faFlag : faMagnifyingGlassChart}
+              icon={
+                solution.resigning
+                  ? faHourglassHalf
+                  : solution.canGiveUp
+                    ? faFlag
+                    : faMagnifyingGlassChart
+              }
               aria-hidden="true"
             />
             <span>
-              {solution.canGiveUp
-                ? solution.resignArmed
-                  ? "Confirm resignation"
-                  : "Resign"
-                : "Solution"}
+              {solution.resigning
+                ? "Resigning…"
+                : solution.canGiveUp
+                  ? solution.resignArmed
+                    ? "Confirm resignation"
+                    : "Resign"
+                  : "Solution"}
             </span>
             {showSolution ? (
               <span className="puzzleInfoTabToggle" aria-hidden="true">

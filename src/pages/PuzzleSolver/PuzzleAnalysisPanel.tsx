@@ -1,6 +1,6 @@
 import "../../features/analysisWorkspace/AnalysisWorkspace.css";
 
-import { faFlag } from "@fortawesome/free-solid-svg-icons";
+import { faFlag, faHourglassHalf } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   type CSSProperties,
@@ -63,6 +63,7 @@ export const PuzzleAnalysisPanel = ({
   onHoverMove,
   onEngineMovesChange,
   canGiveUp,
+  resigning,
   onGiveUp,
   resignArmed,
   playback,
@@ -97,6 +98,7 @@ export const PuzzleAnalysisPanel = ({
   onHoverMove: (uci: string | null) => void;
   onEngineMovesChange: (moves: readonly string[] | null) => void;
   canGiveUp: boolean;
+  resigning: boolean;
   onGiveUp: () => void;
   resignArmed?: boolean;
   playback: PlaybackAvailability | undefined;
@@ -175,6 +177,11 @@ export const PuzzleAnalysisPanel = ({
     canEnd: Boolean(playback?.end),
     onNavigate: onNavigateMoves,
   };
+  const resignLabel = resigning
+    ? "Resigning…"
+    : resignArmed
+      ? "Confirm resignation"
+      : "Resign and reveal the solution";
 
   return (
     <section
@@ -271,18 +278,18 @@ export const PuzzleAnalysisPanel = ({
           <AnalysisPlaybackBar
             {...playbackProps}
             leading={
-              canGiveUp ? (
+              canGiveUp || resigning ? (
                 <button
                   type="button"
                   className={`analysisToolbarButton puzzleGiveUpButton${resignArmed ? " isArmed" : ""}`}
-                  aria-label={
-                    resignArmed ? "Confirm resignation" : "Resign and reveal the solution"
-                  }
-                  title={resignArmed ? "Confirm resignation" : "Resign and reveal the solution"}
+                  aria-label={resignLabel}
+                  title={resignLabel}
                   aria-pressed={Boolean(resignArmed)}
+                  aria-busy={resigning || undefined}
+                  disabled={resigning}
                   onClick={onGiveUp}
                 >
-                  <FontAwesomeIcon icon={faFlag} aria-hidden="true" />
+                  <FontAwesomeIcon icon={resigning ? faHourglassHalf : faFlag} aria-hidden="true" />
                 </button>
               ) : null
             }

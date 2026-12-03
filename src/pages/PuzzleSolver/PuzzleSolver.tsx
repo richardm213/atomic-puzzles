@@ -410,6 +410,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     retryProgressWriteRef,
     progressSaveError,
     progressSaving,
+    resigningPuzzleId,
     attemptedPuzzleIds,
     solvedPuzzleIds,
     unratedPuzzleIds,
@@ -1224,6 +1225,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     !progressSaveError;
   const canGiveUp = controlsReady && sessionAccess.canGiveUp;
   const canViewSolution = isAnalysisMode;
+  const resigning = !isAnalysisMode && resigningPuzzleId === activePuzzleKey;
   const solutionButtonTitle = isRetryFeedbackActive
     ? "Find the better move before viewing the solution."
     : hasAttemptedActivePuzzle
@@ -1739,6 +1741,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       onHoverMove={setAnalysisPreviewMove}
       onEngineMovesChange={setAnalysisEngineMoves}
       canGiveUp={!isMobileLayout && canGiveUp}
+      resigning={!isMobileLayout && resigning}
       resignArmed={resignArmed}
       onGiveUp={handleGiveUp}
       playback={playback}
@@ -1754,12 +1757,15 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       solution={{
         canReveal: canGiveUp || canViewSolution,
         canGiveUp,
+        resigning,
         resignArmed,
-        buttonTitle: canGiveUp
-          ? resignArmed
-            ? "Confirm resignation"
-            : "Resign and reveal the solution"
-          : solutionButtonTitle,
+        buttonTitle: resigning
+          ? "Resigning…"
+          : canGiveUp
+            ? resignArmed
+              ? "Confirm resignation"
+              : "Resign and reveal the solution"
+            : solutionButtonTitle,
         mobileAnalysis: mobile && !blindPosition ? puzzleAnalysisPanel : undefined,
         onToggle: canGiveUp ? handleGiveUp : handleSelectSolutionTab,
       }}
@@ -2572,7 +2578,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         </>
       ) : null}
 
-      {isMobileLayout && (hasAttemptedActivePuzzle || canGiveUp || canManagePuzzleExplanation) ? (
+      {isMobileLayout &&
+      (hasAttemptedActivePuzzle || canGiveUp || resigning || canManagePuzzleExplanation) ? (
         <div className="mobileWorkflowPanel">
           <div className="mobileActionCard">{renderPuzzleInfoSection(true)}</div>
         </div>
