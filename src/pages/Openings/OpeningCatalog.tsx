@@ -50,16 +50,13 @@ export const OpeningCatalog = () => {
       void client.invalidateQueries({ queryKey: ["opening-catalog"] });
     },
   });
+  if (catalog.data?.length === 0 && !catalog.error) return null;
+
   return (
     <section className="openingCatalog" aria-label="Opening courses">
       {catalog.isPending ? <p>Loading openings…</p> : null}
       {catalog.error ? (
         <p role="alert">{getErrorMessage(catalog.error, "Unable to load openings.")}</p>
-      ) : null}
-      {catalog.data?.length === 0 ? (
-        <p>
-          No openings have been published yet. <Link to="/openings">Create an opening</Link>
-        </p>
       ) : null}
       {catalog.data?.map((item) => {
         const owned = library.data?.find(
