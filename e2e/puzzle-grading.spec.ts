@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-const playBlackMove = async (page: Page, uci: string) => {
+const playMove = async (page: Page, uci: string, side: "black" | "white" = "black") => {
   const board = page.locator("cg-board");
   await expect(board).toBeVisible();
   const bounds = await board.boundingBox();
@@ -10,10 +10,9 @@ const playBlackMove = async (page: Page, uci: string) => {
   for (const square of [uci.slice(0, 2), uci.slice(2, 4)]) {
     const file = square.charCodeAt(0) - 97;
     const rank = Number(square[1]);
-    await page.mouse.click(
-      bounds.x + ((7.5 - file) * bounds.width) / 8,
-      bounds.y + ((rank - 0.5) * bounds.height) / 8,
-    );
+    const x = side === "white" ? file + 0.5 : 7.5 - file;
+    const y = side === "white" ? 8.5 - rank : rank - 0.5;
+    await page.mouse.click(bounds.x + (x * bounds.width) / 8, bounds.y + (y * bounds.height) / 8);
   }
 };
 
@@ -107,7 +106,7 @@ test("a graded run survives reload, retries a failed save, and requires confirme
   await expect(page.locator("cg-board")).toBeVisible();
   await expect(page.getByRole("button", { name: "Resign and reveal the solution" })).toHaveCount(0);
   await expect(page.getByText("Graded", { exact: true })).toHaveCount(0);
-  await playBlackMove(page, "a7a6");
+  await playMove(page, "a7a6");
   await expect.poll(() => requests.length).toBe(1);
   await expect(page.getByRole("button", { name: "Resign and reveal the solution" })).toBeEnabled();
   await expect(page.getByText("Graded", { exact: true })).toHaveCount(0);
@@ -116,7 +115,7 @@ test("a graded run survives reload, retries a failed save, and requires confirme
   await page.reload();
   await expect(page.getByText("Graded", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Resign and reveal the solution" })).toBeEnabled();
-  await playBlackMove(page, "b7b6");
+  await playMove(page, "b7b6");
   await expect.poll(() => requests.length).toBe(3);
   expect(requests[1]?.attempt.id).toBe(requests[2]?.attempt.id);
   expect(requests[2]?.attempt.runId).toBe(runId);
@@ -215,18 +214,18 @@ test("solving after a mistake earns coins while the first move and time stay in 
   const draftButton = page.getByRole("button", { name: "Submit puzzle", exact: true });
   const analysis = page.getByRole("region", { name: "Puzzle analysis" });
   await expect(draftButton).toHaveCount(0);
-  await playBlackMove(page, "a7a6");
+  await playMove(page, "a7a6");
   await expect(page.getByText("-1.5 coins", { exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Explanation", exact: true })).toBeDisabled();
   await expect(page.getByRole("tab", { name: "Other attempts", exact: true })).toBeDisabled();
   await expect(page.getByText("Play e5 followed by Nc6.")).toHaveCount(0);
   await expect(analysis.getByRole("button", { name: /e5|Nc6/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Resign and reveal the solution" })).toBeEnabled();
-  await playBlackMove(page, "e7e5");
+  await playMove(page, "e7e5");
   await expect(
     page.getByRole("region", { name: "Puzzle analysis" }).getByRole("button", { name: /Nf3/ }),
   ).toHaveAttribute("aria-current", "step");
-  await playBlackMove(page, "b8c6");
+  await playMove(page, "b8c6");
   await expect(page.getByText("+1.5 coins", { exact: true })).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[0]?.puzzleCorrect).toBe(false);
@@ -240,9 +239,9 @@ test("solving after a mistake earns coins while the first move and time stay in 
   await expect(page.getByLabel("Solved on the second try", { exact: true })).toBeVisible();
 
   await analysis.getByRole("button", { name: /e5/ }).click();
-  await playBlackMove(page, "c2c3");
+  await playMove(page, "c2c3");
   await analysis.getByRole("button", { name: /e5/ }).click();
-  await playBlackMove(page, "d2d4");
+  await playMove(page, "d2d4");
   await expect(analysis.getByRole("button", { name: /d4/ })).toHaveAttribute(
     "aria-current",
     "step",
@@ -396,9 +395,8 @@ test("opening set shares its catalog with the solver and records the final move 
         puzzles: [
           {
             ...catalogRow,
-            fen: "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1",
-            solution: "1... f6 2. e4 d5 3. Nc3 Bg4 4. d4 Na6",
-            intro: { beforeFen: initialFen, uci: "g1f3", san: "Nf3" },
+            fen: initialFen,
+            solution: "1. Nf3 f6 2. e4 d5 3. Nc3 Bg4 4. d4 Na6",
           },
         ],
       },
@@ -427,21 +425,21 @@ test("opening set shares its catalog with the solver and records the final move 
   await start.click();
   await expect(page.getByRole("heading", { name: "Opening intro" })).toBeVisible();
   await expect(page.getByText("No coins or rating", { exact: true })).toBeVisible();
-  await expect(page.locator(".orientation-black cg-board")).toBeVisible();
+  await expect(page.locator(".orientation-white cg-board")).toBeVisible();
   const analysis = page.getByRole("region", { name: "Puzzle analysis" });
   for (const [move, reply] of [
-    ["f7f6", "e4"],
-    ["d7d5", "Nc3"],
-    ["c8g4", "d4"],
+    ["g1f3", "f6"],
+    ["e2e4", "d5"],
+    ["b1c3", "Bg4"],
   ] as const) {
-    await playBlackMove(page, move);
+    await playMove(page, move, "white");
     await expect(analysis.getByRole("button", { name: new RegExp(reply) })).toHaveAttribute(
       "aria-current",
       "step",
     );
   }
   expect(attempts).toHaveLength(0);
-  await playBlackMove(page, "b8a6");
+  await playMove(page, "d2d4", "white");
   await expect.poll(() => attempts.length).toBe(1);
   expect(attempts[0]).toMatchObject({ puzzleCorrect: true });
   expect(attempts[0]?.attempt.pgn).toContain("Na6");
