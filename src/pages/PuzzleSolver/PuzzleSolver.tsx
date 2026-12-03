@@ -822,14 +822,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     [activePuzzleKey, hasSolvedPuzzle, testMode],
   );
   const shouldShowPuzzleTimer = showPuzzleTimer && attemptedPuzzleIdsReady && !hasSolvedPuzzle;
-  const showGradingEligibility =
-    !isOpeningIntro &&
-    !testMode &&
-    gradingState &&
-    (!gradingState.graded ||
-      (gradingAtEntry?.key === normalizedUsername + ":" + activePuzzleKey &&
-        gradingAtEntry.attempted));
-  const gradingLabel = gradingState ? puzzleGradingLabel(gradingState) : "";
   const hasSubmittedAttempt = activePuzzleKey ? submittedPuzzleIds.has(activePuzzleKey) : false;
   // Replay history never reveals answers or ends a fresh run.
   // Any open run has a submitted move; practice never stores a miss count.
@@ -846,6 +838,15 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     hasSolvedPuzzle,
   );
   const isAnalysisMode = sessionAccess.analysis;
+  const showGradingEligibility =
+    !isAnalysisMode &&
+    !isOpeningIntro &&
+    !testMode &&
+    gradingState &&
+    (!gradingState.graded ||
+      (gradingAtEntry?.key === normalizedUsername + ":" + activePuzzleKey &&
+        gradingAtEntry.attempted));
+  const gradingLabel = showGradingEligibility ? puzzleGradingLabel(gradingState) : "";
   const puzzleAnalysisDocument =
     analysisDocument?.visit === puzzleVisitKey ? analysisDocument : null;
   const puzzleAnalysisPgn =

@@ -227,6 +227,7 @@ test("solving after a mistake earns coins while the first move and time stay in 
   ).toHaveAttribute("aria-current", "step");
   await playMove(page, "b8c6");
   await expect(page.getByText("+1.5 coins", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Ungraded for/)).toHaveCount(0);
   expect(requests).toHaveLength(2);
   expect(requests[0]?.puzzleCorrect).toBe(false);
   expect(requests[1]?.puzzleCorrect).toBe(true);
@@ -334,8 +335,7 @@ test("a previously solved puzzle permits confirmed resignation before a move", a
   await expect(resign).toBeEnabled();
   await expect(page.getByRole("tab", { name: "Other attempts", exact: true })).toBeDisabled();
   const eligibility = page.getByText(/^Ungraded for/);
-  await expect(eligibility).toBeVisible();
-  const previousEligibility = await eligibility.innerText();
+  await expect(eligibility).toHaveAttribute("aria-description", /Graded attempts/);
   await resign.click();
   expect(writes).toHaveLength(0);
   await page.getByRole("button", { name: "Confirm resignation" }).click();
@@ -343,11 +343,9 @@ test("a previously solved puzzle permits confirmed resignation before a move", a
   expect(writes[0]?.attempt.resigned).toBe(true);
   expect(writes[0]?.puzzleCorrect).toBe(false);
   await expect(page.getByRole("tab", { name: "Other attempts", exact: true })).toBeEnabled();
-  await expect(eligibility).not.toHaveText(previousEligibility);
-  await expect(page.getByText(/^Ungraded for/)).toHaveAttribute(
-    "aria-description",
-    /Graded attempts/,
-  );
+  await expect(eligibility).toHaveCount(0);
+  await page.reload();
+  await expect(eligibility).toBeVisible();
 });
 
 test("opening set shares its catalog with the solver and records the final move without rewards", async ({
