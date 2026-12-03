@@ -635,6 +635,19 @@ export const AnalysisPage = ({
   };
 
   const closePuzzle = (result?: PuzzleCreationResult): void => {
+    if (solverDraft && !game && !workspace) {
+      void navigate({
+        href: solverDraft.returnTo,
+        replace: true,
+        state: {
+          resumePuzzleAnalysis: solverDraft.sourcePuzzleId,
+          ...(solverDraft.analysis ? { puzzleAnalysisReturn: solverDraft.analysis } : {}),
+          ...(result ? { puzzleDraftSubmission: result } : {}),
+        },
+      });
+      return;
+    }
+
     setNavigation(null);
     setPuzzleDraft(null);
     setPuzzleBoardState(null);
@@ -1229,23 +1242,7 @@ export const AnalysisPage = ({
                   solution={navigation || boardDocument.pgn.error ? "" : pgnText}
                   moveContentRef={moveContentRef}
                   onCancel={() => closePuzzle()}
-                  onAdded={(result) => {
-                    if (solverDraft) {
-                      void navigate({
-                        href: solverDraft.returnTo,
-                        replace: true,
-                        state: {
-                          resumePuzzleAnalysis: solverDraft.sourcePuzzleId,
-                          puzzleDraftSubmission: result,
-                          ...(solverDraft.analysis
-                            ? { puzzleAnalysisReturn: solverDraft.analysis }
-                            : {}),
-                        },
-                      });
-                    } else {
-                      closePuzzle(result);
-                    }
-                  }}
+                  onAdded={closePuzzle}
                 >
                   {moveNotation}
                   {continuationChoices}

@@ -192,6 +192,53 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   await expect(gameOnlyMove).toBeVisible();
 });
 
+test("canceling a puzzle draft restores analysis on the originating puzzle page", async ({
+  page,
+}) => {
+  await mockPuzzle(page);
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username: PUZZLE_ADMIN_USERNAME } } }),
+  );
+  const grading = {
+    runId: null,
+    graded: false,
+    availableAt: "2099-01-01T00:00:00Z",
+    permanent: false,
+    hasAttempted: true,
+    hasSolved: false,
+    misses: 0,
+    color: "green",
+  };
+  await page.route("**/api/puzzles/progress", (route) =>
+    route.fulfill({
+      json:
+        route.request().postDataJSON().action === "gradingState"
+          ? grading
+          : { grading, coinDelta: 0, rated: false, graded: false, ratingEvent: null },
+    }),
+  );
+  await page.route("**/api/puzzles/submit", (route) => route.fulfill({ json: { puzzleId: null } }));
+
+  for (const path of ["/solve/102", "/admin/puzzle-test/102"]) {
+    await page.goto(path);
+    await playMove(page, "g1f3");
+    const tree = page.getByRole("list", { name: "Analysis variations" });
+    await tree.getByRole("button", { name: /Nf3/ }).click();
+    await playMove(page, "g8f6");
+    const customMove = tree.getByRole("button", { name: /Nf6/ });
+    await expect(customMove).toHaveAttribute("aria-current", "step");
+
+    await page.getByRole("button", { name: /^(Create|Submit) puzzle$/ }).click();
+    await page
+      .getByRole("form", { name: "Puzzle draft" })
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(customMove).toHaveAttribute("aria-current", "step");
+  }
+});
+
 test("puzzle analysis uses saved evaluations and shares the resizable explorer in game moves", async ({
   page,
 }) => {
