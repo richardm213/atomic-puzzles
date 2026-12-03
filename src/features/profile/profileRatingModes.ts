@@ -13,9 +13,10 @@ const profileRatingModes = publicModeOptions.filter(
 const optionalModes: readonly Mode[] = profileRatingModes.filter(
   (mode) => mode === "rapid" || mode === "wolfrandom" || mode === "atomic960",
 );
+const fourthSlotOptions: readonly Mode[] = [...optionalModes, "ultrabullet"];
 
 export const getProfileRatingSlotOptions = (slotIndex: number): readonly Mode[] =>
-  slotIndex < mainSlotCount ? profileRatingModes : optionalModes;
+  slotIndex < mainSlotCount ? profileRatingModes : fourthSlotOptions;
 
 const representativeClockSeconds: Record<Mode, number> = {
   ultrabullet: 15,
@@ -105,7 +106,7 @@ export const getVisibleProfileRatingModes = (
   const automaticOrder = getAutomaticOrder(automaticCandidates.filter(meetsMinimum), activity);
   const selected = pinnedModes.flatMap((pinnedMode, slotIndex) => {
     if (pinnedMode) return [pinnedMode];
-    const allowed = getProfileRatingSlotOptions(slotIndex);
+    const allowed = slotIndex < mainSlotCount ? profileRatingModes : optionalModes;
     const mode = automaticOrder.find(
       (candidate) => allowed.includes(candidate) && !assignedModes.has(candidate),
     );

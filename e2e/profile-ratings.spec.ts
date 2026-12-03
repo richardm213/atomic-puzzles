@@ -28,7 +28,7 @@ test("profile ratings keep explicit slots through reload", async ({ page }) => {
   await page.getByRole("combobox", { name: "Rating 3" }).selectOption("blitz");
   await expect(ratingHeadings).toHaveText(["Bullet", "Wolfrandom", "Blitz", "Rapid"]);
 
-  await page.getByRole("combobox", { name: "Rating 1" }).selectOption("ultrabullet");
+  await page.getByRole("combobox", { name: "Rating 4" }).selectOption("ultrabullet");
   await page.reload();
-  await expect(ratingHeadings).toHaveText(["Ultra", "Bullet", "Blitz", "Wolfrandom"]);
+  await expect(ratingHeadings).toHaveText(["Bullet", "Wolfrandom", "Blitz", "Ultra"]);
 });
