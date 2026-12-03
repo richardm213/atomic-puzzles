@@ -174,116 +174,111 @@ export const PuzzleAnalysisPanel = ({
     onNavigate: onNavigateMoves,
   };
 
-  const gameMovesControl = gameMovesAction ? (
-    <div className="puzzleGameReviewActions">{gameMovesAction}</div>
-  ) : null;
-
   return (
-    <>
-      <section
-        ref={paneRef}
-        className={`puzzleAnalysisPanel${analysisActive ? " analysisActive" : ""}${explorerAvailable ? " withExplorer" : ""}`}
-        style={style}
-        aria-label="Puzzle analysis"
+    <section
+      ref={paneRef}
+      className={`puzzleAnalysisPanel${analysisActive ? " analysisActive" : ""}${explorerAvailable ? " withExplorer" : ""}`}
+      style={style}
+      aria-label="Puzzle analysis"
+    >
+      <div
+        ref={bodyRef}
+        className={`puzzleAnalysisBody${explorerAvailable ? ` analysisExplorerLayout ${explorerClass}` : ""}`}
+        aria-label="Played moves"
       >
-        <div
-          ref={bodyRef}
-          className={`puzzleAnalysisBody${explorerAvailable ? ` analysisExplorerLayout ${explorerClass}` : ""}`}
-          aria-label="Played moves"
-        >
-          <AnalysisEngineExplorerPanels
-            movePanelRef={movePanelRef}
-            engine={
-              analysisActive ? (
-                <div className="puzzleAnalysisEngine">
-                  <AtomicDbAnalysisBlock
-                    {...panelProps}
-                    beforeSettings={analysisActions}
-                    settings={engineSettings}
-                    setSettings={setEngineSettings}
-                    notationInline
-                    onDisable={() => onHoverMove(null)}
-                    onHoverMove={onHoverMove}
-                    onPlayLine={onPlayLine}
-                  />
-                  {!engineSettings.enabled ? gameMovesControl : null}
-                </div>
-              ) : null
-            }
-            moveContent={
-              <MoveNotation
-                reserveFirstRow
-                initialFen={initialFen}
-                lines={analysisActive ? lines : []}
-                moves={moves}
-                previousMove={
-                  previousMove
-                    ? { san: previousMove.san, ply: startingPlyFromFen(previousMove.beforeFen) }
-                    : undefined
-                }
-                beforePreviousMove={beforePreviousMove}
-                mainlineMarker={
-                  puzzleStartPly ? { ply: puzzleStartPly, label: "Puzzle start" } : undefined
-                }
-                currentPly={currentPly}
-                pinnedLineIndex={activeLineIndex}
-                inline
-                onNavigate={onNavigate}
-                onSelectVariation={onSelectVariation}
-                onCycleOptions={onCycleOptions}
-                {...moveEditing}
-              />
-            }
-            explorer={
-              explorerAvailable ? (
-                <PuzzleOpeningExplorer
-                  open={explorerOpen}
-                  fen={currentFen}
-                  orientation={orientation}
-                  currentPly={currentPly}
-                  canBrowse={!navigationPending && !terminalOutcome}
-                  engineEnabled={engineSettings.enabled}
-                  separatorProps={separatorProps}
-                  onPlayMove={(uci) => onPlayLine([uci])}
+        <AnalysisEngineExplorerPanels
+          movePanelRef={movePanelRef}
+          engine={
+            analysisActive ? (
+              <div className="puzzleAnalysisEngine">
+                <AtomicDbAnalysisBlock
+                  {...panelProps}
+                  beforeSettings={analysisActions}
+                  settings={engineSettings}
+                  setSettings={setEngineSettings}
+                  notationInline
+                  onDisable={() => onHoverMove(null)}
                   onHoverMove={onHoverMove}
+                  onPlayLine={onPlayLine}
                 />
+                {!engineSettings.enabled && gameMovesAction ? (
+                  <div className="puzzleGameReviewActions">{gameMovesAction}</div>
+                ) : null}
+              </div>
+            ) : null
+          }
+          moveContent={
+            <MoveNotation
+              reserveFirstRow
+              initialFen={initialFen}
+              lines={analysisActive ? lines : []}
+              moves={moves}
+              previousMove={
+                previousMove
+                  ? { san: previousMove.san, ply: startingPlyFromFen(previousMove.beforeFen) }
+                  : undefined
+              }
+              beforePreviousMove={beforePreviousMove}
+              mainlineMarker={
+                puzzleStartPly ? { ply: puzzleStartPly, label: "Puzzle start" } : undefined
+              }
+              currentPly={currentPly}
+              pinnedLineIndex={activeLineIndex}
+              inline
+              onNavigate={onNavigate}
+              onSelectVariation={onSelectVariation}
+              onCycleOptions={onCycleOptions}
+              {...moveEditing}
+            />
+          }
+          explorer={
+            explorerAvailable ? (
+              <PuzzleOpeningExplorer
+                open={explorerOpen}
+                fen={currentFen}
+                orientation={orientation}
+                currentPly={currentPly}
+                canBrowse={!navigationPending && !terminalOutcome}
+                engineEnabled={engineSettings.enabled}
+                separatorProps={separatorProps}
+                onPlayMove={(uci) => onPlayLine([uci])}
+                onHoverMove={onHoverMove}
+              />
+            ) : null
+          }
+        />
+        {explorerAvailable ? (
+          <AnalysisToolbar
+            {...playbackProps}
+            active={explorerOpen}
+            onToggle={onToggleExplorer}
+            toggleAriaLabel={explorerOpen ? "Hide opening explorer" : "Show opening explorer"}
+            toggleClassName="explorer"
+            toggleKeyShortcuts={keyboardShortcutAria(keyboardShortcuts, "toggleExplorer")}
+            toggleTitle="Opening explorer"
+          />
+        ) : (
+          <AnalysisPlaybackBar
+            {...playbackProps}
+            leading={
+              canGiveUp ? (
+                <button
+                  type="button"
+                  className={`analysisToolbarButton puzzleGiveUpButton${resignArmed ? " isArmed" : ""}`}
+                  aria-label={
+                    resignArmed ? "Confirm resignation" : "Resign and reveal the solution"
+                  }
+                  title={resignArmed ? "Confirm resignation" : "Resign and reveal the solution"}
+                  aria-pressed={Boolean(resignArmed)}
+                  onClick={onGiveUp}
+                >
+                  <FontAwesomeIcon icon={faFlag} aria-hidden="true" />
+                </button>
               ) : null
             }
           />
-          {explorerAvailable ? (
-            <AnalysisToolbar
-              {...playbackProps}
-              active={explorerOpen}
-              onToggle={onToggleExplorer}
-              toggleAriaLabel={explorerOpen ? "Hide opening explorer" : "Show opening explorer"}
-              toggleClassName="explorer"
-              toggleKeyShortcuts={keyboardShortcutAria(keyboardShortcuts, "toggleExplorer")}
-              toggleTitle="Opening explorer"
-            />
-          ) : (
-            <AnalysisPlaybackBar
-              {...playbackProps}
-              leading={
-                canGiveUp ? (
-                  <button
-                    type="button"
-                    className={`analysisToolbarButton puzzleGiveUpButton${resignArmed ? " isArmed" : ""}`}
-                    aria-label={
-                      resignArmed ? "Confirm resignation" : "Resign and reveal the solution"
-                    }
-                    title={resignArmed ? "Confirm resignation" : "Resign and reveal the solution"}
-                    aria-pressed={Boolean(resignArmed)}
-                    onClick={onGiveUp}
-                  >
-                    <FontAwesomeIcon icon={faFlag} aria-hidden="true" />
-                  </button>
-                ) : null
-              }
-            />
-          )}
-        </div>
-      </section>
-      {engineSettings.enabled ? gameMovesControl : null}
-    </>
+        )}
+      </div>
+    </section>
   );
 };

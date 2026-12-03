@@ -282,6 +282,7 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   await expect(lineCount).toHaveValue("1");
   await engineSettings.click();
   await page.getByRole("button", { name: "Toggle position analysis" }).click();
+  await expect(page.getByRole("button", { name: "Game moves", exact: true })).toHaveCount(0);
   const evaluation = page
     .getByRole("region", { name: "Position analysis lines" })
     .getByLabel(/Evaluation \+2\.7.*Nf3/);
@@ -290,6 +291,7 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   expect(explorerRequests).toEqual([]);
 
   await page.keyboard.press("g");
+  await expect(page.getByRole("button", { name: "Back to puzzle moves" })).toHaveCount(0);
   await expect(open).toHaveAttribute("aria-pressed", "false");
   const analysisPane = page.getByRole("region", { name: "Puzzle analysis", exact: true });
   const toolbar = analysisPane.getByLabel("Move navigation");
