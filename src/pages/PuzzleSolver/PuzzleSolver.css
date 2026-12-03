@@ -803,42 +803,51 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .puzzlePlayers {
+  --puzzle-castling-column: 64px;
   display: grid;
-  gap: 2px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 7px;
 }
 
 .puzzlePlayer {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 7px;
   min-height: 27px;
   padding: 0 4px;
   border-radius: 6px;
 }
 
-.puzzlePlayer.hasCastlingData {
-  grid-template-columns: 18px minmax(0, 1fr) minmax(64px, auto);
+.puzzlePlayers.hasCastlingData {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(var(--puzzle-castling-column), auto);
 }
 
-.puzzlePlayer.hasMaterialData {
+.puzzlePlayers.hasMaterialData {
   grid-template-columns: 18px minmax(0, 1fr) minmax(18px, auto);
 }
 
-.puzzlePlayer.hasCastlingData.hasMaterialData {
-  grid-template-columns: 18px minmax(0, 1fr) minmax(64px, auto) minmax(18px, auto);
+.puzzlePlayers.hasCastlingData.hasMaterialData {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(var(--puzzle-castling-column), auto) minmax(
+      18px,
+      auto
+    );
 }
 
-.puzzlePlayer.hasCastlingData:not(.hasPlayerName) {
-  grid-template-columns: 18px minmax(64px, 1fr);
+.puzzlePlayers.hasCastlingData:not(.hasPlayerNames) {
+  grid-template-columns: 18px minmax(var(--puzzle-castling-column), 1fr);
 }
 
-.puzzlePlayer.hasMaterialData:not(.hasPlayerName) {
+.puzzlePlayers.hasMaterialData:not(.hasPlayerNames) {
   grid-template-columns: 18px minmax(18px, 1fr);
 }
 
-.puzzlePlayer.hasCastlingData.hasMaterialData:not(.hasPlayerName) {
-  grid-template-columns: 18px minmax(64px, auto) minmax(18px, 1fr);
+.puzzlePlayers.hasCastlingData.hasMaterialData:not(.hasPlayerNames) {
+  grid-template-columns: 18px minmax(var(--puzzle-castling-column), auto) minmax(18px, 1fr);
+}
+
+.puzzlePlayers.hasCastlingData.hasMaterialData .materialDifferencePieces.isEmpty {
+  border-inline-start-color: color-mix(in srgb, var(--color-border) 74%, transparent);
 }
 
 .puzzlePlayerCastling {
@@ -847,10 +856,6 @@ button.puzzleRatingBadge.editable:focus-visible {
   font-weight: 650;
   letter-spacing: 0.01em;
   white-space: nowrap;
-}
-
-.puzzlePlayerNameSpacer {
-  min-width: 0;
 }
 
 .puzzlePlayerTeam {
@@ -2145,41 +2150,15 @@ button.puzzleRatingBadge.editable:focus-visible {
   }
 
   .mobilePuzzlePlayers {
+    --puzzle-castling-column: 54px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    column-gap: 6px;
     width: 100%;
   }
 
   .mobilePuzzlePlayers .puzzlePlayer {
-    grid-template-columns: 18px minmax(0, 1fr);
-    gap: 6px;
     min-height: 44px;
     padding: 3px 7px;
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(54px, auto);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasMaterialData {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(18px, auto);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData.hasMaterialData {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(54px, auto) minmax(18px, auto);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData:not(.hasPlayerName) {
-    grid-template-columns: 18px minmax(54px, 1fr);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasMaterialData:not(.hasPlayerName) {
-    grid-template-columns: 18px minmax(18px, 1fr);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData.hasMaterialData:not(.hasPlayerName) {
-    grid-template-columns: 18px minmax(54px, auto) minmax(18px, 1fr);
   }
 
   .mobilePuzzlePlayers .puzzlePlayer strong,
