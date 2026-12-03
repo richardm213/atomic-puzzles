@@ -19,6 +19,7 @@ export const navItems: NavItem[] = [
   {
     to: "/rankings",
     label: "Rankings",
+    linkToPage: true,
     isActive: (pathname) => pathname === "/rankings" || pathname.startsWith("/rankings/"),
     children: [
       {
@@ -56,6 +57,7 @@ export const navItems: NavItem[] = [
   {
     to: "/solve",
     label: "Puzzles",
+    linkToPage: true,
     isActive: (pathname) =>
       pathname === "/solve" ||
       pathname.startsWith("/solve/") ||
@@ -216,6 +218,7 @@ export const navItems: NavItem[] = [
   {
     to: "/analysis",
     label: "Analysis",
+    linkToPage: true,
     isActive: (pathname) =>
       pathname === "/analysis" || pathname === "/practice" || pathname === "/openings",
     children: [

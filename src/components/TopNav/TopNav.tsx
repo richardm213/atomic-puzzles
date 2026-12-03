@@ -447,7 +447,7 @@ export const TopNav = () => {
         aria-label="Go to Atomic Puzzles home page"
         aria-current={pathname === "/" ? "page" : undefined}
       >
-        <NavBrandMark originalMode={theme === "default" ? colorMode : undefined} />
+        <NavBrandMark {...(theme === "default" ? { originalMode: colorMode } : {})} />
         <span>Atomic Puzzles</span>
       </Link>
       <button
@@ -480,22 +480,43 @@ export const TopNav = () => {
                   ref={(element) => {
                     navDropdownRefs.current[item.to] = element;
                   }}
-                  onMouseEnter={mobileMenuOpen ? undefined : () => openNavDropdownFor(item.to)}
-                  onMouseLeave={mobileMenuOpen ? undefined : scheduleNavDropdownClose}
+                  onPointerEnter={(event) => {
+                    if (!mobileMenuOpen && event.pointerType === "mouse")
+                      openNavDropdownFor(item.to);
+                  }}
+                  onPointerLeave={(event) => {
+                    if (!mobileMenuOpen && event.pointerType === "mouse")
+                      scheduleNavDropdownClose();
+                  }}
                 >
                   {item.linkToPage ? (
-                    <Link
-                      className="navDropdownTrigger"
-                      to={item.to}
-                      aria-current={active ? "page" : undefined}
-                      onFocus={() => openNavDropdownFor(item.to)}
-                      onClick={() => {
-                        closeNavDropdown();
-                        setMobileMenuOpen(false);
-                      }}
-                    >
-                      {item.label}
-                    </Link>
+                    <>
+                      <Link
+                        className="navDropdownTrigger"
+                        to={item.to}
+                        activeOptions={{ exact: true }}
+                        aria-current={pathname === item.to ? "page" : undefined}
+                        onFocus={() => {
+                          if (!mobileMenuOpen) openNavDropdownFor(item.to);
+                        }}
+                        onClick={() => {
+                          closeNavDropdown();
+                          setMobileMenuOpen(false);
+                        }}
+                      >
+                        {item.label}
+                      </Link>
+                      <button
+                        className="navDropdownTrigger navDropdownDisclosure"
+                        type="button"
+                        aria-label={`${item.label} submenu`}
+                        aria-haspopup="menu"
+                        aria-expanded={dropdownOpen}
+                        onClick={() => togglePanel({ type: "navDropdown", navItemTo: item.to })}
+                      >
+                        <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
+                      </button>
+                    </>
                   ) : (
                     <button
                       className="navDropdownTrigger"

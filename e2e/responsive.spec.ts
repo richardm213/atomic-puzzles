@@ -9,9 +9,13 @@ test("mobile navigation opens and reaches rankings", async ({ page }) => {
   await menuButton.click();
   await expect(menuButton).toHaveAttribute("aria-expanded", "true");
   await expect(menuButton).toHaveAccessibleName("Close navigation menu");
-  await page.getByRole("button", { name: "Rankings", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Monthly rankings", exact: true }).click();
-  await expect(page).toHaveURL(/\/rankings/);
+  await page.getByRole("button", { name: "Rankings submenu", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Monthly rankings", exact: true })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Rankings", exact: true })
+    .tap();
+  await expect(page).toHaveURL(/\/rankings$/);
 });
 
 test("puzzle solver keeps its primary controls within the mobile viewport", async ({ page }) => {

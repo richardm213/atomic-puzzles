@@ -26,7 +26,7 @@ test("profile and rankings layouts stay stable when links preload other pages", 
       const path = new URL(response.url()).pathname;
       return path.startsWith(`/assets/${moduleName}-`) && path.endsWith(".js");
     });
-    await page.getByRole("button", { name: "Rankings", exact: true }).hover();
+    await page.getByRole("link", { name: "Rankings", exact: true }).hover();
     await page.getByRole("menuitem", { name: label, exact: true }).hover();
     await (await moduleResponse).finished();
     await waitForStylesheets();
