@@ -186,6 +186,7 @@ export const usePuzzleProgress = ({
         correctMove,
         attempt,
       };
+      const gradingQueryKey = ["puzzle-grading", normalizedUsername, normalizedPuzzleId];
       const write = async (): Promise<void> => {
         setProgressSaveError("");
         setProgressSaving(true);
@@ -197,6 +198,10 @@ export const usePuzzleProgress = ({
               runId: gradingStatesRef.current.get(normalizedPuzzleId)?.runId ?? null,
             },
           });
+          if (result?.grading) {
+            // Cancel any older status read before publishing the save result together.
+            await queryClient.cancelQueries({ queryKey: gradingQueryKey, exact: true });
+          }
           retryProgressWriteRef.current = null;
           const recorded = result?.graded ?? grading?.graded;
           if (recorded) {
@@ -223,17 +228,15 @@ export const usePuzzleProgress = ({
             }
           }
           if (result?.grading) {
-            await queryClient.cancelQueries({
-              queryKey: ["puzzle-grading", normalizedUsername, normalizedPuzzleId],
+            const { grading } = result;
+            setGradingAvailability((current) => {
+              const availableAt = grading.availableAt;
+              return current.get(normalizedPuzzleId) === availableAt
+                ? current
+                : new Map(current).set(normalizedPuzzleId, availableAt);
             });
-            setGradingAvailability((current) =>
-              new Map(current).set(normalizedPuzzleId, result.grading!.availableAt),
-            );
-            gradingStatesRef.current.set(normalizedPuzzleId, result.grading);
-            queryClient.setQueryData(
-              ["puzzle-grading", normalizedUsername, normalizedPuzzleId],
-              result.grading,
-            );
+            gradingStatesRef.current.set(normalizedPuzzleId, grading);
+            queryClient.setQueryData(gradingQueryKey, grading);
             if (recorded)
               void queryClient.invalidateQueries({
                 queryKey: ["puzzle-attempts", normalizedPuzzleId],

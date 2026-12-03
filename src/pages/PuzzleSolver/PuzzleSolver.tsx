@@ -404,12 +404,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const handleRatingEvent = useCallback((puzzleId: string, ratingEvent: PuzzleRatingEvent) => {
     if (activePuzzleKeyRef.current !== puzzleId) return;
     setAttemptRatingFeedback(ratingEvent);
-    setFeedbackBadgeId((current) => current + 1);
-    setMobileFeedback((current) => {
-      if (!current) return current;
-      mobileFeedbackIdRef.current += 1;
-      return { ...current, id: mobileFeedbackIdRef.current, fading: false };
-    });
   }, []);
   const {
     gradingStatesRef,
@@ -1007,8 +1001,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
   const openPuzzleAnalysis = useCallback(() => {
     setPinnedSolutionLineIndex(null);
-    selectPuzzleInfoTab(completionInfoTab);
-  }, [completionInfoTab, selectPuzzleInfoTab]);
+    setSolutionNavigation(null);
+    setActivePuzzleInfoTab(completionInfoTab);
+  }, [completionInfoTab]);
 
   const handleAttemptResolved = useCallback(
     ({
@@ -1228,7 +1223,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     !progressSaving &&
     !progressSaveError;
   const canGiveUp = controlsReady && sessionAccess.canGiveUp;
-  const canViewSolution = controlsReady && isAnalysisMode;
+  const canViewSolution = isAnalysisMode;
   const solutionButtonTitle = isRetryFeedbackActive
     ? "Find the better move before viewing the solution."
     : hasAttemptedActivePuzzle
@@ -1481,6 +1476,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const handlePlaybackCommand = useCallback((command: PlaybackCommand): void => {
     setSolutionNavigation({ type: "command", command });
   }, []);
+  const handleNavigationComplete = useCallback(() => setSolutionNavigation(null), []);
 
   const baseLineState = getBoardLineState(boardState);
   const currentAnalysisMoves = baseLineState.currentMoves;
@@ -1524,7 +1520,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     fen,
     lines: allVariationLines,
     lineTargets: variationLineState.lineTargets,
-    disabled: !isAnalysisMode || progressSaving || Boolean(activeGameReview),
+    disabled: !isAnalysisMode || Boolean(activeGameReview),
     onNavigate: (next) => {
       if (next.type === "loadPgn" || next.type === "reset")
         setAnalysisDocument({
@@ -2433,8 +2429,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                 analysisMode={isAnalysisMode}
                 disabled={
                   unratedMarkStatus.state === "saving" ||
-                  progressSaving ||
-                  Boolean(progressSaveError)
+                  (!isAnalysisMode && (progressSaving || Boolean(progressSaveError)))
                 }
                 captureNavigationShortcuts
                 previewMove={analysisPreviewMove}
@@ -2442,7 +2437,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   isAnalysisMode ? (solutionNavigation ? null : analysisEngineMoves) : undefined
                 }
                 solutionNavigation={solutionNavigation}
-                onNavigateHandled={() => setSolutionNavigation(null)}
+                onNavigateHandled={handleNavigationComplete}
                 onAttemptResolved={handleAttemptResolved}
                 onStateChange={handleBoardStateChange}
               />

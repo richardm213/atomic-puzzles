@@ -144,6 +144,10 @@ test("solving after a mistake earns coins while the first move and time stay in 
   page,
 }) => {
   const runId = "bf6cd63f-c399-4d3c-905c-04ab563e8949";
+  let finishSolve: () => void = () => undefined;
+  const pendingSolve = new Promise<void>((resolve) => {
+    finishSolve = resolve;
+  });
   const requests: Array<{
     puzzleCorrect: boolean;
     attempt: { runId: string | null; pgn: string };
@@ -174,11 +178,12 @@ test("solving after a mistake earns coins while the first move and time stay in 
       },
     }),
   );
-  await page.route("**/api/puzzles/progress", (route) => {
+  await page.route("**/api/puzzles/progress", async (route) => {
     const body = route.request().postDataJSON();
     if (body.action === "gradingState") return route.fulfill({ json: grading() });
     requests.push(body);
     solved = body.puzzleCorrect;
+    if (solved) await pendingSolve;
     return route.fulfill({
       json: {
         coinDelta: solved ? 1.5 : -1.5,
@@ -226,7 +231,17 @@ test("solving after a mistake earns coins while the first move and time stay in 
     page.getByRole("region", { name: "Puzzle analysis" }).getByRole("button", { name: /Nf3/ }),
   ).toHaveAttribute("aria-current", "step");
   await playMove(page, "b8c6");
+  const analysisMove = analysis.getByRole("button", { name: /c3/ });
+  try {
+    await expect.poll(() => requests.length).toBe(2);
+    await analysis.getByRole("button", { name: /e5/ }).click();
+    await playMove(page, "c2c3");
+    await expect(analysisMove).toHaveAttribute("aria-current", "step");
+  } finally {
+    finishSolve();
+  }
   await expect(page.getByText("+1.5 coins", { exact: true })).toBeVisible();
+  await expect(analysisMove).toHaveAttribute("aria-current", "step");
   await expect(page.getByText(/^Ungraded for/)).toHaveCount(0);
   expect(requests).toHaveLength(2);
   expect(requests[0]?.puzzleCorrect).toBe(false);
@@ -239,8 +254,6 @@ test("solving after a mistake earns coins while the first move and time stay in 
   await expect(page.getByLabel("Attempt time 0:30")).toBeVisible();
   await expect(page.getByLabel("Solved on the second try", { exact: true })).toBeVisible();
 
-  await analysis.getByRole("button", { name: /e5/ }).click();
-  await playMove(page, "c2c3");
   await analysis.getByRole("button", { name: /e5/ }).click();
   await playMove(page, "d2d4");
   await expect(analysis.getByRole("button", { name: /d4/ })).toHaveAttribute(
