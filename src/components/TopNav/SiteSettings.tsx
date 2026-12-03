@@ -6,6 +6,7 @@ import {
   faPalette,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useId } from "react";
 
 import { MAX_BLIND_PUZZLE_PLIES } from "../../../shared/domain/puzzles/gameHistory";
 import { modeLabels, publicModeOptions } from "../../constants/matches";
@@ -47,6 +48,7 @@ export const SiteSettings = ({
   isPuzzleTestPage: boolean;
   onOpenPage: (page: SettingsPage) => void;
 }) => {
+  const blindModeHintId = useId();
   const { isAuthenticated, user } = useAuth();
   const normalizedAuthUsername = normalizeUsername(user?.username);
   const isProfilePage = /^\/@\/[^/]+\/?$/.test(pathname);
@@ -98,6 +100,9 @@ export const SiteSettings = ({
     showPuzzlePreferences ||
     /^\/solve\/(?:set|custom|dashboard)\/[^/]+\/[^/]+$/.test(pathname);
   const showPuzzleSpeed = showBlindPuzzleSetting || /^\/solve\/guest\/[^/]+$/.test(pathname);
+  const blindModeHint = isPuzzleTestPage
+    ? "Starts earlier in the recorded moves, even on a first attempt in Puzzle Test. Opening intros are excluded."
+    : "Starts earlier in the recorded moves. Available for puzzles you’ve already attempted or solved, or puzzles that are already unrated for you. Opening intros are excluded.";
 
   const availablePages = {
     theme: true,
@@ -155,10 +160,11 @@ export const SiteSettings = ({
           </div>
           {showBlindPuzzleSetting ? (
             <div className="navBlindPuzzleSettings navSettingsStack">
-              <label className="navSettingsCheckbox">
+              <label className="navSettingsCheckbox" title={blindModeHint}>
                 <span>Blind mode</span>
                 <input
                   type="checkbox"
+                  aria-describedby={blindModeHintId}
                   checked={blindPuzzles.enabled}
                   onChange={(event) => {
                     const enabled = event.target.checked;
@@ -166,6 +172,9 @@ export const SiteSettings = ({
                   }}
                 />
               </label>
+              <span className="visuallyHidden" id={blindModeHintId}>
+                {blindModeHint}
+              </span>
               {blindPuzzles.enabled ? (
                 <label className="navSettingsField">
                   <span className="navSettingsLabel">Plies back</span>
