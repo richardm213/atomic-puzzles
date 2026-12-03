@@ -62,40 +62,37 @@ const WinRateBar = ({
   black: number;
   avgOpponentRating?: number | null;
   summary?: boolean;
-}) => (
-  <div
-    className={`analysisWinRateBar ${summary ? "analysisSummaryWinRateBar" : ""}`}
-    title={
-      summary
-        ? `Shown moves: ${white}% white, ${draw}% draw, ${black}% black`
-        : avgOpponentRating
-          ? `Average opponent rating: ${avgOpponentRating}`
-          : "Average opponent rating unavailable"
-    }
-    style={
-      {
-        "--white-rate": `${white}%`,
-        "--draw-rate": `${draw}%`,
-        "--black-rate": `${black}%`,
-      } as CSSProperties
-    }
-    aria-label={
-      summary
-        ? `Shown moves: white ${white}%, draw ${draw}%, black ${black}%`
-        : `White ${white}%, draw ${draw}%, black ${black}%, average opponent rating ${avgOpponentRating ?? "unavailable"}`
-    }
-  >
-    <span className="white" aria-hidden={white < WIN_RATE_LABEL_MIN_PERCENT}>
-      {visibleWinRateLabel(white)}
-    </span>
-    <span className="draw" aria-hidden={draw < WIN_RATE_LABEL_MIN_PERCENT}>
-      {visibleWinRateLabel(draw)}
-    </span>
-    <span className="black" aria-hidden={black < WIN_RATE_LABEL_MIN_PERCENT}>
-      {visibleWinRateLabel(black)}
-    </span>
-  </div>
-);
+}) => {
+  const results = `White ${white}%, draw ${draw}%, black ${black}%`;
+  const label = summary
+    ? `Shown moves: ${results}`
+    : `${results}, average opponent rating ${avgOpponentRating ?? "unavailable"}`;
+  return (
+    <div
+      className={`analysisWinRateBar ${summary ? "analysisSummaryWinRateBar" : ""}`}
+      role="img"
+      aria-label={label}
+      title={label}
+      style={
+        {
+          "--white-rate": `${white}%`,
+          "--draw-rate": `${draw}%`,
+          "--black-rate": `${black}%`,
+        } as CSSProperties
+      }
+    >
+      <span className="white" aria-hidden="true">
+        <span>{visibleWinRateLabel(white)}</span>
+      </span>
+      <span className="draw" aria-hidden="true">
+        <span>{visibleWinRateLabel(draw)}</span>
+      </span>
+      <span className="black" aria-hidden="true">
+        <span>{visibleWinRateLabel(black)}</span>
+      </span>
+    </div>
+  );
+};
 
 export const OpeningDatabaseDisplay = ({
   moves,
