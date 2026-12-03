@@ -118,7 +118,7 @@ import { orientationFromFen } from "../../utils/chessNotation";
 import { getErrorMessage } from "../../utils/errors";
 import { formatElapsedDuration, formatSignedDecimal } from "../../utils/formatters";
 import { normalizeUsername } from "../../utils/playerNames";
-import { BlindPuzzlePanel } from "./BlindPuzzlePanel";
+import { BlindPuzzleMoves } from "./BlindPuzzleMoves";
 import { PuzzleAnalysisPanel } from "./PuzzleAnalysisPanel";
 import { PuzzleBoardPlaceholder } from "./PuzzleBoardPlaceholder";
 import { buildPuzzleGameReview, enterGameReview, leaveGameReview } from "./puzzleGameReview";
@@ -1702,6 +1702,15 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       onToggleExplorer={toggleOpeningExplorer}
       boardFrameRef={isMobileLayout ? undefined : boardPanelRef}
       gameMovesAction={gameReviewAction}
+      blindContent={
+        blindPosition ? (
+          <BlindPuzzleMoves
+            leadIn={blindPosition}
+            played={currentAnalysisMoves}
+            error={boardState.error}
+          />
+        ) : null
+      }
       analysisActions={
         user?.username ? (
           <PuzzleComposerButton
@@ -1729,7 +1738,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       onPlayLine={(ucis) => setSolutionNavigation({ type: "line", ucis })}
       onHoverMove={setAnalysisPreviewMove}
       onEngineMovesChange={setAnalysisEngineMoves}
-      canGiveUp={canGiveUp}
+      canGiveUp={!isMobileLayout && canGiveUp}
       resignArmed={resignArmed}
       onGiveUp={handleGiveUp}
       playback={playback}
@@ -1751,7 +1760,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
             ? "Confirm resignation"
             : "Resign and reveal the solution"
           : solutionButtonTitle,
-        mobileAnalysis: mobile ? puzzleAnalysisPanel : undefined,
+        mobileAnalysis: mobile && !blindPosition ? puzzleAnalysisPanel : undefined,
         onToggle: canGiveUp ? handleGiveUp : handleSelectSolutionTab,
       }}
       explanation={{
@@ -1992,18 +2001,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         });
     }
   };
-
-  const blindPuzzlePanel = blindPosition ? (
-    <BlindPuzzlePanel
-      key={activePuzzleId}
-      leadIn={blindPosition}
-      played={currentAnalysisMoves}
-      error={boardState.error}
-      canGiveUp={!isMobileLayout && canGiveUp}
-      resignArmed={resignArmed}
-      onGiveUp={handleGiveUp}
-    />
-  ) : null;
 
   const permanentUnratedControl =
     !testMode &&
@@ -2474,12 +2471,12 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
       {!isMobileLayout ? (
         <div className="puzzleSolveRail">
-          {blindPuzzlePanel ?? puzzleAnalysisPanel}
+          {puzzleAnalysisPanel}
           {permanentUnratedControl}
           {puzzleSaveNotices}
         </div>
       ) : (
-        blindPuzzlePanel
+        blindPosition && puzzleAnalysisPanel
       )}
 
       {isMobileLayout ? (

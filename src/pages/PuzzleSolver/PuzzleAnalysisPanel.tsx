@@ -46,6 +46,7 @@ export const PuzzleAnalysisPanel = ({
   boardFrameRef,
   analysisActions,
   gameMovesAction,
+  blindContent,
   moveEditing,
   puzzleStartPly,
   previousMove,
@@ -79,6 +80,7 @@ export const PuzzleAnalysisPanel = ({
   boardFrameRef?: RefObject<HTMLDivElement | null> | undefined;
   analysisActions?: ReactNode;
   gameMovesAction?: ReactNode;
+  blindContent?: ReactNode;
   moveEditing: ReturnType<typeof useBoardMoveEditing>;
   puzzleStartPly?: number | undefined;
   previousMove?: PuzzleIntro | null | undefined;
@@ -177,9 +179,9 @@ export const PuzzleAnalysisPanel = ({
   return (
     <section
       ref={paneRef}
-      className={`puzzleAnalysisPanel${analysisActive ? " analysisActive" : ""}${explorerAvailable ? " withExplorer" : ""}`}
+      className={`puzzleAnalysisPanel${analysisActive ? " analysisActive" : ""}${explorerAvailable ? " withExplorer" : ""}${blindContent ? " puzzleBlindPanel" : ""}`}
       style={style}
-      aria-label="Puzzle analysis"
+      aria-label={blindContent ? "Blind mode" : "Puzzle analysis"}
     >
       <div
         ref={bodyRef}
@@ -214,28 +216,30 @@ export const PuzzleAnalysisPanel = ({
             ) : null
           }
           moveContent={
-            <MoveNotation
-              reserveFirstRow
-              initialFen={initialFen}
-              lines={analysisActive ? lines : []}
-              moves={moves}
-              previousMove={
-                previousMove
-                  ? { san: previousMove.san, ply: startingPlyFromFen(previousMove.beforeFen) }
-                  : undefined
-              }
-              beforePreviousMove={beforePreviousMove}
-              mainlineMarker={
-                puzzleStartPly ? { ply: puzzleStartPly, label: "Puzzle start" } : undefined
-              }
-              currentPly={currentPly}
-              pinnedLineIndex={activeLineIndex}
-              inline
-              onNavigate={onNavigate}
-              onSelectVariation={onSelectVariation}
-              onCycleOptions={onCycleOptions}
-              {...moveEditing}
-            />
+            blindContent ?? (
+              <MoveNotation
+                reserveFirstRow
+                initialFen={initialFen}
+                lines={analysisActive ? lines : []}
+                moves={moves}
+                previousMove={
+                  previousMove
+                    ? { san: previousMove.san, ply: startingPlyFromFen(previousMove.beforeFen) }
+                    : undefined
+                }
+                beforePreviousMove={beforePreviousMove}
+                mainlineMarker={
+                  puzzleStartPly ? { ply: puzzleStartPly, label: "Puzzle start" } : undefined
+                }
+                currentPly={currentPly}
+                pinnedLineIndex={activeLineIndex}
+                inline
+                onNavigate={onNavigate}
+                onSelectVariation={onSelectVariation}
+                onCycleOptions={onCycleOptions}
+                {...moveEditing}
+              />
+            )
           }
           explorer={
             explorerAvailable ? (

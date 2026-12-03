@@ -3,20 +3,14 @@ import { useEffect, useRef } from "react";
 import type { PuzzleLeadIn } from "../../../shared/domain/puzzles/gameHistory";
 import { movePrefix, startingPlyFromFen } from "../../lib/chess/pgn";
 
-export const BlindPuzzlePanel = ({
+export const BlindPuzzleMoves = ({
   leadIn,
   played,
   error,
-  canGiveUp,
-  onGiveUp,
-  resignArmed,
 }: {
   leadIn: PuzzleLeadIn;
   played: string[];
   error: string;
-  canGiveUp: boolean;
-  onGiveUp: () => void;
-  resignArmed?: boolean;
 }) => {
   const listRef = useRef<HTMLOListElement>(null);
   const firstPly = startingPlyFromFen(leadIn.beforeFen);
@@ -30,7 +24,7 @@ export const BlindPuzzlePanel = ({
   }, [played.length]);
 
   return (
-    <section className="puzzleAnalysisPanel puzzleBlindPanel" aria-label="Blind mode">
+    <>
       <div className="puzzleBlindInstructions" aria-live="polite">
         <strong>
           {reply
@@ -38,12 +32,17 @@ export const BlindPuzzlePanel = ({
             : `Blind mode · ${leadIn.moves.length} ${leadIn.moves.length === 1 ? "ply" : "plies"}`}
         </strong>
       </div>
-      <ol ref={listRef} className="puzzleBlindMoves" aria-label="Moves from the displayed position">
+      <ol
+        ref={listRef}
+        className="analysisTree puzzleBlindMoves"
+        aria-label="Moves from the displayed position"
+      >
         {[...leadIn.moves, ...played].map((san, index) => {
           const ply = firstPly + index;
+          const prefix = movePrefix(ply, index === 0);
           return (
-            <li key={ply}>
-              <span>{movePrefix(ply, index === 0)}</span>
+            <li key={ply} className="analysisTreeMove">
+              {prefix ? <span className="analysisTreeMoveNumber">{prefix}</span> : null}
               {san}
             </li>
           );
@@ -52,18 +51,6 @@ export const BlindPuzzlePanel = ({
       <div className="puzzleBlindError" role="status">
         {error}
       </div>
-      {canGiveUp ? (
-        <div className="puzzleBlindActions">
-          <button
-            type="button"
-            className={`analysisToolbarButton puzzleGiveUpButton${resignArmed ? " isArmed" : ""}`}
-            aria-pressed={Boolean(resignArmed)}
-            onClick={onGiveUp}
-          >
-            {resignArmed ? "Confirm resignation" : "Resign"}
-          </button>
-        </div>
-      ) : null}
-    </section>
+    </>
   );
 };
