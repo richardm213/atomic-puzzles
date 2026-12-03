@@ -8,13 +8,8 @@ import { fetchGameAnalysis, requestGameAnalysis } from "../lib/gameAnalysis/game
 import { completedGameAnalysisPositions } from "../lib/gameAnalysis/preload";
 
 const queryKey = (gameId: string) => ["game-analysis", gameId] as const;
-export const useGameAnalysis = (
-  game: ArchiveGame | null | undefined,
-  initialFen: string,
-  username: string,
-) => {
-  const queryClient = useQueryClient();
-  const gameId = game?.game_id ?? "";
+
+export const useStoredGameAnalysis = (gameId: string) => {
   const query = useQuery({
     queryKey: queryKey(gameId),
     queryFn: () => fetchGameAnalysis(gameId),
@@ -27,8 +22,21 @@ export const useGameAnalysis = (
         : false;
     },
   });
+  const analysis = query.data ?? null;
+  const storedPositions = useMemo(() => completedGameAnalysisPositions(analysis), [analysis]);
+  return { analysis, storedPositions, isLoading: query.isPending, loadError: query.error };
+};
+
+export const useGameAnalysis = (
+  game: ArchiveGame | null | undefined,
+  initialFen: string,
+  username: string,
+) => {
+  const queryClient = useQueryClient();
+  const gameId = game?.game_id ?? "";
+  const stored = useStoredGameAnalysis(gameId);
+  const record = stored.analysis;
   const analysis = useMemo(() => {
-    const record = query.data ?? null;
     if (!record?.result) return record;
     return {
       ...record,
@@ -36,8 +44,7 @@ export const useGameAnalysis = (
         wolfrandom: game?.mode === "wolfrandom",
       }),
     };
-  }, [game?.mode, query.data]);
-  const storedPositions = useMemo(() => completedGameAnalysisPositions(analysis), [analysis]);
+  }, [game?.mode, record]);
   const mutation = useMutation({
     mutationFn: async () => {
       if (!game?.moves) throw new Error("This game does not have a complete move list.");
@@ -53,10 +60,8 @@ export const useGameAnalysis = (
   });
 
   return {
+    ...stored,
     analysis,
-    storedPositions,
-    isLoading: query.isPending,
-    loadError: query.error,
     request: mutation.mutate,
     isRequesting: mutation.isPending,
     requestError: mutation.error,

@@ -11,6 +11,7 @@ import { AtomicDbAnalysisBlock } from "../../features/analysisWorkspace/AtomicDb
 import { useAtomicDbBoardAnalysis } from "../../hooks/useAtomicDbBoardAnalysis";
 import { useAtomicDbEngineSettings } from "../../hooks/useAtomicDbEngineSettings";
 import type { useBoardMoveEditing } from "../../hooks/useBoardMoveEditing";
+import { useStoredGameAnalysis } from "../../hooks/useGameAnalysis";
 import { startingPlyFromFen } from "../../lib/chess/pgn";
 import type { PlaybackAvailability, PlaybackCommand } from "../../types/chessboard";
 
@@ -18,6 +19,7 @@ export const PuzzleAnalysisPanel = ({
   initialFen,
   currentFen,
   analysisActive,
+  sourceGameId,
   analysisActions,
   moveEditing,
   puzzleStartPly,
@@ -43,6 +45,7 @@ export const PuzzleAnalysisPanel = ({
   initialFen: string;
   currentFen: string;
   analysisActive: boolean;
+  sourceGameId: string;
   analysisActions?: ReactNode;
   moveEditing: ReturnType<typeof useBoardMoveEditing>;
   puzzleStartPly?: number | undefined;
@@ -72,6 +75,10 @@ export const PuzzleAnalysisPanel = ({
     defaultEnabled: false,
   });
 
+  const { storedPositions, isLoading: loadingGameAnalysis } = useStoredGameAnalysis(
+    analysisActive ? sourceGameId : "",
+  );
+
   useEffect(() => {
     setEngineSettings((current) => ({ ...current, enabled: false }));
     onHoverMove(null);
@@ -79,12 +86,13 @@ export const PuzzleAnalysisPanel = ({
 
   const { panelProps, engineMoves } = useAtomicDbBoardAnalysis({
     currentFen,
-    enabled: analysisActive && engineSettings.enabled,
+    enabled: analysisActive && engineSettings.enabled && (!sourceGameId || !loadingGameAnalysis),
     atomicDbEnabled: engineSettings.atomicDbEnabled !== false,
     navigation: null,
     lineCount: engineSettings.lineCount,
     atomicDbFollowUps: engineSettings.atomicDbFollowUps,
     terminalOutcome,
+    storedPositions,
   });
 
   useLayoutEffect(() => {

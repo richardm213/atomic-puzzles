@@ -847,6 +847,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   }, [fen, isAnalysisMode, isSetPuzzle, leadIn, puzzleAnalysisPgn]);
   const activeGameReview = showGameMoves ? gameReview : null;
   const analysisInitialFen = activeGameReview?.fen ?? fen;
+  const sourceGameId = String(activePuzzle?.game_id ?? "").trim();
   const blindPosition = isAnalysisMode ? null : blindLeadIn;
   const hasAttemptedActivePuzzle = sessionAccess.hasAttempted;
   const sourceMatchId = activePuzzle
@@ -1657,6 +1658,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       initialFen={analysisInitialFen}
       currentFen={currentFen}
       analysisActive={isAnalysisMode}
+      sourceGameId={sourceGameId}
       analysisActions={
         user?.username ? (
           <PuzzleComposerButton
