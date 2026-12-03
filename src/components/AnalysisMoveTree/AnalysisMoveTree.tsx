@@ -1,6 +1,11 @@
 import "./AnalysisMoveTree.css";
 
-import { faArrowRight, faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowRight,
+  faChevronDown,
+  faChevronUp,
+  faLocationDot,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
@@ -31,6 +36,7 @@ import {
 } from "../VariationTree/VariationTree";
 
 export type PreviousMove = { ply: number; san: string };
+export type MoveTreeMarker = { ply: number; label: string };
 
 type CycleOptions = (command: Extract<PlaybackCommand, "previousOption" | "nextOption">) => void;
 
@@ -154,6 +160,7 @@ export const AnalysisMoveTree = ({
   inline = true,
   previousMove,
   beforePreviousMove = false,
+  mainlineMarker,
   onSelectPreviousMove,
   onSelect,
   onCycleOptions,
@@ -171,6 +178,7 @@ export const AnalysisMoveTree = ({
   inline?: boolean;
   previousMove?: PreviousMove | undefined;
   beforePreviousMove?: boolean | undefined;
+  mainlineMarker?: MoveTreeMarker | undefined;
   onSelectPreviousMove?: (() => void) | undefined;
   onSelect: (lineIndex: number, moveIndex: number) => void;
   onCycleOptions?: CycleOptions | undefined;
@@ -217,16 +225,15 @@ export const AnalysisMoveTree = ({
     const current = initialFen
       ? node === activeMove
       : node.lineIndexes.has(activeLine) && currentPly === ply + 1;
+    const move = formatSolutionMove(node.move ?? "");
+    const markerLabel =
+      mainlineMarker?.ply === ply + 1 && node.lineIndexes.has(0) ? mainlineMarker.label : "";
     return (
       <button
         key={`${keyPrefix}-move-${ply}-${node.move}`}
         type="button"
         className={`analysisTreeMove ${visibleAssessment?.classification ?? ""} ${current ? "active" : ""}`}
-        aria-label={[
-          prefix.trim(),
-          formatSolutionMove(node.move ?? ""),
-          visibleAssessment?.classification,
-        ]
+        aria-label={[prefix.trim(), move, visibleAssessment?.classification, markerLabel]
           .filter(Boolean)
           .join(" ")}
         aria-current={current ? "step" : undefined}
@@ -246,10 +253,16 @@ export const AnalysisMoveTree = ({
               }
             : undefined
         }
-        title={onAnnotate || onDelete || moveActions ? "Right-click to edit move" : undefined}
+        title={
+          markerLabel ||
+          (onAnnotate || onDelete || moveActions ? "Right-click to edit move" : undefined)
+        }
       >
         {prefix ? <span className="analysisTreeMoveNumber">{prefix.trim()}</span> : null}
-        {formatSolutionMove(node.move ?? "")}
+        {move}
+        {markerLabel ? (
+          <FontAwesomeIcon icon={faLocationDot} className="analysisTreeMarker" aria-hidden="true" />
+        ) : null}
         {visibleAssessment ? (
           <b aria-label={visibleAssessment.classification}>{visibleAssessment.symbol}</b>
         ) : null}

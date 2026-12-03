@@ -155,6 +155,11 @@ button.analysisTreeMove:hover {
   color: var(--color-accent-soft-text);
 }
 
+.analysisTreeMarker {
+  margin-inline-start: var(--space-1);
+  color: var(--color-primary-soft);
+}
+
 .analysisTreeVariation {
   color: var(--color-subtle);
 }

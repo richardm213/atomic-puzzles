@@ -1344,6 +1344,10 @@ button.puzzleRatingBadge.editable:focus-visible {
   margin-block: 0 var(--space-3);
 }
 
+.puzzleGameReviewToggle {
+  justify-self: start;
+}
+
 .puzzleExplanationEditButton {
   justify-self: end;
 }
@@ -1352,6 +1356,7 @@ button.puzzleRatingBadge.editable:focus-visible {
   color: var(--color-muted);
 }
 
+.puzzleGameReviewToggle,
 .puzzleExplanationEditButton,
 .puzzleExplanationFormActions button {
   min-height: 34px;
@@ -1370,12 +1375,14 @@ button.puzzleRatingBadge.editable:focus-visible {
     color 180ms ease;
 }
 
+.puzzleGameReviewToggle:hover,
 .puzzleExplanationEditButton:hover,
 .puzzleExplanationFormActions button:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border));
   background: color-mix(in srgb, var(--color-primary) 10%, var(--color-panel-strong));
 }
 
+.puzzleGameReviewToggle:focus-visible,
 .puzzleExplanationEditButton:focus-visible,
 .puzzleExplanationFormActions button:focus-visible {
   outline: 3px solid var(--color-primary-ring);
@@ -1969,6 +1976,10 @@ button.puzzleRatingBadge.editable:focus-visible {
 
   .mobileActionCard .puzzleInfoStack:has(.puzzleAnalysisPanel) {
     max-height: min(62svh, 470px);
+  }
+
+  .mobileActionCard .puzzleGameReviewToggle {
+    min-height: var(--control-height-touch);
   }
 
   .mobileActionCard .puzzleAnalysisPanel {

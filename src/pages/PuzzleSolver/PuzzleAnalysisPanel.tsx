@@ -20,6 +20,7 @@ export const PuzzleAnalysisPanel = ({
   analysisActive,
   analysisActions,
   moveEditing,
+  puzzleStartPly,
   previousMove,
   beforePreviousMove,
   terminalOutcome,
@@ -44,6 +45,7 @@ export const PuzzleAnalysisPanel = ({
   analysisActive: boolean;
   analysisActions?: ReactNode;
   moveEditing: ReturnType<typeof useBoardMoveEditing>;
+  puzzleStartPly?: number | undefined;
   previousMove?: PuzzleIntro | null | undefined;
   beforePreviousMove?: boolean | undefined;
   terminalOutcome: "white" | "black" | "draw" | null;
@@ -123,6 +125,9 @@ export const PuzzleAnalysisPanel = ({
               : undefined
           }
           beforePreviousMove={beforePreviousMove}
+          mainlineMarker={
+            puzzleStartPly ? { ply: puzzleStartPly, label: "Puzzle start" } : undefined
+          }
           currentPly={currentPly}
           pinnedLineIndex={activeLineIndex}
           inline
