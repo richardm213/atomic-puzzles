@@ -6,7 +6,6 @@ import {
   faChartLine,
   faChevronDown,
   faChevronLeft,
-  faChevronRight,
   faClipboardCheck,
   faCoins,
   faFlask,
@@ -23,27 +22,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { MAX_BLIND_PUZZLE_PLIES } from "../../../shared/domain/puzzles/gameHistory";
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
 import {
   CONNECT_FOUR_ANALYSIS_PATH,
   XIANGQI_ANALYSIS_ALIAS,
   XIANGQI_ANALYSIS_PATH,
 } from "../../../shared/seo";
-import { modeLabels, publicModeOptions } from "../../constants/matches";
 import {
   getBoardThemeColors,
   hasComplimentarySiteThemes,
-  isPuzzleReplySpeed,
-  PUZZLE_REPLY_DELAYS_MS,
   useAppSettings,
 } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
-import {
-  automaticProfileRatingSlot,
-  getProfileRatingSlotOptions,
-  type ProfileRatingSlotPreference,
-} from "../../features/profile/profileRatingModes";
 import { useNotificationInbox } from "../../hooks/useNotificationInbox";
 import { isBoardSoundSet, playBoardSound } from "../../lib/boardSounds/boardSounds";
 import { resetVisibleBoardSizes } from "../../lib/chess/boardSize";
@@ -52,16 +42,13 @@ import { coinSummaryQueryOptions } from "../../lib/coins/coinQueries";
 import { appAssetPath } from "../../utils/appAssetPath";
 import { getBrowserStorageItem, setBrowserStorageItem } from "../../utils/browserStorage";
 import { normalizeUsername } from "../../utils/playerNames";
-import {
-  PlayerCountryPicker,
-  PlayerFlairPicker,
-} from "../PlayerSocialControls/PlayerSocialControls";
 import { ConnectFourEngineSettings } from "./ConnectFourEngineSettings";
 import { EngineSettings } from "./EngineSettings";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import { NavBrandMark } from "./NavBrandMark";
 import { NavNotificationsPanel } from "./NavNotificationsPanel";
 import { NavPlayerSearch } from "./NavPlayerSearch";
+import { SiteSettings } from "./SiteSettings";
 import { ThemeSettings } from "./ThemeSettings";
 import { navItems } from "./topNavItems";
 import { VariantBoardSettingsPanel } from "./VariantBoardSettingsPanel";
@@ -161,44 +148,10 @@ export const TopNav = () => {
     setBoardSoundSet,
     boardSoundSets,
     resetDisplaySettings,
-    hideRankingsOpenings,
-    setHideRankingsOpenings,
-    showChessComRankings,
-    setShowChessComRankings,
-    profileRatingSlots,
-    setProfileRatingSlots,
-    showProfileActionButtons,
-    setShowProfileActionButtons,
-    hiddenRatingGraphModes,
-    setHiddenRatingGraphModes,
-    ratingGraphDots,
-    setRatingGraphDots,
-    ratingGraphFrequency,
-    setRatingGraphFrequency,
-    showRatingGraphLines,
-    setShowRatingGraphLines,
-    excludeOwnPuzzles,
-    setExcludeOwnPuzzles,
-    newPuzzlesOnly,
-    setNewPuzzlesOnly,
-    showPuzzleTimer,
-    setShowPuzzleTimer,
-    puzzleReplySpeed,
-    setPuzzleReplySpeed,
-    blindPuzzles,
-    setBlindPuzzles,
-    puzzleAnalysisTarget,
-    setPuzzleAnalysisTarget,
-    lichessLinkTarget,
-    setLichessLinkTarget,
     showCoinBalance,
-    setShowCoinBalance,
-    showCoinChangePopups,
-    setShowCoinChangePopups,
   } = useAppSettings();
   const normalizedAuthUsername = normalizeUsername(user?.username);
   const hasAllSiteThemes = isAuthenticated && hasComplimentarySiteThemes(user?.username);
-  const isProfilePage = /^\/@\/[^/]+\/?$/.test(pathname);
   const [profileUsername, setProfileUsername] = useState(() =>
     getStoredProfileUsername(user?.username),
   );
@@ -239,17 +192,6 @@ export const TopNav = () => {
       <span>Board settings</span>
     </div>
   );
-  const showPuzzleTimerSetting =
-    pathname === "/solve" ||
-    (/^\/solve\/[^/]+$/.test(pathname) &&
-      pathname !== "/solve/sets" &&
-      pathname !== "/solve/custom-sets" &&
-      pathname !== "/solve/leaderboard" &&
-      pathname !== "/solve/history");
-  const showBlindPuzzleSetting =
-    isPuzzleTestPage ||
-    showPuzzleTimerSetting ||
-    /^\/solve\/(?:set|custom|dashboard)\/[^/]+\/[^/]+$/.test(pathname);
   const activeBoardColors = getBoardThemeColors(
     boardTheme,
     customLightSquare,
@@ -784,32 +726,19 @@ export const TopNav = () => {
           </button>
           {settingsOpen ? (
             <div
-              className={`navSettingsMenu ${settingsPage !== "main" ? "nestedSettingsPage" : ""} ${settingsPage === "keyboard" ? "keyboardSettingsPage" : ""}`}
+              key={settingsPage}
+              className={`navSettingsMenu${settingsPage === "keyboard" ? " keyboardSettingsPage" : ""}`}
               role="dialog"
               aria-label="Site settings"
             >
-              {settingsPage === "main" &&
-              (showBlindPuzzleSetting || /^\/solve\/guest\/[^/]+$/.test(pathname)) ? (
-                <div className="navSettingsSection">
-                  <label className="navSettingsLabel" htmlFor="puzzle-reply-speed-select">
-                    Puzzle opponent speed
-                  </label>
-                  <select
-                    id="puzzle-reply-speed-select"
-                    className="navPuzzleReplySpeed"
-                    value={puzzleReplySpeed}
-                    onChange={(event) => {
-                      const speed = event.target.value;
-                      if (isPuzzleReplySpeed(speed)) setPuzzleReplySpeed(speed);
-                    }}
-                  >
-                    {Object.keys(PUZZLE_REPLY_DELAYS_MS).map((speed) => (
-                      <option key={speed} value={speed}>
-                        {speed}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {settingsPage === "main" ? (
+                <SiteSettings
+                  pathname={pathname}
+                  showBoardSettings={showBoardSettings}
+                  engineAvailable={boardVariant !== "xiangqi"}
+                  isPuzzleTestPage={isPuzzleTestPage}
+                  onOpenPage={setSettingsPage}
+                />
               ) : null}
               {settingsPage === "keyboard" ? (
                 <KeyboardShortcutSettings onBack={() => setSettingsPage("main")} />
@@ -980,316 +909,6 @@ export const TopNav = () => {
                     </div>
                   </div>
                 </div>
-              ) : null}
-              {isProfilePage && isAuthenticated && normalizedAuthUsername ? (
-                <div className="navSettingsSection navSettingsStack">
-                  <span className="navSettingsGroupTitle">Profile</span>
-                  <div className="navSettingsField">
-                    <span className="navSettingsLabel">Flair</span>
-                    <PlayerFlairPicker username={normalizedAuthUsername} />
-                  </div>
-                  <div className="navSettingsField">
-                    <span className="navSettingsLabel">Profile country</span>
-                    <PlayerCountryPicker username={normalizedAuthUsername} />
-                  </div>
-                </div>
-              ) : null}
-              <div className="navSettingsSection navSettingsStack">
-                <span className="navSettingsGroupTitle">General</span>
-                <label className="navSettingsCheckbox">
-                  <span>Show coin balance</span>
-                  <input
-                    type="checkbox"
-                    checked={showCoinBalance}
-                    onChange={(event) => setShowCoinBalance(event.target.checked)}
-                  />
-                </label>
-                <div className="navSettingsField">
-                  <label className="navSettingsLabel" htmlFor="lichess-link-target-select">
-                    Open Lichess links in
-                  </label>
-                  <select
-                    id="lichess-link-target-select"
-                    value={lichessLinkTarget}
-                    onChange={(event) =>
-                      setLichessLinkTarget(
-                        event.target.value === "atomic-puzzles" ? "atomic-puzzles" : "lichess",
-                      )
-                    }
-                  >
-                    <option value="lichess">Lichess</option>
-                    <option value="atomic-puzzles">Atomic Puzzles</option>
-                  </select>
-                </div>
-              </div>
-              <div className="navSettingsSection">
-                <button
-                  type="button"
-                  className="navSettingsPageLink"
-                  onClick={() => setSettingsPage("theme")}
-                >
-                  <span>Theme settings</span>
-                  <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
-                </button>
-              </div>
-              {pathname === "/rankings" || pathname === "/rankings/yearly" ? (
-                <div className="navSettingsSection navSettingsStack">
-                  <span className="navSettingsGroupTitle">Rankings</span>
-                  <label className="navSettingsCheckbox">
-                    <span>Hide openings</span>
-                    <input
-                      type="checkbox"
-                      checked={hideRankingsOpenings}
-                      onChange={(event) => setHideRankingsOpenings(event.target.checked)}
-                    />
-                  </label>
-                  <label className="navSettingsCheckbox">
-                    <span>Show Chess.com users only</span>
-                    <input
-                      type="checkbox"
-                      checked={showChessComRankings}
-                      onChange={(event) => setShowChessComRankings(event.target.checked)}
-                    />
-                  </label>
-                </div>
-              ) : null}
-              {isProfilePage ? (
-                <div className="navSettingsSection navSettingsStack">
-                  <span className="navSettingsGroupTitle">Profile ratings</span>
-                  <div className="navSettingsSlotGrid">
-                    {profileRatingSlots.map((preference, slotIndex) => {
-                      const options = getProfileRatingSlotOptions(slotIndex);
-                      const slotNumber = slotIndex + 1;
-                      return (
-                        <label
-                          key={`profile-rating-slot-${slotNumber}`}
-                          className="navSettingsField"
-                          htmlFor={`profile-rating-slot-${slotNumber}`}
-                        >
-                          <span className="navSettingsLabel">Rating {slotNumber}</span>
-                          <select
-                            id={`profile-rating-slot-${slotNumber}`}
-                            value={preference}
-                            onChange={(event) => {
-                              const nextPreference = event.target
-                                .value as ProfileRatingSlotPreference;
-                              setProfileRatingSlots((current) => {
-                                const next = [...current] as typeof current;
-                                next[slotIndex] = nextPreference;
-                                return next;
-                              });
-                            }}
-                          >
-                            <option value={automaticProfileRatingSlot}>Automatic</option>
-                            {options.map((mode) => (
-                              <option key={mode} value={mode}>
-                                {modeLabels[mode]}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <label className="navSettingsCheckbox">
-                    <span>Show profile action buttons</span>
-                    <input
-                      type="checkbox"
-                      checked={showProfileActionButtons}
-                      onChange={(event) => setShowProfileActionButtons(event.target.checked)}
-                    />
-                  </label>
-                </div>
-              ) : null}
-              {/^\/@\/[^/]+\/ratings\/?$/.test(pathname) ? (
-                <div className="navSettingsSection">
-                  <label className="navSettingsLabel" htmlFor="rating-frequency">
-                    Rating frequency
-                  </label>
-                  <select
-                    id="rating-frequency"
-                    value={ratingGraphFrequency}
-                    onChange={(event) =>
-                      setRatingGraphFrequency(event.target.value as "weekly" | "monthly")
-                    }
-                  >
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                  <label className="navSettingsLabel" htmlFor="rating-dots">
-                    Dots
-                  </label>
-                  <select
-                    id="rating-dots"
-                    value={ratingGraphDots}
-                    onChange={(event) =>
-                      setRatingGraphDots(event.target.value as "auto" | "show" | "hide")
-                    }
-                  >
-                    <option value="auto">Auto</option>
-                    <option value="show">Show</option>
-                    <option value="hide">Hide</option>
-                  </select>
-                  {publicModeOptions
-                    .filter((mode) => mode !== "wolfrandom")
-                    .map((mode) => (
-                      <label className="navSettingsCheckbox" key={mode}>
-                        <span>{modeLabels[mode]}</span>
-                        <input
-                          type="checkbox"
-                          checked={!hiddenRatingGraphModes.includes(mode)}
-                          onChange={(event) => {
-                            const visible = event.target.checked;
-                            setHiddenRatingGraphModes((current) =>
-                              visible
-                                ? current.filter((value) => value !== mode)
-                                : [...new Set([...current, mode])],
-                            );
-                          }}
-                        />
-                      </label>
-                    ))}
-                  <label className="navSettingsCheckbox">
-                    <span>Show lines</span>
-                    <input
-                      type="checkbox"
-                      checked={showRatingGraphLines}
-                      onChange={(event) => setShowRatingGraphLines(event.target.checked)}
-                    />
-                  </label>
-                </div>
-              ) : null}
-              {showBoardSettings ? (
-                <>
-                  {showPuzzleTimerSetting ? (
-                    <div className="navSettingsSection">
-                      <label className="navSettingsCheckbox">
-                        <span>New puzzles only</span>
-                        <input
-                          type="checkbox"
-                          checked={newPuzzlesOnly}
-                          onChange={(event) => setNewPuzzlesOnly(event.target.checked)}
-                        />
-                      </label>
-                      <label className="navSettingsCheckbox">
-                        <span>Skip my puzzles</span>
-                        <input
-                          type="checkbox"
-                          checked={excludeOwnPuzzles}
-                          onChange={(event) => setExcludeOwnPuzzles(event.target.checked)}
-                        />
-                      </label>
-                    </div>
-                  ) : null}
-                  {showBlindPuzzleSetting ? (
-                    <div className="navSettingsSection navBlindPuzzleSettings">
-                      <label className="navSettingsCheckbox">
-                        <span>Blind mode</span>
-                        <input
-                          type="checkbox"
-                          checked={blindPuzzles.enabled}
-                          onChange={(event) => {
-                            const enabled = event.target.checked;
-                            setBlindPuzzles((current) => ({ ...current, enabled }));
-                          }}
-                        />
-                      </label>
-                      {blindPuzzles.enabled ? (
-                        <label className="navSettingsField">
-                          <span className="navSettingsLabel">Plies back</span>
-                          <select
-                            value={blindPuzzles.plies}
-                            onChange={(event) => {
-                              const plies =
-                                event.target.value === "start"
-                                  ? "start"
-                                  : Number(event.target.value);
-                              setBlindPuzzles((current) => ({ ...current, plies }));
-                            }}
-                          >
-                            <option value="start">Starting position</option>
-                            {Array.from({ length: MAX_BLIND_PUZZLE_PLIES }, (_, i) => (
-                              <option key={i + 1} value={i + 1}>
-                                {i + 1}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {showPuzzleTimerSetting ? (
-                    <div className="navSettingsSection puzzleTimerSettingsSection">
-                      <label className="navSettingsCheckbox">
-                        <span>Show puzzle timer</span>
-                        <input
-                          type="checkbox"
-                          checked={showPuzzleTimer}
-                          onChange={(event) => setShowPuzzleTimer(event.target.checked)}
-                        />
-                      </label>
-                    </div>
-                  ) : null}
-                  {showPuzzleTimerSetting ? (
-                    <div className="navSettingsSection">
-                      <label className="navSettingsLabel" htmlFor="puzzle-analysis-target-select">
-                        Open puzzle analysis in
-                      </label>
-                      <select
-                        id="puzzle-analysis-target-select"
-                        value={puzzleAnalysisTarget}
-                        onChange={(event) =>
-                          setPuzzleAnalysisTarget(
-                            event.target.value === "lichess" ? "lichess" : "atomic-puzzles",
-                          )
-                        }
-                      >
-                        <option value="atomic-puzzles">Atomic Puzzles</option>
-                        <option value="lichess">Lichess</option>
-                      </select>
-                    </div>
-                  ) : null}
-                  {showPuzzleTimerSetting ? (
-                    <div className="navSettingsSection">
-                      <label className="navSettingsCheckbox">
-                        <span>Show coin change popups</span>
-                        <input
-                          type="checkbox"
-                          checked={showCoinChangePopups}
-                          onChange={(event) => setShowCoinChangePopups(event.target.checked)}
-                        />
-                      </label>
-                    </div>
-                  ) : null}
-                  <div className="navSettingsSection">
-                    <button
-                      type="button"
-                      className="navSettingsPageLink"
-                      onClick={() => setSettingsPage("board")}
-                    >
-                      <span>Board settings</span>
-                      <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
-                    </button>
-                    {boardVariant === "xiangqi" ? null : (
-                      <button
-                        type="button"
-                        className="navSettingsPageLink"
-                        onClick={() => setSettingsPage("engine")}
-                      >
-                        <span>Engine settings</span>
-                        <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="navSettingsPageLink"
-                      onClick={() => setSettingsPage("keyboard")}
-                    >
-                      <span>Keyboard shortcuts</span>
-                      <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
-                    </button>
-                  </div>
-                </>
               ) : null}
             </div>
           ) : null}
