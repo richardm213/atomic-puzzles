@@ -15,7 +15,7 @@ vi.mock("../platform/environment", () => ({
   createServerSupabase: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
 
-it("draws across canonical archive groups and site-only users, then builds the featured profile", async () => {
+it("draws once per eligible archive group using the minimum for each time control", async () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(`
@@ -25,14 +25,20 @@ it("draws across canonical archive groups and site-only users, then builds the f
       create table matches (player_1_id integer, player_2_id integer, games text, start_ts integer);
       create table metadata (key text, value text);
       insert into metadata values ('schema_version', '2');
-      insert into players values (1, 'alice'), (2, 'archive_only');
+      insert into players values
+        (1, 'alice'), (2, 'archive_only'), (3, 'below_minimum'), (4, 'no_ratings');
       insert into aliases values
         (1, 'alice', 1, 0, 'y', ''),
         (1, 'Alice', 0, 0, 'c', ''),
         (1, 'alice_alt', 0, 0, 'n', ''),
         (1, 'alice_alt', 0, 0, 'c', ''),
         (1, 'AlicePy', 0, 0, 'p', '');
-      insert into player_ratings values (1, 2, 22500, 22500, null, 300, 50, 5, 0);
+      insert into player_ratings values
+        (1, 2, 22500, 22500, null, 300, 50, 5, 0),
+        (1, 1, 21500, 21500, null, 300, 150, 5, 0),
+        (2, 0, 21000, 21000, null, 300, 300, 5, 0),
+        (3, 0, 21000, 21000, null, 300, 299, 5, 0),
+        (3, 5, 21000, 21000, null, 300, 14, 5, 0);
       insert into matches values (1, 2, 'gameone|gametwo', 1700000000000);
     `);
     mocks.execute.mockImplementation(async (query) => ({
@@ -41,17 +47,8 @@ it("draws across canonical archive groups and site-only users, then builds the f
           ? db.prepare(query).all()
           : db.prepare(query.sql).all(...query.args),
     }));
-    mocks.from.mockImplementation((table: string) => ({
-      select: () =>
-        table === "users"
-          ? {
-              order: () => ({
-                range: async () => ({
-                  data: [{ username: "alice_alt" }, { username: "site_only" }],
-                }),
-              }),
-            }
-          : { eq: () => ({ maybeSingle: async () => ({ data: null }) }) },
+    mocks.from.mockImplementation(() => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }),
     }));
     mocks.rpc.mockImplementation(async (fn, args) => ({
       data: fn === "draw_daily_player" ? "alice" : args.p_summary,
@@ -63,7 +60,7 @@ it("draws across canonical archive groups and site-only users, then builds the f
     );
     expect(mocks.rpc).toHaveBeenNthCalledWith(1, "draw_daily_player", {
       p_day: "2026-12-03",
-      p_usernames: ["alice", "archive_only", "site_only"],
+      p_usernames: ["alice", "archive_only"],
     });
     expect(feature).toEqual({
       username: "alice",

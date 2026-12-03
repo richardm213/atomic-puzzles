@@ -1,7 +1,9 @@
 import {
   atomic960Enabled,
   createModeRecord,
+  minimumProfileRatingGames,
   type Mode,
+  profileRatingClockSeconds,
   publicModeOptions,
 } from "../../constants/matches";
 import type { RatingDisplayByMode } from "../../hooks/usePlayerProfileData";
@@ -17,17 +19,6 @@ const fourthSlotOptions: readonly Mode[] = [...optionalModes, "ultrabullet"];
 
 export const getProfileRatingSlotOptions = (slotIndex: number): readonly Mode[] =>
   slotIndex < mainSlotCount ? profileRatingModes : fourthSlotOptions;
-
-const representativeClockSeconds: Record<Mode, number> = {
-  ultrabullet: 15,
-  hyperbullet: 30,
-  bullet: 60,
-  blitz: 180,
-  rapid: 600,
-  wolfrandom: 180,
-  atomic960: 180,
-};
-const minimumProfileActivity = 50 * representativeClockSeconds.blitz;
 
 export const automaticProfileRatingSlot = "auto" as const;
 export type ProfileRatingSlotPreference = Mode | typeof automaticProfileRatingSlot;
@@ -60,16 +51,16 @@ export const getVisibleProfileRatingModes = (
   slotPreferences: ProfileRatingSlotPreferences = defaultProfileRatingSlotPreferences,
 ): Mode[] => {
   const activity = createModeRecord(
-    (mode) => ratings[mode].gamesPlayed * representativeClockSeconds[mode],
+    (mode) => ratings[mode].gamesPlayed * profileRatingClockSeconds[mode],
   );
   const playedModes = profileRatingModes
     .filter((mode) => ratings[mode].gamesPlayed > 0)
     .sort(
       (a, b) =>
-        activity[b] - activity[a] || representativeClockSeconds[a] - representativeClockSeconds[b],
+        activity[b] - activity[a] || profileRatingClockSeconds[a] - profileRatingClockSeconds[b],
     );
   const favoriteMode = playedModes[0];
-  const meetsMinimum = (mode: Mode) => activity[mode] >= minimumProfileActivity;
+  const meetsMinimum = (mode: Mode) => ratings[mode].gamesPlayed >= minimumProfileRatingGames(mode);
   const qualifiedModes = playedModes.filter(
     (mode) =>
       meetsMinimum(mode) &&

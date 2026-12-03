@@ -1,7 +1,12 @@
 import { z } from "zod";
 
-import { loadAllPages } from "../../shared/lib/pagination";
-import { isMode, type Mode, rankingEligibilityByMode } from "../../src/constants/matches";
+import {
+  isMode,
+  minimumProfileRatingGames,
+  modeOptions,
+  type Mode,
+  rankingEligibilityByMode,
+} from "../../src/constants/matches";
 import type { PlayerOfDay } from "../../src/lib/archive/types";
 import { createServerSupabase } from "../platform/environment";
 import { getArchiveClient } from "./client";
@@ -52,6 +57,9 @@ const modeNameSql = (column: string): string =>
     .join(" ")} else 'unknown' end`;
 const monthlyRankedSql = (prefix = "") =>
   `${prefix}rank>0 and (${prefix}mode<>${MODE_IDS.ultrabullet} or ${prefix}games>=${rankingEligibilityByMode.ultrabullet.minGames})`;
+const dailyPlayerMinimumGamesSql = modeOptions
+  .map((mode) => `when ${MODE_IDS[mode]} then ${minimumProfileRatingGames(mode)}`)
+  .join(" ");
 const MAX_PAGE_SIZE = 200;
 const MAX_PAGE_NUMBER = 100_000;
 const MAX_ROW_LIMIT = 10_000;
@@ -611,24 +619,12 @@ const queryPlayerOfDay = async (timestamp: number): Promise<PlayerOfDay | null> 
 
   let username = saved?.username as string | undefined;
   if (!username) {
-    const siteUsers = await loadAllPages(async (offset, size) => {
-      const { data, error } = await supabase
-        .from("users")
-        .select("username")
-        .order("username")
-        .range(offset, offset + size - 1);
-      if (error) throw error;
-      return data ?? [];
-    });
-    const { rows } = await getArchiveClient().execute({
-      sql: `select lower(username) username from players
-        union select lower(u.value) username from json_each(?) u
-        where not exists (
-          select 1 from aliases a
-          where a.alias=lower(u.value) collate nocase and a.count_games in ('y','n','o')
-        )`,
-      args: [JSON.stringify(siteUsers.map((user) => user.username))],
-    });
+    const { rows } = await getArchiveClient().execute(`
+      select distinct lower(p.username) username from player_ratings r
+      join players p on p.id=r.username_id
+      where r.games>=case r.mode ${dailyPlayerMinimumGamesSql} end
+      order by username
+    `);
     const { data, error } = await supabase.rpc("draw_daily_player", {
       p_day: day,
       p_usernames: rows.map((row) => String(row.username)),

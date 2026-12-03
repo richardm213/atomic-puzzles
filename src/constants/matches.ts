@@ -9,6 +9,19 @@ export const modeOptions = [
 ] as const;
 export type Mode = (typeof modeOptions)[number];
 
+export const profileRatingClockSeconds: Record<Mode, number> = {
+  ultrabullet: 15,
+  hyperbullet: 30,
+  bullet: 60,
+  blitz: 180,
+  rapid: 600,
+  wolfrandom: 180,
+  atomic960: 180,
+};
+
+export const minimumProfileRatingGames = (mode: Mode): number =>
+  Math.ceil((50 * profileRatingClockSeconds.blitz) / profileRatingClockSeconds[mode]);
+
 export const atomic960Enabled = true;
 export const publicModeOptions: readonly Mode[] = modeOptions;
 
