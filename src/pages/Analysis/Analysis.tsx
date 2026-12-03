@@ -28,20 +28,21 @@ import {
   AnalysisWorkspacePanel,
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { AtomicDbAnalysisBlock } from "../../features/analysisWorkspace/AtomicDbAnalysisBlock";
-import {
-  DEFAULT_EXPLORER_FILTERS,
-  DEFAULT_PLAYER_START_DATE,
-  type ExplorerNameTarget as UsernamePickerTarget,
-  type ExplorerSpeed,
-  MAX_EXPLORER_RATING,
-  OpeningExplorerControls,
-  PLAYER_MIN_RATING,
-  SPEED_FILTERS,
-} from "../../features/analysisWorkspace/OpeningExplorerControls";
+import { OpeningExplorerControls } from "../../features/analysisWorkspace/OpeningExplorerControls";
 import {
   OpeningExplorerPanel,
   OpeningExplorerResizeHandle,
 } from "../../features/analysisWorkspace/OpeningExplorerPanel";
+import {
+  clampRating,
+  DEFAULT_EXPLORER_SETTINGS,
+  DEFAULT_PLAYER_START_DATE,
+  type ExplorerNameTarget as UsernamePickerTarget,
+  explorerSettingsSchema,
+  SPEED_FILTERS,
+  type StoredExplorerSettings,
+  validMonthFilter,
+} from "../../features/analysisWorkspace/openingExplorerSettings";
 import {
   PuzzleComposer,
   PuzzleComposerButton,
@@ -113,15 +114,11 @@ const MIN_GAME_ANALYSIS_PANEL_HEIGHT = 440;
 
 type AtomicDbRequestStatus =
   { state: "idle" } | { state: "requested" } | { state: "error"; message: string };
-const MONTH_FILTER_PATTERN = /^\d{4}-\d{2}$/;
 const EXPLORER_SETTINGS_STORAGE_KEY = "atomic-puzzles.analysis.explorer-settings";
 const EXPLORER_OPEN_STORAGE_KEY = "atomic-puzzles.analysis.explorer-open";
 const GAME_EXPLORER_OPEN_STORAGE_KEY = "atomic-puzzles.games.explorer-open";
 const BOARD_STACK_QUERY = "(max-width: 560px)";
 const GAME_THREE_COLUMN_MIN_WIDTH = 980;
-const EXPLORER_SPEED_KEYS = SPEED_FILTERS.map((speed) => speed.key);
-const EXPLORER_SPEED_FILTER_VERSION = 2;
-
 const fenFromRoute = (value: string | undefined): string => {
   if (!value) return STARTING_FEN;
 
@@ -137,13 +134,6 @@ const fenFromRoute = (value: string | undefined): string => {
 
 const analysisPathFromFen = (fen: string): string => `/analysis/${fen.replaceAll(" ", "_")}`;
 
-const DEFAULT_EXPLORER_SETTINGS = {
-  ...DEFAULT_EXPLORER_FILTERS,
-  speedFilterVersion: EXPLORER_SPEED_FILTER_VERSION,
-};
-
-type StoredExplorerSettings = typeof DEFAULT_EXPLORER_SETTINGS;
-
 const gameExplorerSettings = (
   game: ArchiveGame,
   settings: StoredExplorerSettings,
@@ -157,76 +147,13 @@ const gameExplorerSettings = (
   };
 };
 
-const clampRating = (rating: number): number =>
-  Math.max(
-    PLAYER_MIN_RATING,
-    Math.min(MAX_EXPLORER_RATING, Number.isFinite(rating) ? rating : PLAYER_MIN_RATING),
-  );
-
 const isSingleColumnLayout = (): boolean =>
   typeof window !== "undefined" && window.matchMedia(BOARD_STACK_QUERY).matches;
 
 const defaultExplorerOpen = (): boolean => !isSingleColumnLayout();
 
-const validMonthFilter = (value: unknown): string => {
-  const monthValue = String(value ?? "").trim();
-  return MONTH_FILTER_PATTERN.test(monthValue) ? monthValue : "";
-};
-
 const getPlayerStartDate = (currentStartDate: string): string =>
   validMonthFilter(currentStartDate) || DEFAULT_PLAYER_START_DATE;
-
-const normalizeStoredSpeeds = (value: unknown, speedFilterVersion: unknown): ExplorerSpeed[] => {
-  if (!Array.isArray(value)) return DEFAULT_EXPLORER_SETTINGS.selectedSpeeds;
-
-  const speeds = value.filter((speed): speed is ExplorerSpeed =>
-    EXPLORER_SPEED_KEYS.includes(speed as ExplorerSpeed),
-  );
-  const uniqueSpeeds = [...new Set(speeds)];
-
-  if (
-    speedFilterVersion !== EXPLORER_SPEED_FILTER_VERSION &&
-    uniqueSpeeds.length === 2 &&
-    uniqueSpeeds.includes("bullet") &&
-    uniqueSpeeds.includes("blitz")
-  ) {
-    return DEFAULT_EXPLORER_SETTINGS.selectedSpeeds;
-  }
-
-  return uniqueSpeeds.length ? uniqueSpeeds : DEFAULT_EXPLORER_SETTINGS.selectedSpeeds;
-};
-
-const explorerSettingsSchema = z
-  .record(z.string(), z.unknown())
-  .transform((rawSettings): StoredExplorerSettings => {
-    const explorerScope = rawSettings.explorerScope === "player" ? "player" : "general";
-    const playerColor = rawSettings.playerColor === "black" ? "black" : "white";
-    const legacyStartDate = validMonthFilter(rawSettings.startDate);
-    const generalStartDate =
-      validMonthFilter(rawSettings.generalStartDate) ||
-      (explorerScope === "general" ? legacyStartDate : "");
-    const playerStartDate =
-      validMonthFilter(rawSettings.playerStartDate) ||
-      (explorerScope === "player" ? legacyStartDate : "") ||
-      DEFAULT_PLAYER_START_DATE;
-
-    return {
-      speedFilterVersion: EXPLORER_SPEED_FILTER_VERSION,
-      explorerScope,
-      playerColor,
-      selectedSpeeds: normalizeStoredSpeeds(
-        rawSettings.selectedSpeeds,
-        rawSettings.speedFilterVersion,
-      ),
-      minRating: clampRating(Number(rawSettings.minRating)),
-      generalStartDate,
-      playerStartDate,
-      endDate: validMonthFilter(rawSettings.endDate),
-      username: String(rawSettings.username ?? "").trim(),
-      opponent: String(rawSettings.opponent ?? "").trim(),
-      showPerformance: rawSettings.showPerformance === true,
-    };
-  });
 
 type EmbeddedAnalysisWorkspace = {
   navigation: SolutionNavigation | null;

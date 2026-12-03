@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { z } from "zod";
 
 import {
   DAILY_PUZZLE_ATTEMPT_LIMIT,
@@ -64,6 +65,7 @@ import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardItemShortcuts } from "../../hooks/useBoardItemShortcuts";
 import { useBoardMoveEditing } from "../../hooks/useBoardMoveEditing";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
+import { usePersistedState } from "../../hooks/usePersistedState";
 import {
   boardLineNavigation,
   getBoardLineState,
@@ -298,7 +300,11 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     fading: boolean;
   } | null>(null);
   const [activePuzzleInfoTab, setActivePuzzleInfoTab] = useState<PuzzleInfoTab | null>(null);
-  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = usePersistedState(
+    "atomic-puzzles.puzzles.explorer-open",
+    z.boolean(),
+    false,
+  );
   const [solutionNavigation, setSolutionNavigation] = useState<SolutionNavigation | null>(null);
   const [analysisDocument, setAnalysisDocument] = useState<{ visit: string; pgn: string } | null>(
     null,
@@ -1096,7 +1102,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     setResignArmed(false);
     if (!retryProgressWriteRef.current) setProgressSaveError("");
     setActivePuzzleInfoTab(null);
-    setExplorerOpen(false);
     setSolutionNavigation(null);
     setAnalysisPreviewMove(null);
     setAnalysisEngineMoves(null);
@@ -1276,7 +1281,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
   const toggleOpeningExplorer = () => {
     if (!explorerOpen && isMobileLayout && !showSolution) selectPuzzleInfoTab("solution");
-    setExplorerOpen(!explorerOpen);
+    setExplorerOpen((open) => !open);
     setAnalysisPreviewMove(null);
   };
   useEffect(() => {
@@ -1628,10 +1633,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     const leaving = showGameMoves
       ? leaveGameReview(boardState, gameReview, puzzleMoveDocument)
       : null;
-    if (leaving) {
-      gameOnlyAnalysisLines.current = leaving.gameOnlyLines;
-      setExplorerOpen(false);
-    }
+    if (leaving) gameOnlyAnalysisLines.current = leaving.gameOnlyLines;
     const snapshot =
       leaving?.snapshot ?? enterGameReview(boardState, gameReview, gameOnlyAnalysisLines.current);
     setSolutionNavigation({ type: "restoreAnalysis", snapshot });

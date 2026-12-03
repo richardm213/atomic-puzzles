@@ -3,34 +3,16 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId } from "react";
 
 import { OpeningExplorerCompactHeader } from "./OpeningExplorerPanel";
+import {
+  type ExplorerFilters,
+  type ExplorerNameTarget,
+  type ExplorerSpeed,
+  MAX_EXPLORER_RATING,
+  PLAYER_MIN_RATING,
+  SPEED_FILTERS,
+} from "./openingExplorerSettings";
 
-export type ExplorerScope = "general" | "player";
-export type ExplorerSpeed = "bullet" | "blitz" | "hyperbullet";
-export type ExplorerNameTarget = "player" | "opponent";
-export const SPEED_FILTERS = [
-  { key: "hyperbullet", label: "Hyper", value: 2 },
-  { key: "bullet", label: "Bullet", value: 0 },
-  { key: "blitz", label: "Blitz", value: 1 },
-] as const;
-export const DEFAULT_PLAYER_START_DATE = "2025-01";
-export const PLAYER_MIN_RATING = 1700;
-export const MAX_EXPLORER_RATING = 2200;
 const PLAYER_RATING_STEP = 50;
-
-export const DEFAULT_EXPLORER_FILTERS = {
-  explorerScope: "general" as ExplorerScope,
-  playerColor: "white" as "white" | "black",
-  selectedSpeeds: ["bullet", "blitz", "hyperbullet"] as ExplorerSpeed[],
-  minRating: PLAYER_MIN_RATING,
-  generalStartDate: "",
-  playerStartDate: DEFAULT_PLAYER_START_DATE,
-  endDate: "",
-  username: "",
-  opponent: "",
-  showPerformance: false,
-};
-
-export type ExplorerFilters = typeof DEFAULT_EXPLORER_FILTERS;
 
 const SpeedFilterIcon = ({ speed }: { speed: ExplorerSpeed }) => {
   if (speed === "bullet") {

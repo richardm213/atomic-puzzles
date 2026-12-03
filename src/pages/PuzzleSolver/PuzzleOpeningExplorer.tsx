@@ -1,18 +1,20 @@
 import { type ComponentProps, useCallback, useId, useState } from "react";
 
 import { UsernamePickerModal } from "../../components/UsernamePickerModal/UsernamePickerModal";
-import {
-  DEFAULT_EXPLORER_FILTERS,
-  type ExplorerFilters,
-  type ExplorerNameTarget,
-  OpeningExplorerControls,
-  SPEED_FILTERS,
-} from "../../features/analysisWorkspace/OpeningExplorerControls";
+import { OpeningExplorerControls } from "../../features/analysisWorkspace/OpeningExplorerControls";
 import {
   OpeningExplorerPanel,
   OpeningExplorerResizeHandle,
 } from "../../features/analysisWorkspace/OpeningExplorerPanel";
+import {
+  DEFAULT_EXPLORER_SETTINGS,
+  type ExplorerFilters,
+  type ExplorerNameTarget,
+  explorerSettingsSchema,
+  SPEED_FILTERS,
+} from "../../features/analysisWorkspace/openingExplorerSettings";
 import { useOpeningExplorer } from "../../hooks/useOpeningExplorer";
+import { usePersistedState } from "../../hooks/usePersistedState";
 import { useUsernamePicker } from "../../hooks/useUsernamePicker";
 import { useWorkspaceShortcuts } from "../../hooks/useWorkspaceShortcuts";
 import {
@@ -42,7 +44,11 @@ export const PuzzleOpeningExplorer = ({
   onPlayMove: (uci: string) => void;
   onHoverMove: (uci: string | null) => void;
 }) => {
-  const [settings, setSettings] = useState(DEFAULT_EXPLORER_FILTERS);
+  const [settings, setSettings] = usePersistedState(
+    "atomic-puzzles.puzzles.explorer-settings",
+    explorerSettingsSchema,
+    DEFAULT_EXPLORER_SETTINGS,
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const picker = useUsernamePicker<ExplorerNameTarget>("player");
   const pickerId = useId();

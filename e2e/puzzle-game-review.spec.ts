@@ -204,9 +204,6 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
     route.fulfill({ json: { user: { username: PUZZLE_ADMIN_USERNAME } } }),
   );
   await mockPuzzle(page, { gameId });
-  await page.addInitScript(() =>
-    localStorage.setItem("atomic-puzzles.puzzle-engine", JSON.stringify({ lineCount: 1 })),
-  );
   const gameRequests: unknown[] = [];
   await page.route("**/api/game-analysis", (route) => {
     gameRequests.push(route.request().postDataJSON());
@@ -278,6 +275,12 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   await expect(open).toHaveCount(0);
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("button", { name: "Go to start" })).toBeDisabled();
+  const engineSettings = page.getByRole("button", { name: "Engine settings" });
+  const lineCount = page.getByRole("slider", { name: "Multiple lines" });
+  await engineSettings.click();
+  await lineCount.press("Home");
+  await expect(lineCount).toHaveValue("1");
+  await engineSettings.click();
   await page.getByRole("button", { name: "Toggle position analysis" }).click();
   const evaluation = page
     .getByRole("region", { name: "Position analysis lines" })
@@ -342,6 +345,25 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   await page.keyboard.press("g");
   await expect(explorer).toHaveCount(0);
   await expect(open).toHaveCount(0);
+
+  await page.keyboard.press("g");
+  await explorer.getByRole("tab", { name: /Player as white/ }).click();
+  await explorer.getByRole("button", { name: "Choose player" }).click();
+  const playerPicker = page.getByRole("dialog", { name: "Choose player" });
+  await playerPicker.getByRole("textbox").fill("ExplorerPlayer");
+  await playerPicker.getByRole("button", { name: "Select ExplorerPlayer" }).click();
+  const playerTab = explorer.getByRole("tab", { name: /ExplorerPlayer as white/ });
+  await expect(playerTab).toHaveAttribute("aria-selected", "true");
+
+  await page.reload();
+  await expect(explorer).toHaveCount(0);
+  await playMove(page, "g1f3");
+  await expect(explorer).toHaveCount(0);
+  await engineSettings.click();
+  await expect(lineCount).toHaveValue("1");
+  await engineSettings.click();
+  await page.getByRole("button", { name: "Game moves", exact: true }).click();
+  await expect(playerTab).toHaveAttribute("aria-selected", "true");
 });
 
 test("mobile Puzzle Test offers game review after solving standalone puzzles", async ({ page }) => {
