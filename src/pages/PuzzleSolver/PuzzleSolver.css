@@ -1658,6 +1658,7 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .boardFrame.hasFeedback .cg-boardShell {
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--board-feedback-color);
   outline-offset: calc(var(--board-feedback-gap) - 2px);
 }
