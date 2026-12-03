@@ -153,9 +153,9 @@
 }
 
 :root[data-palette="ruby"] {
-  --color-puzzle-feedback-correct: #2aa57d;
+  --color-puzzle-feedback-correct: #d5a83d;
   --color-puzzle-feedback-incorrect: #e34d4d;
-  --color-puzzle-feedback-retry: #bd821a;
+  --color-puzzle-feedback-retry: #3c7eac;
   --puzzle-level-hue-1: 80;
   --puzzle-level-hue-2: 340;
   --puzzle-level-hue-3: 210;
@@ -200,9 +200,9 @@
 }
 
 :root[data-palette="amethyst"] {
-  --color-puzzle-feedback-correct: #209988;
+  --color-puzzle-feedback-correct: #9376e8;
   --color-puzzle-feedback-incorrect: #dd455d;
-  --color-puzzle-feedback-retry: #8570e3;
+  --color-puzzle-feedback-retry: #b78124;
   --puzzle-level-hue-1: 265;
   --puzzle-level-hue-2: 175;
   --puzzle-level-hue-3: 55;
@@ -402,6 +402,7 @@
 
 /* Ruby Light pairs clear crimson accents with neutral charcoal text. */
 :root[data-theme="light"][data-palette="ruby"] {
+  --color-puzzle-feedback-correct: #a16c12;
   --color-primary: #c42f3b;
   --color-primary-hover: #a82330;
   --color-primary-soft: #be2937;
@@ -976,9 +977,9 @@
     radial-gradient(ellipse 62% 21rem at 27% 17rem, var(--texture-glow-a), transparent);
 }
 
-/* Black changes the materials, not the dark mode's depth or semantic colors. */
+/* Black uses neutral surfaces and accents. */
 :root[data-palette="black"] {
-  --color-puzzle-feedback-correct: #76a941;
+  --color-puzzle-feedback-correct: #c7cfd5;
   --color-puzzle-feedback-incorrect: #e15047;
   --color-puzzle-feedback-retry: #369ed3;
   --puzzle-level-hue-1: 220;
