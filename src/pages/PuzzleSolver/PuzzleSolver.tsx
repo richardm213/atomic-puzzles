@@ -4,6 +4,8 @@ import {
   faChevronLeft,
   faChevronRight,
   faClockRotateLeft,
+  faListOl,
+  faRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,7 +75,7 @@ import {
 } from "../../lib/analysis/boardState";
 import { movePrefix, startingPlyFromFen } from "../../lib/chess/pgn";
 import { previewCoinChange } from "../../lib/coins/coinEvents";
-import { keyboardShortcutAria, keyboardShortcutHint } from "../../lib/keyboardShortcuts";
+import { keyboardShortcutAria } from "../../lib/keyboardShortcuts";
 import {
   fetchCustomPuzzleSet,
   getOrderedPuzzleIndexesForCustomSet,
@@ -1648,19 +1650,15 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     isAnalysisMode,
   );
   const gameReviewLabel = activeGameReview ? "Back to puzzle moves" : "Game moves";
-  const gameReviewShortcut = isMobileLayout
-    ? ""
-    : keyboardShortcutHint(keyboardShortcuts, "togglePuzzleGameMoves");
   const gameReviewAction = gameReview ? (
     <button
       type="button"
-      className="puzzleGameReviewToggle"
-      aria-keyshortcuts={keyboardShortcutAria(keyboardShortcuts, "togglePuzzleGameMoves")}
-      title={gameReviewShortcut ? `${gameReviewLabel} (${gameReviewShortcut})` : undefined}
+      className="atomicDbSettingsButton"
+      aria-label={gameReviewLabel}
+      title={gameReviewLabel}
       onClick={toggleGameReview}
     >
-      {gameReviewLabel}
-      {gameReviewShortcut ? <kbd aria-hidden="true">{gameReviewShortcut}</kbd> : null}
+      <FontAwesomeIcon icon={activeGameReview ? faRotateLeft : faListOl} aria-hidden="true" />
     </button>
   ) : null;
   const startPuzzleDraft = () => {
@@ -2581,10 +2579,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
       {isMobileLayout && (hasAttemptedActivePuzzle || canGiveUp || canManagePuzzleExplanation) ? (
         <div className="mobileWorkflowPanel">
-          <div className="mobileActionCard">
-            {renderPuzzleInfoSection(true)}
-            {!showSolution ? gameReviewAction : null}
-          </div>
+          <div className="mobileActionCard">{renderPuzzleInfoSection(true)}</div>
         </div>
       ) : null}
 

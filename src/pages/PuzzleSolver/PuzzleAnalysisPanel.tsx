@@ -193,7 +193,16 @@ export const PuzzleAnalysisPanel = ({
               <div className="puzzleAnalysisEngine">
                 <AtomicDbAnalysisBlock
                   {...panelProps}
-                  beforeSettings={analysisActions}
+                  beforeSettings={
+                    engineSettings.enabled || !gameMovesAction ? (
+                      analysisActions
+                    ) : (
+                      <>
+                        {gameMovesAction}
+                        {analysisActions}
+                      </>
+                    )
+                  }
                   settings={engineSettings}
                   setSettings={setEngineSettings}
                   notationInline
@@ -201,9 +210,6 @@ export const PuzzleAnalysisPanel = ({
                   onHoverMove={onHoverMove}
                   onPlayLine={onPlayLine}
                 />
-                {!engineSettings.enabled && gameMovesAction ? (
-                  <div className="puzzleGameReviewActions">{gameMovesAction}</div>
-                ) : null}
               </div>
             ) : null
           }
