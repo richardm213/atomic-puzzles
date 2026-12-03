@@ -192,13 +192,14 @@ export const RatingChart = ({
       : (weekly ? weeklyPeriodStart : ratingPeriodStart)(period, first, last);
   const to = period === "Custom" ? Math.max(from, Math.min(custom[1], last)) : last;
   const selected = Math.max(from, Math.min(inspected ?? to, to));
-  const visible = data.filter(
-    (row) =>
-      dateIndex(row.monthDate) >= from &&
-      dateIndex(row.monthDate) <= to &&
-      !hidden.includes(row.mode),
-  );
-  const inspectedRatings = modes.flatMap((mode) => {
+  const inRange = data.filter((row) => {
+    const index = dateIndex(row.monthDate);
+    return index >= from && index <= to;
+  });
+  const availableModes = modes.filter((mode) => inRange.some((row) => row.mode === mode));
+  const visibleModes = availableModes.filter((mode) => !hidden.includes(mode));
+  const visible = inRange.filter((row) => !hidden.includes(row.mode));
+  const inspectedRatings = visibleModes.flatMap((mode) => {
     const row = visible.find(
       (entry) => entry.mode === mode && dateIndex(entry.monthDate) === selected,
     );
@@ -259,20 +260,22 @@ export const RatingChart = ({
             Custom
           </button>
         </div>
-        <div className="ratingGraphLegend" aria-label="Rating series">
-          {modes.map((mode) => (
-            <button
-              type="button"
-              key={mode}
-              className={`ratingSeries ${mode}`}
-              aria-pressed={!hidden.includes(mode)}
-              onClick={() => setHidden((current) => toggleArrayValue(current, mode))}
-            >
-              <span aria-hidden="true" />
-              {modeLabels[mode]}
-            </button>
-          ))}
-        </div>
+        {availableModes.length ? (
+          <div className="ratingGraphLegend" aria-label="Rating series">
+            {availableModes.map((mode) => (
+              <button
+                type="button"
+                key={mode}
+                className={`ratingSeries ${mode}`}
+                aria-pressed={!hidden.includes(mode)}
+                onClick={() => setHidden((current) => toggleArrayValue(current, mode))}
+              >
+                <span aria-hidden="true" />
+                {modeLabels[mode]}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       {period === "Custom" ? (
         <div className="ratingGraphDates">
@@ -363,49 +366,47 @@ export const RatingChart = ({
           {tooltipVisible ? (
             <line className="ratingCursor" x1={x(selected)} x2={x(selected)} y1={top} y2={bottom} />
           ) : null}
-          {modes
-            .filter((mode) => !hidden.includes(mode))
-            .map((mode) => {
-              const points = visible.filter((row) => row.mode === mode);
-              return (
-                <g key={mode} className={`ratingSeries ${mode}`}>
-                  {showLines ? (
-                    <path
-                      className="ratingLine"
-                      d={points
-                        .map(
-                          (row, i) =>
-                            `${i ? "L" : "M"}${x(dateIndex(row.monthDate))},${y(row.rating as number)}`,
-                        )
-                        .join(" ")}
-                    />
-                  ) : null}
-                  {points
-                    .filter(
-                      (row) =>
-                        ratingGraphDots !== "hide" &&
-                        (showDots || (tooltipVisible && dateIndex(row.monthDate) === selected)),
-                    )
-                    .map((row) => (
-                      <circle
-                        key={row.monthKey}
-                        className={
-                          tooltipVisible && dateIndex(row.monthDate) === selected
-                            ? "isSelected"
-                            : undefined
-                        }
-                        cx={x(dateIndex(row.monthDate))}
-                        cy={y(row.rating as number)}
-                        r={tooltipVisible && dateIndex(row.monthDate) === selected ? 6 : 4}
-                      >
-                        <title>
-                          {dateLabel(dateIndex(row.monthDate))}: {modeLabels[mode]} {row.rating}
-                        </title>
-                      </circle>
-                    ))}
-                </g>
-              );
-            })}
+          {visibleModes.map((mode) => {
+            const points = visible.filter((row) => row.mode === mode);
+            return (
+              <g key={mode} className={`ratingSeries ${mode}`}>
+                {showLines && points.length > 1 ? (
+                  <path
+                    className="ratingLine"
+                    d={points
+                      .map(
+                        (row, i) =>
+                          `${i ? "L" : "M"}${x(dateIndex(row.monthDate))},${y(row.rating as number)}`,
+                      )
+                      .join(" ")}
+                  />
+                ) : null}
+                {points
+                  .filter(
+                    (row) =>
+                      ratingGraphDots !== "hide" &&
+                      (showDots || (tooltipVisible && dateIndex(row.monthDate) === selected)),
+                  )
+                  .map((row) => (
+                    <circle
+                      key={row.monthKey}
+                      className={
+                        tooltipVisible && dateIndex(row.monthDate) === selected
+                          ? "isSelected"
+                          : undefined
+                      }
+                      cx={x(dateIndex(row.monthDate))}
+                      cy={y(row.rating as number)}
+                      r={tooltipVisible && dateIndex(row.monthDate) === selected ? 6 : 4}
+                    >
+                      <title>
+                        {dateLabel(dateIndex(row.monthDate))}: {modeLabels[mode]} {row.rating}
+                      </title>
+                    </circle>
+                  ))}
+              </g>
+            );
+          })}
         </svg>
         {tooltipVisible && inspectedRatings.length > 0 ? (
           <div
@@ -433,7 +434,7 @@ export const RatingChart = ({
         ) : null}
         {!visible.length ? (
           <p className="ratingGraphEmpty">
-            {hidden.length === modes.length
+            {availableModes.length > 0
               ? "Select a time control to show its ratings."
               : `No ${frequency} ratings in this range.`}
           </p>

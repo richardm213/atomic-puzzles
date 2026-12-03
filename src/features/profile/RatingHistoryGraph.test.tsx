@@ -117,7 +117,7 @@ describe("monthly rating graph", () => {
     const { container } = render(
       <RatingChart
         rows={[
-          row("2025-01", "blitz", 2500),
+          row("2025-01", "rapid", 2500),
           row("2026-01", "blitz", 1800),
           row("2026-02", "blitz", 1810),
           row("2026-02", "bullet", 2300),
@@ -131,10 +131,15 @@ describe("monthly rating graph", () => {
         ),
       );
     expect(topTick()).toBe(2400);
+    expect(screen.getByRole("button", { name: "Rapid" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "1Y" }));
     expect(topTick()).toBe(2250);
+    expect(screen.queryByRole("button", { name: "Rapid" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Bullet" }));
+    expect(screen.getByRole("button", { name: "Bullet" })).toHaveAttribute("aria-pressed", "false");
     expect(topTick()).toBe(1800);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Rapid" })).toBeVisible();
   });
   it("syncs every settings toggle with the legend, plotted series and saved preference", () => {
     const { container, unmount } = render(
