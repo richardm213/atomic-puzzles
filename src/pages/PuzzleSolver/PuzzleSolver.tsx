@@ -56,6 +56,7 @@ import {
   PuzzleComposerButton,
   PuzzleCreationConfirmation,
 } from "../../features/analysisWorkspace/PuzzleComposer";
+import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardItemShortcuts } from "../../hooks/useBoardItemShortcuts";
 import { useBoardMoveEditing } from "../../hooks/useBoardMoveEditing";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
@@ -291,6 +292,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     fading: boolean;
   } | null>(null);
   const [activePuzzleInfoTab, setActivePuzzleInfoTab] = useState<PuzzleInfoTab | null>(null);
+  const [explorerOpen, setExplorerOpen] = useState(false);
   const [solutionNavigation, setSolutionNavigation] = useState<SolutionNavigation | null>(null);
   const [analysisDocument, setAnalysisDocument] = useState<{ visit: string; pgn: string } | null>(
     null,
@@ -848,6 +850,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const activeGameReview = showGameMoves ? gameReview : null;
   const analysisInitialFen = activeGameReview?.fen ?? fen;
   const sourceGameId = String(activePuzzle?.game_id ?? "").trim();
+  const canUseOpeningExplorer = Boolean(sourceGameId && activeGameReview);
   const blindPosition = isAnalysisMode ? null : blindLeadIn;
   const hasAttemptedActivePuzzle = sessionAccess.hasAttempted;
   const sourceMatchId = activePuzzle
@@ -1087,6 +1090,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     setResignArmed(false);
     if (!retryProgressWriteRef.current) setProgressSaveError("");
     setActivePuzzleInfoTab(null);
+    setExplorerOpen(false);
     setSolutionNavigation(null);
     setAnalysisPreviewMove(null);
     setAnalysisEngineMoves(null);
@@ -1264,6 +1268,11 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     if (canViewSolution) selectPuzzleInfoTab(showSolution ? null : "solution");
   };
 
+  const toggleOpeningExplorer = () => {
+    if (!explorerOpen && isMobileLayout && !showSolution) selectPuzzleInfoTab("solution");
+    setExplorerOpen(!explorerOpen);
+    setAnalysisPreviewMove(null);
+  };
   useEffect(() => {
     if (!resignArmed) return;
     const timer = window.setTimeout(() => setResignArmed(false), 3000);
@@ -1612,12 +1621,14 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       : null;
     if (leaving) {
       gameOnlyAnalysisLines.current = leaving.gameOnlyLines;
+      setExplorerOpen(false);
     }
     const snapshot =
       leaving?.snapshot ?? enterGameReview(boardState, gameReview, gameOnlyAnalysisLines.current);
     setSolutionNavigation({ type: "restoreAnalysis", snapshot });
     setShowGameMoves(!showGameMoves);
   };
+  useBoardActionShortcuts({ toggleExplorer: toggleOpeningExplorer }, canUseOpeningExplorer);
   const gameReviewLabel = activeGameReview ? "Back to puzzle moves" : "Game moves";
   const gameReviewAction = gameReview ? (
     <button type="button" className="puzzleGameReviewToggle" onClick={toggleGameReview}>
@@ -1659,6 +1670,12 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       currentFen={currentFen}
       analysisActive={isAnalysisMode}
       sourceGameId={sourceGameId}
+      orientation={orientation}
+      navigationPending={solutionNavigation !== null}
+      explorerAvailable={canUseOpeningExplorer}
+      explorerOpen={explorerOpen && canUseOpeningExplorer}
+      onToggleExplorer={toggleOpeningExplorer}
+      boardFrameRef={isMobileLayout ? undefined : boardPanelRef}
       analysisActions={
         user?.username ? (
           <PuzzleComposerButton

@@ -37,17 +37,16 @@ type PanelRef = RefObject<HTMLElement | null>;
 
 export const useBoardAlignedPanelHeight = (
   panelRef: PanelRef,
-  boardRef: PanelRef,
-  lowerClockRef: PanelRef,
-  hasLowerClock: boolean,
+  boardRef: PanelRef | undefined,
+  lowerClockRef?: PanelRef,
 ): number | null => {
   const [height, setHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    const board = boardRef.current;
+    const board = boardRef?.current;
     if (!panel || !board) return;
 
-    const bottomElement = (hasLowerClock && lowerClockRef.current) || board;
+    const bottomElement = lowerClockRef?.current ?? board;
     const desktop = window.matchMedia("(width > 560px)");
     const syncHeight = () => {
       const distance =
@@ -65,8 +64,8 @@ export const useBoardAlignedPanelHeight = (
       observer?.disconnect();
       window.removeEventListener("resize", syncHeight);
     };
-  }, [panelRef, boardRef, lowerClockRef, hasLowerClock]);
-  return height;
+  }, [panelRef, boardRef, lowerClockRef]);
+  return boardRef ? height : null;
 };
 
 const splitHeightSchema = z.number().nonnegative().nullable();
@@ -88,7 +87,7 @@ export const useOpeningExplorerSplit = ({
   movePanelRef,
   defaultPercent,
 }: {
-  scope: "analysis" | "games" | "practice";
+  scope: "analysis" | "games" | "practice" | "puzzles";
   enabled: boolean;
   panelRef: PanelRef;
   movePanelRef: PanelRef;

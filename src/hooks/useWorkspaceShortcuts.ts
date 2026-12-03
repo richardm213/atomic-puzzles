@@ -10,10 +10,10 @@ type Props = {
   status: AtomicDbAnalysisState["status"];
   explorerOpen: boolean;
   onPlay: (uci: string) => void;
-  onExplorer: () => void;
+  onExplorer?: () => void;
   onGameAnalysis?: () => void;
-  onPause?: () => void;
-  onAlternate?: () => void;
+  onPause?: (() => void) | undefined;
+  onAlternate?: (() => void) | undefined;
 };
 
 export const useWorkspaceShortcuts = ({
@@ -30,14 +30,14 @@ export const useWorkspaceShortcuts = ({
   onAlternate,
 }: Props) => {
   const actions: BoardActions = {
-    toggleExplorer: onExplorer,
+    ...(onExplorer ? { toggleExplorer: onExplorer } : {}),
     ...(onGameAnalysis ? { toggleGameAnalysis: onGameAnalysis } : {}),
     ...(onPause ? { pausePractice: onPause } : {}),
     ...(onAlternate ? { alternatePracticeMove: onAlternate } : {}),
     playBestMove: () => {
       if (engineEnabled) return false;
       const move = status === "ready" ? chooseDatabaseMove(moves, "popular")?.uci : null;
-      if (move) onPlay(move);
+      return move ? onPlay(move) : false;
     },
   };
   for (let index = 1; index <= 9; index++) {
@@ -45,7 +45,7 @@ export const useWorkspaceShortcuts = ({
       if (!explorerOpen || status !== "ready") return false;
       const move = moves[index - 1];
       if (!move) return false;
-      onPlay(move.uci);
+      return onPlay(move.uci);
     };
   }
   useBoardActionShortcuts(actions, enabled && !blocked);

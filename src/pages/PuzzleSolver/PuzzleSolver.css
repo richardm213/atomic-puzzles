@@ -86,17 +86,31 @@
   min-height: calc(54px + var(--puzzle-engine-line-count, 3) * 30px);
 }
 
-.puzzleAnalysisMoves {
+.puzzleAnalysisPanel.withExplorer {
+  height: var(--puzzle-open-pane-height, auto);
+}
+
+.puzzleAnalysisBody.analysisExplorerLayout {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  height: 100%;
+  padding-inline: var(--space-2);
+}
+
+.puzzleAnalysisPanel.withExplorer .puzzleAnalysisEngine {
   min-height: 0;
-  max-height: 240px;
-  overflow: auto;
-  padding: 0;
+}
+
+.puzzleAnalysisBody:not(.analysisExplorerLayout) .analysisMovePanel {
+  margin-inline: 0;
+}
+
+.puzzleAnalysisBody:not(.analysisExplorerLayout) .analysisMoveContent {
+  max-height: 204px;
   background: var(--color-panel-strong);
 }
 
-.puzzleAnalysisMoves .analysisTree:empty::before {
+.puzzleAnalysisBody .analysisTree:empty::before {
   content: "";
   display: inline-block;
   height: var(--analysis-move-min-height);
@@ -104,21 +118,19 @@
   vertical-align: middle;
 }
 
-.puzzleMoveToolbar {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 4px;
+.puzzleAnalysisBody > .puzzleMoveToolbar {
+  position: static;
+  width: auto;
   min-height: 36px;
+  margin: 0;
   padding: 3px 8px;
+  border: 0;
   border-top: 1px solid var(--color-border);
-  background: var(--color-panel-deep);
+  border-radius: 0;
 }
 
-.puzzleMoveToolbar.hasGiveUp {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.puzzleAnalysisBody.analysisExplorerLayout > .puzzleMoveToolbar {
+  margin-inline: calc(-1 * var(--space-2));
 }
 
 .puzzleGiveUpButton {
@@ -1992,13 +2004,13 @@ button.puzzleRatingBadge.editable:focus-visible {
     min-height: 0;
   }
 
-  .mobileActionCard .puzzleAnalysisMoves {
-    min-height: 92px;
-    max-height: 132px;
+  .mobileActionCard .puzzleAnalysisBody:not(.analysisExplorerLayout) .analysisMoveContent {
+    min-height: 56px;
+    max-height: 96px;
     padding: 4px 6px;
   }
 
-  .mobileActionCard .puzzleAnalysisMoves .analysisTree {
+  .mobileActionCard .puzzleAnalysisBody .analysisTree {
     padding: 2px 0 6px;
     line-height: 2.2;
   }
@@ -2054,6 +2066,10 @@ button.puzzleRatingBadge.editable:focus-visible {
     gap: 0;
     padding: 0 10px 10px;
     scrollbar-width: thin;
+  }
+
+  .mobileActionCard .puzzleAnalysisPanel.withExplorer {
+    height: min(calc(62svh - 64px), 406px);
   }
 
   .mobileActionCard .puzzleExplanation p,

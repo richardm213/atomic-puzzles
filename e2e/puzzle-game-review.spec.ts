@@ -94,6 +94,8 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   await page.getByRole("button", { name: "Resign and reveal the solution" }).click();
   await expect(review).toHaveCount(0);
   await page.getByRole("button", { name: "Confirm resignation" }).click();
+  const explorerToggle = page.getByRole("button", { name: /opening explorer/i });
+  await expect(explorerToggle).toHaveCount(0);
 
   const firstPuzzleMove = tree.getByRole("button", { name: "2. Nf3", exact: true });
   const lastPuzzleMove = tree.getByRole("button", { name: "2... Nc6", exact: true });
@@ -125,6 +127,7 @@ test("game review connects the recorded moves to the puzzle and its branches", a
 
   await review.click();
   await expect(back).toBeVisible();
+  await expect(explorerToggle).toHaveCount(0);
   await expect(puzzleCustomMove).toHaveAttribute("aria-current", "step");
   await page.keyboard.press("ArrowLeft");
   await expect(firstPuzzleMove).toHaveAttribute("aria-current", "step");
@@ -175,12 +178,164 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   await expect(gameOnlyMove).toBeVisible();
 });
 
+test("puzzle analysis uses saved evaluations and shares the resizable explorer in game moves", async ({
+  page,
+}) => {
+  const gameId = "sourceGame";
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username: PUZZLE_ADMIN_USERNAME } } }),
+  );
+  await mockPuzzle(page, { gameId });
+  await page.addInitScript(() =>
+    localStorage.setItem("atomic-puzzles.puzzle-engine", JSON.stringify({ lineCount: 1 })),
+  );
+  const gameRequests: unknown[] = [];
+  await page.route("**/api/game-analysis", (route) => {
+    gameRequests.push(route.request().postDataJSON());
+    const counts = { best: 0, excellent: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+    return route.fulfill({
+      json: {
+        analysis: {
+          gameId,
+          status: "ready",
+          requestedBy: "analyst",
+          totalPositions: 1,
+          completedPositions: 1,
+          queuedPositions: 0,
+          cost: 0,
+          error: null,
+          createdAt: "2026-11-01T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:00Z",
+          completedAt: "2026-11-01T00:00:00Z",
+          result: {
+            positions: [
+              {
+                fen: puzzleFen,
+                key: "source-position",
+                status: "UNKNOWN",
+                closure: null,
+                score: 272,
+                point: null,
+                bestMove: "g1f3",
+                budgetNodes: null,
+                variationPlies: 5,
+                lines: [
+                  { move: "g1f3", cp: 272, mate: null, depth: 27, nodes: null, pv: ["g1f3"] },
+                ],
+              },
+            ],
+            assessments: [],
+            evaluations: [272],
+            whiteCounts: counts,
+            blackCounts: counts,
+          },
+        },
+      },
+    });
+  });
+  const explorerRequests: string[] = [];
+  await page.route("**/api/opening-explorer?**", (route) => {
+    explorerRequests.push(new URL(route.request().url()).searchParams.get("fen") ?? "");
+    return route.fulfill({
+      json: {
+        moves: [
+          { uci: "b1c3", games: 10, whiteWins: 5, draws: 0, blackWins: 5, avgOpponentRating: null },
+        ],
+        recentGames: [],
+      },
+    });
+  });
+
+  await page.goto("/admin/puzzle-test/102");
+  await expect(page.locator("cg-board")).toBeVisible();
+  const open = page.getByRole("button", { name: "Show opening explorer" });
+  await page.keyboard.press("e");
+  await expect(open).toHaveCount(0);
+  expect(gameRequests).toEqual([]);
+  expect(explorerRequests).toEqual([]);
+
+  await playMove(page, "g1f3");
+  await expect(page.getByRole("button", { name: "Game moves", exact: true })).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(open).toHaveCount(0);
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("button", { name: "Go to start" })).toBeDisabled();
+  await page.getByRole("button", { name: "Toggle position analysis" }).click();
+  const evaluation = page
+    .getByRole("region", { name: "Position analysis lines" })
+    .getByLabel(/Evaluation \+2\.7.*Nf3/);
+  await expect(evaluation).toBeVisible();
+  expect(gameRequests).toEqual([{ action: "status", gameId }]);
+  expect(explorerRequests).toEqual([]);
+
+  await page.getByRole("button", { name: "Game moves", exact: true }).click();
+  await expect(open).toHaveAttribute("aria-pressed", "false");
+  const analysisPane = page.getByRole("region", { name: "Puzzle analysis", exact: true });
+  const toolbar = analysisPane.getByLabel("Move navigation");
+  await expect
+    .poll(async () => {
+      const [pane, board] = await Promise.all([
+        analysisPane.boundingBox(),
+        page.locator(".boardFrame").boundingBox(),
+      ]);
+      return pane && board ? Math.abs(pane.y + pane.height - board.y - board.height) : Infinity;
+    })
+    .toBeLessThanOrEqual(2);
+  await page.keyboard.press("e");
+  const explorer = page.getByRole("region", { name: "Opening explorer", exact: true });
+  const move = explorer.getByRole("button", { name: "Play Nc3", exact: true });
+  await expect(move).toBeVisible();
+  const separator = explorer.getByRole("separator", { name: "Resize moves and opening explorer" });
+  const handle = await separator.boundingBox();
+  if (!handle) throw new Error("Explorer resize handle missing");
+  const handleX = handle.x + handle.width / 2;
+  const handleY = handle.y + handle.height / 2;
+  await page.mouse.move(handleX, handleY);
+  await page.mouse.down();
+  await page.mouse.move(handleX, handleY - 48, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await separator.boundingBox())?.y ?? handle.y)
+    .toBeLessThan(handle.y);
+  await expect
+    .poll(async () => {
+      const [results, controls] = await Promise.all([
+        explorer.boundingBox(),
+        toolbar.boundingBox(),
+      ]);
+      return Boolean(results && controls && results.y + results.height <= controls.y + 1);
+    })
+    .toBe(true);
+  await expect(explorer.getByRole("tab", { name: "General", exact: true })).toBeVisible();
+  const settings = explorer.getByRole("button", { name: "Opening explorer settings" });
+  await settings.click();
+  await expect(explorer.getByRole("button", { name: "Blitz", exact: true })).toBeVisible();
+  await explorer.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(move).toBeVisible();
+  await page.getByRole("button", { name: "Hide opening explorer" }).click();
+  await expect(explorer).toHaveCount(0);
+  await open.click();
+  await expect(move).toBeVisible();
+  expect(explorerRequests).toEqual([puzzleFen]);
+  await page.keyboard.press("1");
+  await expect(
+    page.getByRole("list", { name: "Analysis variations" }).getByRole("button", { name: /Nc3/ }),
+  ).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: "Back to puzzle moves", exact: true }).click();
+  await expect(explorer).toHaveCount(0);
+  await expect(open).toHaveCount(0);
+});
+
 test("mobile Puzzle Test offers game review after solving standalone puzzles", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({ json: { user: { username: PUZZLE_ADMIN_USERNAME } } }),
   );
-  await mockPuzzle(page);
+  await page.route("**/api/opening-explorer?**", (route) =>
+    route.fulfill({ json: { moves: [], recentGames: [] } }),
+  );
+  await page.route("**/api/game-analysis", (route) => route.fulfill({ json: { analysis: null } }));
+  await mockPuzzle(page, { gameId: "sourceGame", gameStartMove: 15 });
   await page.goto("/admin/puzzle-test/102");
 
   const review = page.getByRole("button", { name: "Game moves", exact: true });
@@ -191,14 +346,23 @@ test("mobile Puzzle Test offers game review after solving standalone puzzles", a
 
   await solve();
   await expect(page.getByRole("tab", { name: "Explain" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("e");
+  const explorer = page.getByRole("region", { name: "Opening explorer", exact: true });
+  await expect(explorer).toHaveCount(0);
+  await page.getByRole("tab", { name: /Solution/ }).click();
+  await expect(page.getByRole("button", { name: "Show opening explorer" })).toHaveCount(0);
   await review.click();
   await expect(page.getByRole("tab", { name: /Solution/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await expect(page.getByRole("button", { name: "e5 Puzzle start" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show opening explorer" })).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(explorer).toBeVisible();
   await page.getByRole("button", { name: "Back to puzzle moves" }).click();
   await expect(review).toBeVisible();
+  await expect(explorer).toHaveCount(0);
 
   await mockPuzzle(page, { puzzleSetId: 1 });
   await page.reload();
