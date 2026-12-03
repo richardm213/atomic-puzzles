@@ -82,6 +82,10 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.puzzleAnalysisEngine .puzzleGameMovesButton {
+  color: var(--color-text);
+}
+
 .puzzleAnalysisPanel.analysisActive .puzzleAnalysisEngine {
   min-height: calc(54px + var(--puzzle-engine-line-count, 3) * 30px);
 }

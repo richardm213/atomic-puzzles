@@ -627,7 +627,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       (normalizedUsername === PUZZLE_EXPLANATION_LEGACY_EDITOR &&
         normalizedAuthor === PUZZLE_EXPLANATION_LEGACY_AUTHOR));
   const hasExplanation = explanation.trim().length > 0;
-  const completionInfoTab = hasExplanation ? "explanation" : "solution";
   const orientation = orientationFromFen(fen);
   const currentFen = boardState.fen || fen;
   const selectableSetPuzzleIndexes = useMemo(
@@ -857,10 +856,13 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     routeDashboardSetId ||
     (activePuzzle && puzzleSetRelationsFromRow(activePuzzle).length),
   );
+  const hasReviewableGameHistory = !isSetPuzzle && Boolean(leadIn?.moves.length);
+  const completionInfoTab =
+    hasExplanation && !(isMobileLayout && hasReviewableGameHistory) ? "explanation" : "solution";
   const gameReview = useMemo(() => {
-    if (!isAnalysisMode || isSetPuzzle || !leadIn?.moves.length) return null;
+    if (!isAnalysisMode || !hasReviewableGameHistory || !leadIn) return null;
     return buildPuzzleGameReview(fen, puzzleAnalysisPgn, leadIn);
-  }, [fen, isAnalysisMode, isSetPuzzle, leadIn, puzzleAnalysisPgn]);
+  }, [fen, hasReviewableGameHistory, isAnalysisMode, leadIn, puzzleAnalysisPgn]);
   const activeGameReview = showGameMoves ? gameReview : null;
   const analysisInitialFen = activeGameReview?.fen ?? fen;
   const sourceGameId = String(activePuzzle?.game_id ?? "").trim();
@@ -1653,7 +1655,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const gameReviewAction = gameReview ? (
     <button
       type="button"
-      className="atomicDbSettingsButton"
+      className="atomicDbSettingsButton puzzleGameMovesButton"
       aria-label={gameReviewLabel}
       title={gameReviewLabel}
       onClick={toggleGameReview}

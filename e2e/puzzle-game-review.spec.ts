@@ -430,14 +430,15 @@ test("mobile Puzzle Test offers game review after solving standalone puzzles", a
   };
 
   await solve();
-  await expect(page.getByRole("tab", { name: "Explain" })).toHaveAttribute("aria-selected", "true");
-  await expect(review).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Solution" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(review).toBeVisible();
   await page.keyboard.press("e");
   const explorer = page.getByRole("region", { name: "Opening explorer", exact: true });
   await expect(explorer).toHaveCount(0);
-  await page.getByRole("tab", { name: /Solution/ }).click();
   await expect(page.getByRole("button", { name: "Show opening explorer" })).toHaveCount(0);
-  await expect(review).toBeVisible();
   await review.click();
   await expect(page.getByRole("tab", { name: /Solution/ })).toHaveAttribute(
     "aria-selected",
