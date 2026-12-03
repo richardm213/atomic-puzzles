@@ -85,10 +85,15 @@ describe("getVisibleProfileRatingModes", () => {
       getVisibleProfileRatingModes(
         ratings({ blitz: 40, bullet: 100, rapid: 14, wolfrandom: 2, hyperbullet: 250 }),
       ),
-    ).toEqual(["rapid", "blitz", "bullet"]);
+    ).toEqual(["rapid", "hyperbullet", "blitz"]);
   });
 
-  it("adds only the strongest fallback when two slots are filled", () => {
+  it("fills the third slot with the strongest remaining mode, including Hyper", () => {
+    expect(
+      getVisibleProfileRatingModes(
+        ratings({ blitz: 1908, bullet: 1301, hyperbullet: 299, rapid: 3, ultrabullet: 23 }),
+      ),
+    ).toEqual(["blitz", "bullet", "hyperbullet"]);
     expect(
       getVisibleProfileRatingModes(ratings({ blitz: 100, bullet: 200, rapid: 14, wolfrandom: 40 })),
     ).toEqual(["blitz", "bullet", "rapid"]);
@@ -96,7 +101,7 @@ describe("getVisibleProfileRatingModes", () => {
   });
 
   it("requires the normal minimum for a fourth slot", () => {
-    const coreGames = { blitz: 100, bullet: 200, wolfrandom: 60 };
+    const coreGames = { blitz: 100, bullet: 200, wolfrandom: 60, hyperbullet: 299 };
     expect(getVisibleProfileRatingModes(ratings({ ...coreGames, rapid: 14 }))).toEqual([
       "blitz",
       "bullet",
