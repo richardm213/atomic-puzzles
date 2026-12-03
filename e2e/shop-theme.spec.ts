@@ -190,7 +190,7 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
   ).toBeVisible();
   await page
     .getByRole("group", { name: "Shop category" })
-    .getByRole("button", { name: "Site", exact: true })
+    .getByRole("button", { name: "Themes", exact: true })
     .click();
   await expect(item).toHaveCount(0);
   await page
@@ -341,7 +341,7 @@ test("shop categories filter rewards and show prices in ascending order", async 
   await categories.getByRole("button", { name: "Lichess", exact: true }).click();
   await expect(lichess).toBeVisible();
   await expect(discord).toHaveCount(0);
-  await categories.getByRole("button", { name: "Site", exact: true }).click();
+  await categories.getByRole("button", { name: "Themes", exact: true }).click();
   await expect(theme).toBeVisible();
   await expect(lichess).toHaveCount(0);
   await categories.getByRole("button", { name: "All", exact: true }).click();

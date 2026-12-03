@@ -2,7 +2,7 @@ import "./Shop.css";
 
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faDiscord } from "@fortawesome/free-brands-svg-icons";
-import { faBorderAll, faCheck, faCircleInfo, faGlobe, faPalette } from "@fortawesome/free-solid-svg-icons";
+import { faBorderAll, faCheck, faCircleInfo, faPalette } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -49,7 +49,7 @@ import { OpeningCatalog } from "../Openings/OpeningCatalog";
 const COIN_PRICE_IMAGE = "/images/coins/gold-coin-stack-v2.png";
 const BAG_PRICE_IMAGE = "/images/coins/gold-coin-sack.png";
 
-type ShopCategory = "all" | "discord" | "lichess" | "site" | "openings";
+type ShopCategory = "all" | "discord" | "lichess" | "themes" | "openings";
 
 type ShopItemIcon =
   | { kind: "fontawesome"; icon: IconDefinition }
@@ -70,7 +70,7 @@ const shopItems: {
     return {
       key,
       theme,
-      category: "site" as const,
+      category: "themes" as const,
       name: `${SITE_THEME_LABELS[theme]} theme`,
       cost: SHOP_ITEM_COSTS[key],
       icon: { kind: "fontawesome" as const, icon: faPalette },
@@ -79,7 +79,7 @@ const shopItems: {
   }),
   ...SHOP_TEXTURE_KEYS.map((key) => ({
     key,
-    category: "site" as const,
+    category: "themes" as const,
     name: `${SHOP_TEXTURE_LABELS[key]} texture`,
     cost: SHOP_TEXTURE_COST,
     icon: { kind: "fontawesome" as const, icon: faPalette },
@@ -145,7 +145,7 @@ const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[]
   { key: "all", label: "All", icon: { kind: "fontawesome", icon: faBorderAll } },
   { key: "discord", label: "Discord", icon: { kind: "fontawesome", icon: faDiscord } },
   { key: "lichess", label: "Lichess", icon: { kind: "lichess" } },
-  { key: "site", label: "Site", icon: { kind: "fontawesome", icon: faGlobe } },
+  { key: "themes", label: "Themes", icon: { kind: "fontawesome", icon: faPalette } },
   { key: "openings", label: "Openings", icon: { kind: "fontawesome", icon: faBorderAll } },
 ];
 
