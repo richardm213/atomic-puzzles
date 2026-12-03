@@ -173,6 +173,8 @@ describe("Chessboard orchestration", () => {
         rerender(<Chessboard {...props} solutionNavigation={{ type: "command", command }} />);
       };
       expect(states.at(-1)).toMatchObject({ fen, view: { position: 0 } });
+      expect(fireEvent.keyDown(window, { key: "ArrowDown" })).toBe(false);
+      expect(states.at(-1)).toMatchObject({ fen, view: { position: 0 } });
       command("next");
       command("end");
       expect(states.at(-1)).toMatchObject({
@@ -818,6 +820,7 @@ describe("Chessboard orchestration", () => {
     document.body.append(button);
 
     fireEvent.keyDown(button, { key: "ArrowLeft" });
+    expect(fireEvent.keyDown(button, { key: "ArrowDown" })).toBe(true);
 
     expect(states.at(-1)?.view?.position).toBe(1);
     button.remove();
@@ -902,10 +905,11 @@ describe("Chessboard orchestration", () => {
   it("uses Down and Up to navigate to the end and start of a solution", () => {
     const states = renderBoard({ solution: "1. e4 e5 2. Nf3", showSolution: true });
 
-    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(fireEvent.keyDown(window, { key: "ArrowDown" })).toBe(false);
     expect(states.at(-1)?.view?.position).toBe(3);
+    expect(fireEvent.keyDown(window, { key: "ArrowDown" })).toBe(false);
 
-    fireEvent.keyDown(window, { key: "ArrowUp" });
+    expect(fireEvent.keyDown(window, { key: "ArrowUp" })).toBe(false);
     expect(states.at(-1)?.view?.position).toBe(0);
     expect(states.at(-1)?.view?.line.source).toBe("solution");
   });
