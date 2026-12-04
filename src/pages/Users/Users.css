@@ -2,70 +2,119 @@
   width: min(920px, 100%);
 }
 
+.usersDirectoryPanel {
+  container: player-directory / inline-size;
+}
+
+.usersHeader,
+.usersToolbar,
+.usersMeta,
+.usersPageLinks,
+.usersResultCount,
+.usersRatingControl,
+.usersSortControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.usersHeader,
+.usersToolbar,
 .usersMeta {
-  margin-bottom: 14px;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+}
+
+.usersHeader {
+  margin-bottom: var(--space-4);
+}
+
+.usersHeader h1 {
+  margin: 0;
+  font-size: var(--text-page-title);
+  line-height: 1.1;
+}
+
+.usersPageLinks {
+  column-gap: var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .usersToolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  margin-bottom: 16px;
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--color-border);
 }
 
-.usersToolbarLabel {
-  color: var(--color-subtle);
-  font-size: 14px;
-  font-weight: 600;
+.usersRatingControl,
+.usersSortControl,
+.usersMeta {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .usersDisplayModeGroup {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-ui);
   background: var(--color-panel-soft);
 }
 
-.usersDisplayModeButton {
+.usersDisplayModeGroup button {
+  min-height: 30px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-subtle);
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 14px;
-  transition:
-    background 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 650;
 }
 
-.usersDisplayModeButton:hover,
-.usersDisplayModeButton:focus-visible {
+.usersDisplayModeGroup button:hover,
+.usersDisplayModeGroup button[aria-pressed="true"] {
   color: var(--color-text);
 }
 
-.usersDisplayModeButton:focus-visible {
-  outline: 2px solid var(--color-primary-soft);
+.usersDisplayModeGroup button[aria-pressed="true"] {
+  background: var(--color-table-hover);
+  box-shadow: inset 0 0 0 1px var(--color-input-border);
+}
+
+.usersDirectoryPanel :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--color-primary-ring);
   outline-offset: 2px;
 }
 
-.usersDisplayModeButtonActive {
-  background: var(--color-panel-strong);
-  color: var(--color-text);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+.usersSortControl {
+  display: none;
+}
+
+.usersMeta {
+  margin-block: var(--space-3);
+  align-items: baseline;
+}
+
+.usersHelp {
+  max-width: 320px;
+}
+
+.usersHelp summary {
+  color: var(--color-primary-soft);
+  cursor: pointer;
+}
+
+.usersHelp p {
+  margin: var(--space-2) 0 0;
+  line-height: var(--line-body);
 }
 
 .usersHelpCallout {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: var(--space-2);
   color: var(--color-subtle);
   font-size: 14px;
 }
@@ -123,155 +172,231 @@
   visibility: visible;
 }
 
+.usersHelpTooltipBubble {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-panel-strong);
+  color: var(--color-text);
+  box-shadow: var(--shadow-panel);
+}
+
 .usersTable {
-  min-width: 760px;
   table-layout: fixed;
 }
 
-.usersNameColumn {
-  width: 180px;
+.usersColumn-username {
+  width: 25%;
 }
 
 .usersRatingColumn {
-  width: 84px;
+  width: 12%;
 }
 
-.usersOpeningsColumn {
-  width: 220px;
+.usersColumn-aliasCount {
+  width: 12%;
 }
 
-.usersAliasesColumn {
-  width: 76px;
+.usersTable thead th {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.usersTable th,
-.usersTable td {
-  padding-inline: 9px;
-}
-
-.usersTable :is(th, td) {
-  width: auto;
-}
-
-.usersTable td:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.usersTable thead button {
+  max-width: 100%;
   white-space: nowrap;
 }
 
-.usersClassificationTag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  margin-inline-start: var(--space-2);
-  padding: 2px 6px;
-  border: 1px solid color-mix(in srgb, var(--color-primary-soft) 48%, var(--color-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-panel-strong));
-  color: var(--color-primary-soft);
-  font-size: 9px;
+.usersTable .sortableTableButton.active {
+  color: var(--color-heading);
+}
+
+.usersTable .usersPlayerCell {
+  font-size: var(--text-body);
   font-weight: 650;
-  letter-spacing: 0.07em;
-  line-height: 1;
-  vertical-align: middle;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.usersRatingCell {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usersCompactLabel {
+  display: none;
+}
+
+.usersClassificationTag {
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+  color: var(--color-subtle);
+  font-size: var(--text-sm);
+  font-weight: 550;
 }
 
 .usersClassificationTagCheater {
-  border-color: color-mix(in srgb, var(--color-danger) 45%, var(--color-border));
-  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel-strong));
   color: var(--color-danger);
 }
 
-.usersOpeningsCell {
-  display: flex;
-  min-width: 0;
-  max-width: 220px;
-}
-
-.usersOpeningTags {
+.usersOpeningTags,
+.usersAliasList {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: var(--space-1) var(--space-2);
 }
 
-.usersAliasCell {
-  position: relative;
-  display: inline-block;
+.usersMissing {
+  color: var(--color-subtle);
 }
 
 .usersAliasToggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: inherit;
-  cursor: default;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
   font: inherit;
 }
 
 .usersAliasToggle:hover,
-.usersAliasToggle:focus-visible {
+.usersAliasToggle[aria-expanded="true"] {
   color: var(--color-primary-soft);
 }
 
-.usersAliasToggle:focus-visible {
-  outline: 2px solid var(--color-primary-soft);
-  outline-offset: 4px;
-  border-radius: 8px;
+.usersAliasToggle[aria-expanded="true"] svg {
+  rotate: 180deg;
 }
 
-.usersAliasCell:hover .usersAliasToggle,
-.usersAliasCell:focus-within .usersAliasToggle {
-  color: var(--color-primary-soft);
-}
-
-.usersAliasCell:hover .usersAliasToggle i,
-.usersAliasCell:focus-within .usersAliasToggle i {
-  transform: rotate(180deg);
+.usersAliasRow {
+  background: var(--color-panel-soft);
 }
 
 .usersAliasList {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-width: 220px;
-  min-width: 160px;
-  padding: 10px 12px;
-  white-space: normal;
-  text-align: left;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 140ms ease,
-    visibility 140ms ease;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.usersHelpTooltipBubble,
-.usersAliasList {
+.usersAliasList li {
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-panel-strong);
-  color: var(--color-text);
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
-.usersAliasCell:hover .usersAliasList,
-.usersAliasCell:focus-within .usersAliasList {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+@container player-directory (max-width: 620px) {
+  .usersSortControl {
+    display: flex;
+  }
+
+  .usersSortControl :is(select, button) {
+    min-height: var(--control-height-touch);
+    padding-inline: var(--space-2);
+    border: 1px solid var(--color-input-border);
+    border-radius: var(--radius-ui);
+    background: var(--color-panel-strong);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .usersSortControl button {
+    min-width: var(--control-height-touch);
+  }
+
+  .usersTableWrap {
+    overflow: visible;
+  }
+
+  .usersTable.dataTable {
+    display: block;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .usersTable :is(colgroup, thead) {
+    display: none;
+  }
+
+  .usersTable tbody {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .usersPlayerRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    align-items: start;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-ui);
+    background: var(--color-panel-strong);
+  }
+
+  .usersTable.dataTable :where(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .usersTable .usersPlayerCell {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-table-divider);
+  }
+
+  .usersCompactLabel {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    font-weight: 550;
+  }
+
+  .usersOpeningsCell {
+    grid-column: span 2;
+  }
+
+  .usersAliasRow {
+    display: block;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-ui);
+  }
+
+  .usersAliasRow td {
+    display: block;
+  }
 }
 
-.usersAliasText {
-  word-break: break-word;
+@media (pointer: coarse) {
+  .usersDirectoryPanel :is(.usersPageLinks a, .usersHelp summary, .usersPlayerCell .rankingLink) {
+    align-content: center;
+    min-height: var(--control-height-touch);
+  }
+
+  .usersPlayerCell .rankingLink {
+    display: inline-block;
+  }
+
+  .usersDisplayModeGroup button,
+  .usersAliasToggle {
+    min-height: var(--control-height-touch);
+  }
+
+  .usersAliasToggle {
+    min-width: var(--control-height-touch);
+  }
 }
 
 .bannedUsersPanel {
@@ -441,16 +566,9 @@
 }
 
 @media (max-width: 640px) {
-  .usersToolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .usersHelpCallout {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    justify-content: flex-start;
+  .bannedUsersHelpCallout {
     position: relative;
+    flex-wrap: wrap;
   }
 
   .usersHelpTooltip {
@@ -458,18 +576,7 @@
   }
 
   .usersHelpTooltipBubble {
-    left: 0;
-    right: auto;
-    transform: none;
-  }
-
-  .usersTable {
-    min-width: 700px;
-  }
-
-  .usersAliasList {
-    left: 0;
-    right: auto;
+    inset-inline: 0 auto;
   }
 
   .bannedUsersHero {
