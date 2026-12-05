@@ -29,7 +29,10 @@ test("hidden textures are selectable only for the complimentary account", async 
     }),
   );
   await page.goto("/shop");
-  await expect(page.getByRole("heading", { name: "Change username", exact: true })).toBeVisible();
+  const amethyst = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "Amethyst theme", exact: true }),
+  });
+  await expect(amethyst.getByRole("button", { name: "Included" })).toBeDisabled();
   await expect(page.getByRole("heading", { name: / texture$/ })).toHaveCount(0);
 
   const openTextures = async () => {
@@ -102,6 +105,7 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
       accessChecks++;
       return route.fulfill({ json: { owned: purchased } });
     }
+    if (body.action === "themeAccess") return route.fulfill({ json: { owned: false } });
     if (body.action === "summary")
       return route.fulfill({
         json: { result: { balance: purchased ? 100 : 300, dailyClaimAvailable: false } },
@@ -145,7 +149,7 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
   await expect(page.locator("html")).toHaveAttribute("data-palette", "default");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.getByRole("button", { name: "Theme settings", exact: true }).click();
-  await expect(page.getByLabel("Theme", { exact: true }).getByRole("option")).toHaveCount(2);
+  await expect(page.getByLabel("Theme", { exact: true }).getByRole("option")).toHaveCount(3);
   await expect(
     page.getByLabel("Background texture").getByRole("option", { name: "Industrial" }),
   ).toHaveCount(0);
@@ -186,7 +190,7 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
   ).toBeVisible();
   await page
     .getByRole("group", { name: "Shop category" })
-    .getByRole("button", { name: "Site", exact: true })
+    .getByRole("button", { name: "Themes", exact: true })
     .click();
   await expect(item).toHaveCount(0);
   await page
@@ -217,6 +221,81 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
   ).toHaveCount(1);
   expect(accessChecks).toBe(2);
   expect(purchases).toBe(1);
+});
+
+test("Amethyst costs 100 coins and stays unlocked after reload", async ({ page }) => {
+  let owned = false;
+  await page.route("**/api/coins", (route) => {
+    const { action, itemKey } = route.request().postDataJSON();
+    switch (action) {
+      case "summary":
+        return route.fulfill({ json: { result: { balance: owned ? 50 : 150 } } });
+      case "history":
+        return route.fulfill({
+          json: {
+            result: owned
+              ? [
+                  {
+                    id: 9,
+                    item_key: "theme_amethyst",
+                    cost: 100,
+                    status: "fulfilled",
+                    created_at: "2026-12-02T00:00:00Z",
+                    fulfilled_at: "2026-12-02T00:00:00Z",
+                  },
+                ]
+              : [],
+          },
+        });
+      case "redCharcoalAccess":
+        return route.fulfill({ json: { owned: false } });
+      case "themeAccess":
+        return route.fulfill({ json: { owned: itemKey === "theme_amethyst" && owned } });
+      case "redeem":
+        expect(itemKey).toBe("theme_amethyst");
+        expect(owned).toBe(false);
+        owned = true;
+        return route.fulfill({
+          json: { result: { balance: 50, redemptionId: 9, status: "fulfilled" } },
+        });
+      default:
+        return route.fulfill({ status: 400, json: { error: "Unexpected test request" } });
+    }
+  });
+  await page.goto("/shop");
+  const openThemeSettings = async () => {
+    await page.getByRole("button", { name: "Open settings", exact: true }).click();
+    await page.getByRole("button", { name: "Theme settings", exact: true }).click();
+  };
+  const palette = page.locator("html");
+  const selectTheme = page.getByLabel("Theme", { exact: true });
+  const item = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "Amethyst theme", exact: true }),
+  });
+
+  await openThemeSettings();
+  await selectTheme.selectOption("amethyst");
+  await expect(palette).toHaveAttribute("data-palette", "default");
+  await page.getByRole("link", { name: "Unlock Amethyst · 100 coins" }).click();
+  await item.getByRole("button", { name: "Buy", exact: true }).click();
+  await page.getByRole("button", { name: "Buy for 100", exact: true }).click();
+  await expect(palette).toHaveAttribute("data-palette", "amethyst");
+  await expect(palette).toHaveAttribute("data-texture", "auto");
+  await expect(item).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Coin balance and daily bonus" })).toContainText(
+    "50",
+  );
+
+  await page.reload();
+  await openThemeSettings();
+  await expect(selectTheme).toHaveValue("amethyst");
+  await expect(
+    page.getByLabel("Background texture").getByRole("option", { name: "Crystal facets" }),
+  ).toHaveCount(1);
+  await selectTheme.selectOption("default");
+  await selectTheme.selectOption("amethyst");
+  await expect(palette).toHaveAttribute("data-palette", "amethyst");
+  await expect(item).toHaveCount(0);
 });
 
 test("shop categories filter rewards and show prices in ascending order", async ({ page }) => {
@@ -250,7 +329,9 @@ test("shop categories filter rewards and show prices in ascending order", async 
   );
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
   await expect(
-    page.getByRole("article").filter({ hasText: /12-hour AtomicDB|prize tournament format/ }),
+    page
+      .getByRole("article")
+      .filter({ hasText: /12-hour AtomicDB|prize tournament format|Change username/ }),
   ).toHaveCount(0);
 
   await categories.getByRole("button", { name: "Discord", exact: true }).click();
@@ -260,7 +341,7 @@ test("shop categories filter rewards and show prices in ascending order", async 
   await categories.getByRole("button", { name: "Lichess", exact: true }).click();
   await expect(lichess).toBeVisible();
   await expect(discord).toHaveCount(0);
-  await categories.getByRole("button", { name: "Site", exact: true }).click();
+  await categories.getByRole("button", { name: "Themes", exact: true }).click();
   await expect(theme).toBeVisible();
   await expect(lichess).toHaveCount(0);
   await categories.getByRole("button", { name: "All", exact: true }).click();

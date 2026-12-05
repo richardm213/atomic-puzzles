@@ -24,6 +24,7 @@ const createPuzzleQuery = (openingIntroSetId?: number) => {
           id: 414,
           fen: puzzleFen,
           solution: "2. Nf3",
+          game_id: "sourceGame",
           game_moves: ["e4", "e5", "Nf3"],
           ...(openingIntroSetId ? { opening_intro_set_id: openingIntroSetId } : {}),
         },
@@ -124,7 +125,7 @@ describe("puzzle-play function", () => {
     expect(query.is).toHaveBeenCalledWith("deleted_at", null);
   });
 
-  it("returns the opponent intro but not the source game continuation", async () => {
+  it("returns the source game ID and opponent intro without the source game continuation", async () => {
     const query = createPuzzleQuery();
     const dailyAttemptQuery = createDailyAttemptQuery();
     mocks.createClient.mockReturnValue({
@@ -145,6 +146,7 @@ describe("puzzle-play function", () => {
           id: 414,
           fen: puzzleFen,
           solution: "2. Nf3",
+          game_id: "sourceGame",
           intro: { beforeFen, san: "e5", uci: "e7e5" },
           leadIn: {
             beforeFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",

@@ -44,7 +44,9 @@ export const usePuzzleProgress = ({
   const gradingStatesRef = useRef(new Map<string, PuzzleGradingState>());
   const retryProgressWriteRef = useRef<(() => Promise<void>) | null>(null);
   const [progressSaveError, setProgressSaveError] = useState("");
-  const [progressSaving, setProgressSaving] = useState(false);
+  const [pendingWrite, setPendingWrite] = useState<{ puzzleId: string; resigned: boolean } | null>(
+    null,
+  );
   const [attemptedPuzzleIds, setAttemptedPuzzleIds] = useState<Set<string>>(() => new Set());
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<Set<string>>(() => new Set());
   const [unratedPuzzleIds, setUnratedPuzzleIds] = useState<Set<string>>(() => new Set());
@@ -171,8 +173,6 @@ export const usePuzzleProgress = ({
       if (!normalizedPuzzleId || !username) return;
       const grading = gradingStatesRef.current.get(normalizedPuzzleId);
       const isInitialResult = !resigned && !grading?.hasAttempted;
-      setProgressSaveError("");
-      setProgressSaving(true);
       const attempt = { id: crypto.randomUUID(), pgn: attemptPgn || '[Result "*"]\n\n*', resigned };
       const isFirstRecordedAttempt =
         isInitialResult && !countedTodayPuzzleIdsRef.current.has(normalizedPuzzleId);
@@ -186,9 +186,14 @@ export const usePuzzleProgress = ({
         correctMove,
         attempt,
       };
-      const write = async (): Promise<void> => {
+      const gradingQueryKey = ["puzzle-grading", normalizedUsername, normalizedPuzzleId];
+      const pending = { puzzleId: normalizedPuzzleId, resigned };
+      const markPending = (): void => {
         setProgressSaveError("");
-        setProgressSaving(true);
+        setPendingWrite(pending);
+      };
+      const write = async (): Promise<void> => {
+        markPending();
         try {
           const result = await recordPuzzleProgress({
             ...input,
@@ -197,6 +202,10 @@ export const usePuzzleProgress = ({
               runId: gradingStatesRef.current.get(normalizedPuzzleId)?.runId ?? null,
             },
           });
+          if (result?.grading) {
+            // Cancellation stops older reads synchronously. Publish the saved result in this turn.
+            void queryClient.cancelQueries({ queryKey: gradingQueryKey, exact: true });
+          }
           retryProgressWriteRef.current = null;
           const recorded = result?.graded ?? grading?.graded;
           if (recorded) {
@@ -223,17 +232,15 @@ export const usePuzzleProgress = ({
             }
           }
           if (result?.grading) {
-            await queryClient.cancelQueries({
-              queryKey: ["puzzle-grading", normalizedUsername, normalizedPuzzleId],
+            const { grading } = result;
+            setGradingAvailability((current) => {
+              const availableAt = grading.availableAt;
+              return current.get(normalizedPuzzleId) === availableAt
+                ? current
+                : new Map(current).set(normalizedPuzzleId, availableAt);
             });
-            setGradingAvailability((current) =>
-              new Map(current).set(normalizedPuzzleId, result.grading!.availableAt),
-            );
-            gradingStatesRef.current.set(normalizedPuzzleId, result.grading);
-            queryClient.setQueryData(
-              ["puzzle-grading", normalizedUsername, normalizedPuzzleId],
-              result.grading,
-            );
+            gradingStatesRef.current.set(normalizedPuzzleId, grading);
+            queryClient.setQueryData(gradingQueryKey, grading);
             if (recorded)
               void queryClient.invalidateQueries({
                 queryKey: ["puzzle-attempts", normalizedPuzzleId],
@@ -271,9 +278,10 @@ export const usePuzzleProgress = ({
           );
           globalThis.console?.error(error);
         } finally {
-          setProgressSaving(false);
+          setPendingWrite((current) => (current === pending ? null : current));
         }
       };
+      markPending();
       progressWriteQueueRef.current = progressWriteQueueRef.current.catch(() => {}).then(write);
     },
     [queryClient, username, normalizedUsername, routeCustomSetId, onRatingEvent],
@@ -283,7 +291,8 @@ export const usePuzzleProgress = ({
     gradingStatesRef,
     retryProgressWriteRef,
     progressSaveError,
-    progressSaving,
+    progressSaving: pendingWrite !== null,
+    resigningPuzzleId: pendingWrite?.resigned ? pendingWrite.puzzleId : null,
     attemptedPuzzleIds,
     solvedPuzzleIds,
     unratedPuzzleIds,

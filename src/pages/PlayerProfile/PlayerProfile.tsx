@@ -40,6 +40,7 @@ import {
   ChessComProfileIcon,
   getAliasProfileHref,
   getAliasProfileSourceLabel,
+  getProfileAliasRows,
   LichessProfileIcon,
   NON_COUNTED_ALIAS_MESSAGE,
   PyChessProfileIcon,
@@ -71,11 +72,7 @@ import {
   useMonthRanks,
   useRatingsSnapshotByMode,
 } from "../../hooks/usePlayerProfileData";
-import {
-  type AliasAccount,
-  type AliasIdentityRow,
-  getAliasIdentityUsernames,
-} from "../../lib/archive/aliases";
+import { type AliasIdentityRow, getAliasIdentityUsernames } from "../../lib/archive/aliases";
 import { atomicTourPlayerRankingStatsQueryOptions } from "../../lib/atomicTour/queries";
 import { inferExternalGameSource } from "../../lib/matches/routes";
 import { playerSocialQueryOptions } from "../../lib/playerSocial/playerSocial";
@@ -422,30 +419,10 @@ export const PlayerProfilePage = ({
   useEffect(() => {
     setAliasesExpanded(false);
   }, [canonicalUsername]);
-  const aliasDisplayRows = useMemo(() => {
-    const canonicalAlias = normalizeUsername(canonicalUsername);
-    const isCanonicalAlias = (account: Pick<AliasAccount, "alias" | "displayAlias">): boolean =>
-      normalizeUsername(account.alias) === canonicalAlias ||
-      normalizeUsername(account.displayAlias) === canonicalAlias;
-    const isDrunkAlias = (account: Pick<AliasAccount, "source" | "isCounted">): boolean =>
-      account.source === "lichess" && !account.isCounted;
-    const compareAliasRows = (left: AliasAccount, right: AliasAccount): number => {
-      const leftIsCanonical = isCanonicalAlias(left);
-      const rightIsCanonical = isCanonicalAlias(right);
-      if (leftIsCanonical !== rightIsCanonical) return leftIsCanonical ? -1 : 1;
-
-      const leftIsDrunk = isDrunkAlias(left);
-      const rightIsDrunk = isDrunkAlias(right);
-      if (leftIsDrunk !== rightIsDrunk) return leftIsDrunk ? 1 : -1;
-
-      if (left.source !== right.source) return left.source === "lichess" ? -1 : 1;
-      return left.displayAlias.localeCompare(right.displayAlias);
-    };
-
-    return (profileAliasEntry?.accounts ?? [])
-      .map((account): AliasAccount => ({ ...account }))
-      .sort(compareAliasRows);
-  }, [canonicalUsername, profileAliasEntry]);
+  const aliasDisplayRows = useMemo(
+    () => getProfileAliasRows(profileAliasEntry?.accounts ?? [], canonicalUsername),
+    [canonicalUsername, profileAliasEntry],
+  );
   useEffect(() => {
     if (!aliasesLoaded) return;
     const defaultCount = aliasDisplayRows.length >= 8 ? 10 : 5;
@@ -912,11 +889,9 @@ export const PlayerProfilePage = ({
               ) : (
                 <div className="profileAliasesList" id="profile-aliases-list">
                   {(aliasesExpanded ? aliasDisplayRows : aliasDisplayRows.slice(0, 8)).map(
-                    ({ alias, displayAlias, source, isCounted }) => {
-                      const sourceLabel = getAliasProfileSourceLabel(source);
-                      const externalAlias = source === "pychess" ? alias : displayAlias || alias;
+                    ({ account: { alias, displayAlias, source, isCounted }, links }) => {
                       const aliasLabel =
-                        source === "pychess" ? externalAlias.toLowerCase() : externalAlias;
+                        source === "pychess" ? alias.toLowerCase() : displayAlias || alias;
                       return (
                         <div key={`alias-${source}-${alias}`} className="profileAliasRow">
                           <span className="profileAliasName">
@@ -942,28 +917,39 @@ export const PlayerProfilePage = ({
                               </span>
                             ) : null}
                           </span>
-                          <a
-                            className={`profileAliasAccountLink ${
-                              source === "chesscom"
-                                ? "profileAliasChessComLink"
-                                : source === "pychess"
-                                  ? "profileAliasPyChessLink"
-                                  : "profileAliasLichessLink"
-                            }`}
-                            href={getAliasProfileHref(source, externalAlias)}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Open ${aliasLabel} on ${sourceLabel}`}
-                            title={`Open ${aliasLabel} on ${sourceLabel}`}
-                          >
-                            {source === "chesscom" ? (
-                              <ChessComProfileIcon />
-                            ) : source === "pychess" ? (
-                              <PyChessProfileIcon />
-                            ) : (
-                              <LichessProfileIcon />
-                            )}
-                          </a>
+                          <div className="profileAliasLinks">
+                            {links.map(({ source, alias, displayAlias }) => {
+                              const platform = getAliasProfileSourceLabel(source);
+                              const externalAlias =
+                                source === "pychess" ? alias : displayAlias || alias;
+                              const label = `Open ${aliasLabel} on ${platform}`;
+                              return (
+                                <a
+                                  key={`${source}-${alias}`}
+                                  className={`profileAliasAccountLink ${
+                                    source === "chesscom"
+                                      ? "profileAliasChessComLink"
+                                      : source === "pychess"
+                                        ? "profileAliasPyChessLink"
+                                        : "profileAliasLichessLink"
+                                  }`}
+                                  href={getAliasProfileHref(source, externalAlias)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  aria-label={label}
+                                  title={label}
+                                >
+                                  {source === "chesscom" ? (
+                                    <ChessComProfileIcon />
+                                  ) : source === "pychess" ? (
+                                    <PyChessProfileIcon />
+                                  ) : (
+                                    <LichessProfileIcon />
+                                  )}
+                                </a>
+                              );
+                            })}
+                          </div>
                         </div>
                       );
                     },

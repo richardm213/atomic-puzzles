@@ -669,6 +669,7 @@
           "enum": [
             "matches",
             "player_game_counts",
+            "player_of_day",
             "latest_match",
             "aliases",
             "weekly_ratings",
@@ -686,7 +687,15 @@
         "in": "query",
         "schema": {
           "type": "string",
-          "enum": ["hyperbullet", "bullet", "blitz", "wolfrandom", "atomic960"]
+          "enum": [
+            "hyperbullet",
+            "bullet",
+            "blitz",
+            "wolfrandom",
+            "atomic960",
+            "rapid",
+            "ultrabullet"
+          ]
         }
       }
     },

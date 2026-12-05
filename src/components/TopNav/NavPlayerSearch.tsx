@@ -16,11 +16,12 @@ import {
 } from "react";
 
 import type { UsernameSearchSuggestion } from "../../lib/users/usernameSearch";
+import { BannedPlayerIcon } from "../BannedPlayerMark/BannedPlayerMark";
 import { PlayerLink } from "../PlayerLink/PlayerLink";
 import { TournamentPlayerLink } from "../TournamentPlayerLink/TournamentPlayerLink";
 
 const MIN_QUERY_LENGTH = 3;
-const SUGGESTION_DELAY_MS = 150;
+const SUGGESTION_DELAY_MS = 100;
 
 export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
   const navigate = useNavigate();
@@ -91,34 +92,44 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
     setActiveSuggestionIndex(-1);
     setSuggestionsSearched(false);
     setSuggestionsPending(false);
+    setSuggestions([]);
 
-    if (!open || navigationPending || trimmedQuery.length < MIN_QUERY_LENGTH) {
-      setSuggestions([]);
-      return undefined;
-    }
+    if (!open || navigationPending || trimmedQuery.length < MIN_QUERY_LENGTH) return;
+
+    let foundMatches = false;
+    const showResults = (results: UsernameSearchSuggestion[]) => {
+      if (requestId !== requestIdRef.current) return;
+      foundMatches = true;
+      setSuggestions(results);
+      setSuggestionsPending(false);
+      setSuggestionsSearched(true);
+    };
 
     const timeoutId = window.setTimeout(() => {
       setSuggestionsPending(true);
       void import("../../lib/users/usernameSearch")
         .then(({ searchUsernameSuggestions }) =>
-          searchUsernameSuggestions(trimmedQuery, undefined, { excludePyChessAliases: true }),
+          searchUsernameSuggestions(
+            trimmedQuery,
+            undefined,
+            {
+              excludePyChessAliases: true,
+              includeBannedAliases: true,
+              includeRelatedAliases: true,
+            },
+            showResults,
+          ),
         )
-        .then((results) => {
-          if (requestId !== requestIdRef.current) return;
-          setSuggestions(results);
-          setSuggestionsSearched(true);
-        })
+        .then(showResults)
         .catch(() => {
-          if (requestId !== requestIdRef.current) return;
-          setSuggestions([]);
-          setSuggestionsSearched(true);
-        })
-        .finally(() => {
-          if (requestId === requestIdRef.current) setSuggestionsPending(false);
+          if (!foundMatches) showResults([]);
         });
     }, SUGGESTION_DELAY_MS);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (requestIdRef.current === requestId) requestIdRef.current++;
+    };
   }, [navigationPending, open, trimmedQuery]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -130,6 +141,7 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
     if (event.key === "Escape") {
       if (suggestions.length > 0) {
         event.preventDefault();
+        requestIdRef.current++;
         setSuggestions([]);
         setSuggestionsSearched(false);
         setActiveSuggestionIndex(-1);
@@ -144,9 +156,14 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
-      setActiveSuggestionIndex(
-        (current) => (current + direction + suggestions.length) % suggestions.length,
-      );
+      const next =
+        activeSuggestionIndex < 0
+          ? direction > 0
+            ? 0
+            : suggestions.length - 1
+          : (activeSuggestionIndex + direction + suggestions.length) % suggestions.length;
+      setActiveSuggestionIndex(next);
+      document.getElementById(`nav-search-result-${next}`)?.scrollIntoView({ block: "nearest" });
       return;
     }
 
@@ -229,60 +246,72 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
               ? suggestions.map((suggestion, index) => (
                   <div
                     className={`navSearchResult ${index === activeSuggestionIndex ? "active" : ""}`}
-                    id={`nav-search-result-${index}`}
                     key={`${suggestion.username}-${suggestion.matchedName}`}
                     role="listitem"
                     onMouseEnter={() => setActiveSuggestionIndex(index)}
                   >
-                    <span className="navSearchResultPrimary">
-                      <span className="navSearchResultName">
-                        {suggestion.matchedName.toLowerCase()}
-                      </span>
-                    </span>
-                    <PlayerLink
-                      className="navSearchResultDefault"
-                      username={suggestion.matchedName}
-                      aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s profile`}
-                      onClick={reset}
-                    />
-                    <div
-                      className="navSearchResultActions"
-                      role="group"
-                      aria-label={`${suggestion.matchedName.toLowerCase()} links`}
-                    >
-                      {suggestion.accountUsername ? (
-                        <Link
-                          className="navSearchResultAction"
-                          to="/@/$username/puzzles"
-                          params={{ username: suggestion.accountUsername }}
-                          aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s puzzle dashboard`}
-                          title="Puzzle dashboard"
-                          onClick={reset}
-                        >
-                          <FontAwesomeIcon icon={faPuzzlePiece} aria-hidden="true" />
-                        </Link>
-                      ) : null}
-                      {suggestion.hasAtomicTourPoints ? (
-                        <TournamentPlayerLink
-                          className="navSearchResultAction"
-                          username={suggestion.matchedName}
-                          aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s tournament history`}
-                          title="Tournament history"
-                          onClick={reset}
-                        >
-                          <FontAwesomeIcon icon={faTrophy} aria-hidden="true" />
-                        </TournamentPlayerLink>
-                      ) : null}
+                    <div className="navSearchResultHeader" id={`nav-search-result-${index}`}>
                       <PlayerLink
-                        className="navSearchResultAction"
+                        className="navSearchResultPrimary"
                         username={suggestion.matchedName}
-                        aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s profile`}
-                        title="Profile"
                         onClick={reset}
                       >
-                        <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+                        <span className="navSearchResultName">
+                          {suggestion.matchedName.toLowerCase()}
+                        </span>
+                        {suggestion.banned ? <BannedPlayerIcon /> : null}
                       </PlayerLink>
+                      <div
+                        className="navSearchResultActions"
+                        role="group"
+                        aria-label={`${suggestion.matchedName.toLowerCase()} links`}
+                      >
+                        {suggestion.accountUsername ? (
+                          <Link
+                            className="navSearchResultAction"
+                            to="/@/$username/puzzles"
+                            params={{ username: suggestion.accountUsername }}
+                            aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s puzzle dashboard`}
+                            title="Puzzle dashboard"
+                            onClick={reset}
+                          >
+                            <FontAwesomeIcon icon={faPuzzlePiece} aria-hidden="true" />
+                          </Link>
+                        ) : null}
+                        {suggestion.hasAtomicTourPoints ? (
+                          <TournamentPlayerLink
+                            className="navSearchResultAction"
+                            username={suggestion.matchedName}
+                            aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s tournament history`}
+                            title="Tournament history"
+                            onClick={reset}
+                          >
+                            <FontAwesomeIcon icon={faTrophy} aria-hidden="true" />
+                          </TournamentPlayerLink>
+                        ) : null}
+                        <PlayerLink
+                          className="navSearchResultAction"
+                          username={suggestion.matchedName}
+                          aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s profile`}
+                          title="Profile"
+                          onClick={reset}
+                        >
+                          <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+                        </PlayerLink>
+                      </div>
                     </div>
+                    {suggestion.aliases?.length ? (
+                      <div className="navSearchAliases">
+                        {suggestion.aliases.map(({ name, banned }) => (
+                          <span className="navSearchAlias" key={name}>
+                            <Link to="/@/$username" params={{ username: name }} onClick={reset}>
+                              {name.toLowerCase()}
+                            </Link>
+                            {banned ? <BannedPlayerIcon /> : null}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ))
               : null}

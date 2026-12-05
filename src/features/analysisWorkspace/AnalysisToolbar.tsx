@@ -9,14 +9,18 @@ type PlaybackBarProps = {
   ariaLabel: string;
   canStepBack: boolean;
   canStepForward: boolean;
+  canStart?: boolean;
+  canEnd?: boolean;
   className?: string;
-  onNavigate: (command: PlaybackCommand) => void;
+  onNavigate: (command: Extract<PlaybackCommand, "start" | "previous" | "next" | "end">) => void;
 };
 
 export const AnalysisPlaybackBar = ({
   ariaLabel,
   canStepBack,
   canStepForward,
+  canStart = canStepBack,
+  canEnd = canStepForward,
   className,
   onNavigate,
   leading,
@@ -30,10 +34,10 @@ export const AnalysisPlaybackBar = ({
     {leading}
     <PlaybackButtons
       buttonClassName="analysisToolbarButton"
-      canStart={canStepBack}
+      canStart={canStart}
       canPrevious={canStepBack}
       canNext={canStepForward}
-      canEnd={canStepForward}
+      canEnd={canEnd}
       onNavigate={onNavigate}
     />
   </div>
@@ -45,6 +49,7 @@ type AnalysisToolbarProps = PlaybackBarProps & {
   toggleAriaLabel: string;
   toggleClassName?: string;
   toggleDisabled?: boolean;
+  toggleKeyShortcuts?: string | undefined;
   toggleTitle: string;
   afterToggle?: ReactNode;
 };
@@ -55,6 +60,7 @@ export const AnalysisToolbar = ({
   toggleAriaLabel,
   toggleClassName,
   toggleDisabled,
+  toggleKeyShortcuts,
   toggleTitle,
   afterToggle,
   ...playback
@@ -73,6 +79,7 @@ export const AnalysisToolbar = ({
             className={toggleClasses}
             aria-label={toggleAriaLabel}
             aria-pressed={active}
+            aria-keyshortcuts={toggleKeyShortcuts}
             disabled={toggleDisabled}
             title={toggleTitle}
             onClick={onToggle}

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect } from "react";
 
-import { isShopTextureKey } from "../../shared/domain/coins";
+import { isShopTextureKey, SHOP_THEME_ITEMS } from "../../shared/domain/coins";
 import {
   canUseSiteTexture,
   getTextureColorPreviews,
@@ -11,8 +11,8 @@ import {
 } from "../context/AppSettings";
 import { useAuth } from "../context/AuthContext";
 import {
-  redCharcoalAccessQueryOptions,
   redemptionHistoryQueryOptions,
+  shopThemeAccessQueryOptions,
 } from "../lib/coins/coinQueries";
 import { normalizeUsername } from "../utils/playerNames";
 
@@ -23,8 +23,12 @@ export const SiteTextureAppearance = () => {
   const hasAllThemes = isAuthenticated && hasComplimentarySiteThemes(username);
   const requestedTexture = siteTexture === "auto" ? getThemeTexture(theme) : siteTexture;
   const redCharcoalAccess = useQuery({
-    ...redCharcoalAccessQueryOptions(username),
+    ...shopThemeAccessQueryOptions(username, SHOP_THEME_ITEMS.ruby),
     enabled: isAuthenticated && !hasAllThemes && requestedTexture === "industrial",
+  });
+  const amethystAccess = useQuery({
+    ...shopThemeAccessQueryOptions(username, SHOP_THEME_ITEMS.amethyst),
+    enabled: isAuthenticated && !hasAllThemes && requestedTexture === "crystal",
   });
   const purchases = useQuery({
     ...redemptionHistoryQueryOptions(username),
@@ -33,7 +37,10 @@ export const SiteTextureAppearance = () => {
   const texture = canUseSiteTexture(
     requestedTexture,
     hasAllThemes,
-    isAuthenticated && redCharcoalAccess.data === true,
+    {
+      ruby: isAuthenticated && redCharcoalAccess.data === true,
+      amethyst: isAuthenticated && amethystAccess.data === true,
+    },
     isAuthenticated ? purchases.data : undefined,
   )
     ? siteTexture

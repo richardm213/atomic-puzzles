@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   type AnalysisLines,
@@ -447,10 +447,9 @@ export const useAtomicDbAnalysis = (
     useAtomicStockfishOnly,
   ]);
 
-  if (!enabled) return EMPTY_ANALYSIS;
-  if (state.requestedFen === fen && state.requestedOptions === requestOptions) return state;
-
-  if (!useAtomicStockfishOnly && storedPosition?.position) {
+  const current = state.requestedFen === fen && state.requestedOptions === requestOptions;
+  const storedPreview = useMemo<AtomicDbAnalysisState | null>(() => {
+    if (!enabled || current || useAtomicStockfishOnly || !storedPosition?.position) return null;
     const { databaseResult, linesForMoves } = createAnalysisMoveComposer(
       fen,
       requestedLineCount,
@@ -467,7 +466,20 @@ export const useAtomicDbAnalysis = (
       principalVariations: linesForMoves(position.moves, atomicDbFollowUps ? lines : {}),
       source: "atomicdb",
     };
-  }
+  }, [
+    atomicDbFollowUps,
+    current,
+    enabled,
+    fen,
+    requestedLineCount,
+    requestedPlyCount,
+    storedPosition,
+    useAtomicStockfishOnly,
+  ]);
+
+  if (!enabled) return EMPTY_ANALYSIS;
+  if (current) return state;
+  if (storedPreview) return storedPreview;
 
   // Effects run after render. Immediately expose the transition without discarding the last
   // settled result, which prevents the evaluation bar and move list from flashing empty.

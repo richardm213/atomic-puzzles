@@ -206,20 +206,23 @@ body:has(.analysisPage),
   height: var(--analysis-side-panel-height);
   max-height: var(--analysis-side-panel-max-height);
   min-height: 0;
-  grid-template-rows: var(--analysis-default-explorer-split) auto;
   overflow: hidden;
 }
 
-.analysisRightPanel.customExplorerSplit {
+:is(.analysisRightPanel, .analysisExplorerLayout) {
+  grid-template-rows: var(--analysis-default-explorer-split, minmax(0, 3fr) minmax(0, 2fr)) auto;
+}
+
+:is(.analysisRightPanel, .analysisExplorerLayout).customExplorerSplit {
   grid-template-rows: minmax(0, var(--analysis-move-panel-height)) minmax(0, 1fr) auto;
 }
 
-.analysisRightPanel.explorerResizing {
+:is(.analysisRightPanel, .analysisExplorerLayout).explorerResizing {
   cursor: row-resize;
   user-select: none;
 }
 
-.analysisRightPanel.explorerCollapsed {
+:is(.analysisRightPanel, .analysisExplorerLayout).explorerCollapsed {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
@@ -507,7 +510,7 @@ button.analysisLichessLink {
 }
 
 .analysisOpeningExplorer {
-  container-type: inline-size;
+  container: opening-explorer / inline-size;
 }
 
 .analysisExplorerResizeHandle {
@@ -541,12 +544,14 @@ button.analysisLichessLink {
 
 .analysisExplorerResizeHandle:hover::before,
 .analysisExplorerResizeHandle:focus-visible::before,
-.analysisRightPanel.explorerResizing .analysisExplorerResizeHandle::before {
+:is(.analysisRightPanel, .analysisExplorerLayout).explorerResizing
+  .analysisExplorerResizeHandle::before {
   background: color-mix(in srgb, var(--color-heading) 72%, var(--color-primary) 28%);
   opacity: 1;
 }
 
-.analysisRightPanel.movesCollapsed .analysisExplorerResizeHandle::before {
+:is(.analysisRightPanel, .analysisExplorerLayout).movesCollapsed
+  .analysisExplorerResizeHandle::before {
   background: color-mix(in srgb, var(--color-heading) 64%, var(--color-primary) 36%);
   opacity: 1;
 }
@@ -1121,6 +1126,44 @@ button.analysisLichessLink {
   text-align: right;
 }
 
+@container opening-explorer (max-width: 360px) {
+  .analysisRecentGames a {
+    grid-template:
+      "ratings players result move" auto
+      "ratings players date date" auto /
+      4.25ch minmax(0, 1fr) 7ch max-content;
+    align-content: center;
+    gap: 2px var(--space-2);
+    font-size: 12px;
+  }
+
+  .analysisRecentRatings {
+    grid-area: ratings;
+  }
+
+  .analysisRecentPlayers {
+    grid-area: players;
+    font-size: 12px;
+  }
+
+  .analysisRecentResult {
+    grid-area: result;
+    min-height: 20px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .analysisRecentDate {
+    grid-area: date;
+    justify-self: end;
+    font-size: 11px;
+  }
+
+  .analysisRecentMove {
+    grid-area: move;
+  }
+}
+
 .analysisBottomToolbar {
   position: sticky;
   bottom: 0;
@@ -1202,11 +1245,7 @@ button.analysisLichessLink {
   width: 78%;
 }
 
-.analysisExplorerTable.withPerformance .analysisExplorerMoveColumn {
-  width: 11%;
-}
-
-.analysisExplorerTable.withPerformance .analysisExplorerGamesColumn {
+.analysisExplorerTable:where(.withPerformance) .analysisExplorerGamesColumn {
   width: 11%;
 }
 
@@ -1214,7 +1253,7 @@ button.analysisLichessLink {
   width: 14%;
 }
 
-.analysisExplorerTable.withPerformance .analysisExplorerWinRateColumn {
+.analysisExplorerTable:where(.withPerformance) .analysisExplorerWinRateColumn {
   width: 64%;
 }
 
@@ -1359,7 +1398,7 @@ button.analysisLichessLink {
   margin-left: auto;
 }
 
-.analysisWinRateBar span {
+.analysisWinRateBar > span {
   min-width: 0;
   height: 100%;
   padding: 0 5px;
@@ -1396,17 +1435,11 @@ button.analysisLichessLink {
   min-width: 0;
 }
 
-@container (max-width: 280px) {
-  .analysisOpeningExplorer .analysisExplorerTableWrap {
-    overflow-x: auto;
-  }
-
-  .analysisOpeningExplorer .analysisExplorerTable {
-    min-width: 300px;
-  }
+.analysisSummaryWinRateBar > span {
+  font-size: 12px;
 }
 
-@container (min-width: 281px) and (max-width: 480px) {
+@container opening-explorer (max-width: 480px) {
   .analysisExplorerMoveColumn {
     width: 14%;
   }
@@ -1419,11 +1452,7 @@ button.analysisLichessLink {
     width: 72%;
   }
 
-  .analysisExplorerTable.withPerformance .analysisExplorerMoveColumn {
-    width: 14%;
-  }
-
-  .analysisExplorerTable.withPerformance .analysisExplorerGamesColumn {
+  .analysisExplorerTable:where(.withPerformance) .analysisExplorerGamesColumn {
     width: 13%;
   }
 
@@ -1431,12 +1460,12 @@ button.analysisLichessLink {
     width: 16%;
   }
 
-  .analysisExplorerTable.withPerformance .analysisExplorerWinRateColumn {
+  .analysisExplorerTable:where(.withPerformance) .analysisExplorerWinRateColumn {
     width: 57%;
   }
 }
 
-@container (max-width: 440px) {
+@container opening-explorer (max-width: 440px) {
   .analysisExplorerTable th,
   .analysisExplorerTable td {
     padding-inline: 4px;
@@ -1447,8 +1476,9 @@ button.analysisLichessLink {
     border-radius: 4px;
   }
 
-  .analysisOpeningExplorer .analysisWinRateBar span {
-    padding: 0 1px;
+  .analysisWinRateBar > span {
+    container: win-rate-segment / inline-size;
+    padding: 0;
     font-size: 9px;
   }
 
@@ -1457,15 +1487,54 @@ button.analysisLichessLink {
   }
 }
 
-@container (max-width: 300px) {
-  .analysisOpeningExplorer .analysisWinRateBar span {
-    padding: 0;
-    font-size: 0;
+@container win-rate-segment (max-width: 21px) {
+  .analysisWinRateBar > span > span {
+    visibility: hidden;
   }
 }
 
-.analysisSummaryWinRateBar span {
-  font-size: 12px;
+@container opening-explorer (max-width: 300px) {
+  .analysisExplorerTable,
+  .analysisPerformanceCell {
+    font-size: 11px;
+  }
+
+  .analysisExplorerTable .analysisExplorerMoveColumn {
+    width: 44px;
+  }
+
+  .analysisExplorerTable .analysisExplorerGamesColumn {
+    width: 39px;
+  }
+
+  .analysisExplorerPerformanceColumn {
+    width: 34px;
+  }
+
+  .analysisExplorerTable .analysisExplorerWinRateColumn {
+    width: auto;
+  }
+
+  .analysisExplorerResultsHeading > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .analysisExplorerTable td {
+    height: 26px;
+  }
+
+  .analysisExplorerSummaryRow td {
+    height: 30px;
+  }
+
+  .analysisWinRateBar {
+    height: 14px;
+  }
+
+  .analysisSummaryWinRateBar {
+    height: 16px;
+  }
 }
 
 @media (max-width: 680px) {

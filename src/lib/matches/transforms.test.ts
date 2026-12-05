@@ -126,7 +126,7 @@ describe("parseWinnerFromPerspective", () => {
 describe("parseTimeControlParts", () => {
   it("splits the standard initial+increment notation", () => {
     expect(parseTimeControlParts("180+0")).toEqual({ initial: "180", increment: "0" });
-    expect(parseTimeControlParts("60+1")).toEqual({ initial: "60", increment: "1" });
+    expect(parseTimeControlParts("0.5+0.25")).toEqual({ initial: "0.5", increment: "0.25" });
   });
 
   it.each([undefined, null, "", "60", "60+", "fast+1"])(

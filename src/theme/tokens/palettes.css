@@ -153,6 +153,9 @@
 }
 
 :root[data-palette="ruby"] {
+  --color-puzzle-feedback-correct: #d5a83d;
+  --color-puzzle-feedback-incorrect: #e34d4d;
+  --color-puzzle-feedback-retry: #3c7eac;
   --puzzle-level-hue-1: 80;
   --puzzle-level-hue-2: 340;
   --puzzle-level-hue-3: 210;
@@ -177,6 +180,9 @@
 }
 
 :root[data-palette="emerald"] {
+  --color-puzzle-feedback-correct: #239b65;
+  --color-puzzle-feedback-incorrect: #d6494d;
+  --color-puzzle-feedback-retry: #6665df;
   --puzzle-level-hue-1: 155;
   --puzzle-level-hue-2: 245;
   --puzzle-level-hue-3: 90;
@@ -194,6 +200,9 @@
 }
 
 :root[data-palette="amethyst"] {
+  --color-puzzle-feedback-correct: #9376e8;
+  --color-puzzle-feedback-incorrect: #dd455d;
+  --color-puzzle-feedback-retry: #b78124;
   --puzzle-level-hue-1: 265;
   --puzzle-level-hue-2: 175;
   --puzzle-level-hue-3: 55;
@@ -219,8 +228,9 @@
   --opa-badge-hue: 83;
   --gem-hue: 295;
   --gem-nav-hue: 295;
-  --gem-action-chroma: 0.2;
+  --gem-action-chroma: 0.115;
   --gem-accent-chroma: 0.14;
+  --gem-nav-chroma: 0.16;
   --board-threat-ink: oklch(42% 0.11 74);
 }
 
@@ -343,13 +353,8 @@
   --gem-canvas-chroma: 0.028;
   --gem-surface-chroma: 0.025;
   --gem-wash: 13%;
-  --color-primary: #6d28d9;
-  --color-primary-hover: #7c3aed;
-  --color-primary-soft: #c4b5fd;
-  --color-primary-pale: #e9d5ff;
-  --color-nav-badge: #8b3df2;
-  --brand-mark-color: #c270ff;
-  --brand-mark-tile: var(--theme-nav-ink);
+  --brand-mark-color: oklch(82% 0.17 310);
+  --brand-mark-tile: oklch(31% 0.15 293);
 }
 
 /* Ruby uses charcoal materials with a faint crimson tint. */
@@ -393,6 +398,7 @@
 
 /* Ruby Light pairs clear crimson accents with neutral charcoal text. */
 :root[data-theme="light"][data-palette="ruby"] {
+  --color-puzzle-feedback-correct: #a16c12;
   --color-primary: #c42f3b;
   --color-primary-hover: #a82330;
   --color-primary-soft: #be2937;
@@ -428,6 +434,9 @@
 
 /* Inception pairs steel-blue architecture with a pale blue horizon. */
 :root[data-theme="dark"][data-palette="inception"] {
+  --color-puzzle-feedback-correct: #34b98b;
+  --color-puzzle-feedback-incorrect: #f05a54;
+  --color-puzzle-feedback-retry: #d89d3c;
   --color-page-top: #132639;
   --color-page-bottom: #080f1b;
   --theme-panel-ink: #142335;
@@ -964,8 +973,11 @@
     radial-gradient(ellipse 62% 21rem at 27% 17rem, var(--texture-glow-a), transparent);
 }
 
-/* Black changes the materials, not the dark mode's depth or semantic colors. */
+/* Black uses neutral surfaces and accents. */
 :root[data-palette="black"] {
+  --color-puzzle-feedback-correct: #c7cfd5;
+  --color-puzzle-feedback-incorrect: #e15047;
+  --color-puzzle-feedback-retry: #369ed3;
   --puzzle-level-hue-1: 220;
   --puzzle-level-hue-2: 165;
   --puzzle-level-hue-3: 85;

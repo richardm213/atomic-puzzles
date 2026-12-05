@@ -2,6 +2,7 @@ import {
   faCircleInfo,
   faClockRotateLeft,
   faFlag,
+  faHourglassHalf,
   faMagnifyingGlassChart,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
@@ -27,6 +28,7 @@ type PuzzleInfoSectionProps = {
   solution: {
     canReveal: boolean;
     canGiveUp: boolean;
+    resigning?: boolean;
     resignArmed?: boolean;
     buttonTitle: string;
     mobileAnalysis?: ReactNode;
@@ -50,6 +52,7 @@ type PuzzleInfoSectionProps = {
   };
   attempts: {
     canView: boolean;
+    shortcut?: string | undefined;
     puzzleKey: string;
     status: "idle" | "loading" | "loaded" | "error";
     rows: PuzzleProgressWithUsernameRow[];
@@ -260,20 +263,29 @@ export const PuzzleInfoSection = ({
             className={`puzzleInfoTab ${showSolution ? "active" : ""} ${solution.resignArmed ? "isArmed" : ""}`}
             onClick={solution.onToggle}
             disabled={!solution.canReveal}
+            aria-busy={solution.resigning || undefined}
             aria-selected={showSolution}
             aria-expanded={showSolution}
             title={showSolution ? "Hide the solution panel" : solution.buttonTitle}
           >
             <FontAwesomeIcon
-              icon={solution.canGiveUp ? faFlag : faMagnifyingGlassChart}
+              icon={
+                solution.resigning
+                  ? faHourglassHalf
+                  : solution.canGiveUp
+                    ? faFlag
+                    : faMagnifyingGlassChart
+              }
               aria-hidden="true"
             />
             <span>
-              {solution.canGiveUp
-                ? solution.resignArmed
-                  ? "Confirm resignation"
-                  : "Resign"
-                : "Solution"}
+              {solution.resigning
+                ? "Resigning…"
+                : solution.canGiveUp
+                  ? solution.resignArmed
+                    ? "Confirm resignation"
+                    : "Resign"
+                  : "Solution"}
             </span>
             {showSolution ? (
               <span className="puzzleInfoTabToggle" aria-hidden="true">
@@ -316,6 +328,7 @@ export const PuzzleInfoSection = ({
           onClick={attempts.onToggle}
           disabled={!attempts.canView || !attempts.puzzleKey || attempts.status === "loading"}
           aria-label={mobile ? "Attempts" : "Other attempts"}
+          aria-keyshortcuts={attempts.shortcut}
           aria-expanded={showAttempts}
           aria-selected={showAttempts}
           title={

@@ -1,4 +1,6 @@
-export type ArchiveMode = "hyperbullet" | "bullet" | "blitz" | "wolfrandom" | "atomic960" | "rapid";
+import type { Mode } from "../../constants/matches";
+
+export type ArchiveMode = Mode;
 
 export type ArchiveMatchSource =
   "lobby" | "arena" | "friend" | "swiss" | "chesscom" | "pychess" | "unknown";
@@ -31,6 +33,15 @@ export type LeaderboardRow = {
   rd: number | null;
   games: number | null;
   tc: ArchiveMode;
+};
+
+export type PlayerOfDay = {
+  username: string;
+  banned: boolean;
+  rating: { tc: ArchiveMode; value: number } | null;
+  firstPlayedAt: number | null;
+  games: number;
+  aliases: string[];
 };
 
 export type LeaderboardPlayerCountRow = {

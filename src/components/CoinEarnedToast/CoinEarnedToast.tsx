@@ -4,11 +4,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { useAppSettings } from "../../context/AppSettings";
-import { formatCoinAmount } from "../../lib/coins/coinDisplay";
 import { type CoinEarnedDetail, COINS_EARNED_EVENT } from "../../lib/coins/coinEvents";
 import { appAssetPath } from "../../utils/appAssetPath";
 
 type Reward = CoinEarnedDetail & { id: number };
+
+const rewardAmountFormat = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
 
 export const CoinEarnedToast = () => {
   const [rewards, setRewards] = useState<Reward[]>([]);
@@ -46,7 +50,7 @@ export const CoinEarnedToast = () => {
                 <img src={appAssetPath("/images/coins/gold-coin-stack-v2.png")} alt="" />
               </span>
               <span className="coinEarnedCopy">
-                <strong>{formatCoinAmount(reward.amount, reward.precise)} coins</strong>
+                <strong>{rewardAmountFormat.format(reward.amount)} coins</strong>
                 <span>{reward.label}</span>
               </span>
             </div>

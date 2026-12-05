@@ -4,6 +4,8 @@ import {
   faChevronLeft,
   faChevronRight,
   faClockRotateLeft,
+  faListOl,
+  faRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { z } from "zod";
 
 import {
   DAILY_PUZZLE_ATTEMPT_LIMIT,
@@ -28,7 +31,6 @@ import {
 import { rewindPuzzleLeadIn } from "../../../shared/domain/puzzles/gameHistory";
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
 import { puzzleGradingLabel } from "../../../shared/domain/puzzles/puzzleGrading";
-import { puzzleSidePlayers } from "../../../shared/domain/puzzles/puzzleSetMetadata";
 import {
   normalizePuzzleLevel,
   type PuzzleLevel,
@@ -37,6 +39,8 @@ import {
 import {
   formatPuzzleSetDate,
   puzzleSetMetadataFromRow,
+  puzzleSetRelationsFromRow,
+  puzzleSidePlayers,
 } from "../../../shared/domain/puzzles/puzzleSetMetadata";
 import { Chessboard } from "../../components/Chessboard/Chessboard";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
@@ -49,15 +53,21 @@ import {
   matchingLineIndexes,
   sortMatchingLineIndexes,
 } from "../../components/VariationTree/VariationTree";
-import { PUZZLE_REPLY_DELAYS_MS, useAppSettings } from "../../context/AppSettings";
+import {
+  PUZZLE_REPLY_DELAYS_MS,
+  useAppSettings,
+  useKeyboardShortcutSettings,
+} from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import {
   PuzzleComposerButton,
   PuzzleCreationConfirmation,
 } from "../../features/analysisWorkspace/PuzzleComposer";
+import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardItemShortcuts } from "../../hooks/useBoardItemShortcuts";
 import { useBoardMoveEditing } from "../../hooks/useBoardMoveEditing";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
+import { usePersistedState } from "../../hooks/usePersistedState";
 import {
   boardLineNavigation,
   getBoardLineState,
@@ -65,6 +75,7 @@ import {
 } from "../../lib/analysis/boardState";
 import { movePrefix, startingPlyFromFen } from "../../lib/chess/pgn";
 import { previewCoinChange } from "../../lib/coins/coinEvents";
+import { keyboardShortcutAria } from "../../lib/keyboardShortcuts";
 import {
   fetchCustomPuzzleSet,
   getOrderedPuzzleIndexesForCustomSet,
@@ -107,9 +118,10 @@ import { orientationFromFen } from "../../utils/chessNotation";
 import { getErrorMessage } from "../../utils/errors";
 import { formatElapsedDuration, formatSignedDecimal } from "../../utils/formatters";
 import { normalizeUsername } from "../../utils/playerNames";
-import { BlindPuzzlePanel } from "./BlindPuzzlePanel";
+import { BlindPuzzleMoves } from "./BlindPuzzleMoves";
 import { PuzzleAnalysisPanel } from "./PuzzleAnalysisPanel";
 import { PuzzleBoardPlaceholder } from "./PuzzleBoardPlaceholder";
+import { buildPuzzleGameReview, enterGameReview, leaveGameReview } from "./puzzleGameReview";
 import { PuzzleInfoSection, type PuzzleInfoTab } from "./PuzzleInfoSection";
 import { PuzzleIssueDialog, type PuzzleIssueStatus } from "./PuzzleIssueDialog";
 import { PuzzlePositionRows } from "./PuzzlePositionRows";
@@ -219,6 +231,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     dashboardSetId: routeDashboardSetId = "",
   } = useParams({ strict: false });
   const { isLoading: isAuthLoading, login, user } = useAuth();
+  const keyboardShortcuts = useKeyboardShortcutSettings();
   const normalizedUsername = normalizeUsername(user?.username);
   const userPuzzleRatingQuery = useQuery({
     ...puzzleUserRatingQueryOptions(normalizedUsername),
@@ -289,10 +302,17 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     fading: boolean;
   } | null>(null);
   const [activePuzzleInfoTab, setActivePuzzleInfoTab] = useState<PuzzleInfoTab | null>(null);
+  const [explorerOpen, setExplorerOpen] = usePersistedState(
+    "atomic-puzzles.puzzles.explorer-open",
+    z.boolean(),
+    false,
+  );
   const [solutionNavigation, setSolutionNavigation] = useState<SolutionNavigation | null>(null);
   const [analysisDocument, setAnalysisDocument] = useState<{ visit: string; pgn: string } | null>(
     null,
   );
+  const [showGameMoves, setShowGameMoves] = useState(false);
+  const gameOnlyAnalysisLines = useRef<string[][]>([]);
   const [analysisPreviewMove, setAnalysisPreviewMove] = useState<string | null>(null);
   const [analysisEngineMoves, setAnalysisEngineMoves] = useState<readonly string[] | null>(null);
   const [puzzleSession, dispatchPuzzleSession] = useReducer(
@@ -384,18 +404,13 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const handleRatingEvent = useCallback((puzzleId: string, ratingEvent: PuzzleRatingEvent) => {
     if (activePuzzleKeyRef.current !== puzzleId) return;
     setAttemptRatingFeedback(ratingEvent);
-    setFeedbackBadgeId((current) => current + 1);
-    setMobileFeedback((current) => {
-      if (!current) return current;
-      mobileFeedbackIdRef.current += 1;
-      return { ...current, id: mobileFeedbackIdRef.current, fading: false };
-    });
   }, []);
   const {
     gradingStatesRef,
     retryProgressWriteRef,
     progressSaveError,
     progressSaving,
+    resigningPuzzleId,
     attemptedPuzzleIds,
     solvedPuzzleIds,
     unratedPuzzleIds,
@@ -607,7 +622,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       (normalizedUsername === PUZZLE_EXPLANATION_LEGACY_EDITOR &&
         normalizedAuthor === PUZZLE_EXPLANATION_LEGACY_AUTHOR));
   const hasExplanation = explanation.trim().length > 0;
-  const completionInfoTab = hasExplanation ? "explanation" : "solution";
   const orientation = orientationFromFen(fen);
   const currentFen = boardState.fen || fen;
   const selectableSetPuzzleIndexes = useMemo(
@@ -803,14 +817,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     [activePuzzleKey, hasSolvedPuzzle, testMode],
   );
   const shouldShowPuzzleTimer = showPuzzleTimer && attemptedPuzzleIdsReady && !hasSolvedPuzzle;
-  const showGradingEligibility =
-    !isOpeningIntro &&
-    !testMode &&
-    gradingState &&
-    (!gradingState.graded ||
-      (gradingAtEntry?.key === normalizedUsername + ":" + activePuzzleKey &&
-        gradingAtEntry.attempted));
-  const gradingLabel = gradingState ? puzzleGradingLabel(gradingState) : "";
   const hasSubmittedAttempt = activePuzzleKey ? submittedPuzzleIds.has(activePuzzleKey) : false;
   // Replay history never reveals answers or ends a fresh run.
   // Any open run has a submitted move; practice never stores a miss count.
@@ -827,6 +833,36 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     hasSolvedPuzzle,
   );
   const isAnalysisMode = sessionAccess.analysis;
+  const showGradingEligibility =
+    !isAnalysisMode &&
+    !isOpeningIntro &&
+    !testMode &&
+    gradingState &&
+    (!gradingState.graded ||
+      (gradingAtEntry?.key === normalizedUsername + ":" + activePuzzleKey &&
+        gradingAtEntry.attempted));
+  const gradingLabel = showGradingEligibility ? puzzleGradingLabel(gradingState) : "";
+  const puzzleAnalysisDocument =
+    analysisDocument?.visit === puzzleVisitKey ? analysisDocument : null;
+  const puzzleAnalysisPgn =
+    (isAnalysisMode ? puzzleAnalysisDocument?.pgn : undefined) ?? activePuzzle?.solution ?? "";
+  const isSetPuzzle = Boolean(
+    routeSetKey ||
+    routeCustomSetId ||
+    routeDashboardSetId ||
+    (activePuzzle && puzzleSetRelationsFromRow(activePuzzle).length),
+  );
+  const hasReviewableGameHistory = !isSetPuzzle && Boolean(leadIn?.moves.length);
+  const completionInfoTab =
+    hasExplanation && !(isMobileLayout && hasReviewableGameHistory) ? "explanation" : "solution";
+  const gameReview = useMemo(() => {
+    if (!isAnalysisMode || !hasReviewableGameHistory || !leadIn) return null;
+    return buildPuzzleGameReview(fen, puzzleAnalysisPgn, leadIn);
+  }, [fen, hasReviewableGameHistory, isAnalysisMode, leadIn, puzzleAnalysisPgn]);
+  const activeGameReview = showGameMoves ? gameReview : null;
+  const analysisInitialFen = activeGameReview?.fen ?? fen;
+  const sourceGameId = String(activePuzzle?.game_id ?? "").trim();
+  const canUseOpeningExplorer = Boolean(sourceGameId && activeGameReview);
   const blindPosition = isAnalysisMode ? null : blindLeadIn;
   const hasAttemptedActivePuzzle = sessionAccess.hasAttempted;
   const sourceMatchId = activePuzzle
@@ -951,6 +987,25 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     };
   }, [uiVisit]);
 
+  const selectPuzzleInfoTab = useCallback(
+    (tab: PuzzleInfoTab | null) => {
+      setActivePuzzleInfoTab(tab);
+      setSolutionNavigation(null);
+      if (tab && isMobileLayout) {
+        window.requestAnimationFrame(() => {
+          boardPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+    },
+    [isMobileLayout],
+  );
+
+  const openPuzzleAnalysis = useCallback(() => {
+    setPinnedSolutionLineIndex(null);
+    setSolutionNavigation(null);
+    setActivePuzzleInfoTab(completionInfoTab);
+  }, [completionInfoTab]);
+
   const handleAttemptResolved = useCallback(
     ({
       puzzleId,
@@ -988,11 +1043,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         type: "attempt-resolved",
         correct: puzzleCorrect,
       });
-      if (puzzleCorrect) {
-        setActivePuzzleInfoTab(completionInfoTab);
-        setSolutionNavigation(null);
-        setPinnedSolutionLineIndex(null);
-      }
+      if (puzzleCorrect) openPuzzleAnalysis();
       if (testMode) {
         const misses = testMissesRef.current;
         if (!puzzleCorrect) testMissesRef.current += 1;
@@ -1025,8 +1076,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     [
       activePuzzleKey,
       activePuzzleRating,
-      completionInfoTab,
       enqueuePuzzleProgressWrite,
+      openPuzzleAnalysis,
       testMode,
       uiVisit,
       userPuzzleRatingQuery.data,
@@ -1056,6 +1107,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     setAnalysisPreviewMove(null);
     setAnalysisEngineMoves(null);
     setAnalysisDocument(null);
+    setShowGameMoves(false);
+    gameOnlyAnalysisLines.current = [];
     dispatchPuzzleSession({ type: "reset" });
     setAttemptRatingFeedback(null);
     setFeedbackBadgeId(0);
@@ -1171,7 +1224,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     !progressSaving &&
     !progressSaveError;
   const canGiveUp = controlsReady && sessionAccess.canGiveUp;
-  const canViewSolution = controlsReady && isAnalysisMode;
+  const canViewSolution = isAnalysisMode;
+  const resigning = !isAnalysisMode && resigningPuzzleId === activePuzzleKey;
   const solutionButtonTitle = isRetryFeedbackActive
     ? "Find the better move before viewing the solution."
     : hasAttemptedActivePuzzle
@@ -1223,20 +1277,15 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     onNext: canGoToNextPuzzle ? handleNextPuzzle : undefined,
   });
 
-  const selectPuzzleInfoTab = (tab: PuzzleInfoTab | null) => {
-    setActivePuzzleInfoTab(tab);
-    setSolutionNavigation(null);
-    if (tab && isMobileLayout) {
-      window.requestAnimationFrame(() => {
-        boardPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    }
-  };
-
   const handleSelectSolutionTab = () => {
     if (canViewSolution) selectPuzzleInfoTab(showSolution ? null : "solution");
   };
 
+  const toggleOpeningExplorer = () => {
+    if (!explorerOpen && isMobileLayout && !showSolution) selectPuzzleInfoTab("solution");
+    setExplorerOpen((open) => !open);
+    setAnalysisPreviewMove(null);
+  };
   useEffect(() => {
     if (!resignArmed) return;
     const timer = window.setTimeout(() => setResignArmed(false), 3000);
@@ -1259,11 +1308,10 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     elapsedTimerStartedAtRef.current = null;
     setElapsedTimeMs(elapsedTimeMsRef.current);
     setElapsedTimerRunning(false);
-    setPinnedSolutionLineIndex(0);
     const reveal = () => {
       if (activeUiVisitRef.current !== uiVisit) return;
       dispatchPuzzleSession({ type: "reveal-solution" });
-      selectPuzzleInfoTab(completionInfoTab);
+      openPuzzleAnalysis();
     };
     if (testMode) {
       reveal();
@@ -1281,6 +1329,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     });
   };
 
+  const toggleOtherPuzzleAttempts = () =>
+    selectPuzzleInfoTab(otherPuzzleAttemptsOpen ? null : "attempts");
+
   const handleSelectOtherPuzzleAttemptsTab = () => {
     if (!isAnalysisMode) return;
 
@@ -1288,7 +1339,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       void otherAttemptsQuery.refetch();
       return;
     }
-    selectPuzzleInfoTab(otherPuzzleAttemptsOpen ? null : "attempts");
+    toggleOtherPuzzleAttempts();
   };
 
   const handleSelectExplanationTab = () => {
@@ -1427,6 +1478,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const handlePlaybackCommand = useCallback((command: PlaybackCommand): void => {
     setSolutionNavigation({ type: "command", command });
   }, []);
+  const handleNavigationComplete = useCallback(() => setSolutionNavigation(null), []);
 
   const baseLineState = getBoardLineState(boardState);
   const currentAnalysisMoves = baseLineState.currentMoves;
@@ -1470,7 +1522,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     fen,
     lines: allVariationLines,
     lineTargets: variationLineState.lineTargets,
-    disabled: !isAnalysisMode || progressSaving,
+    disabled: !isAnalysisMode || Boolean(activeGameReview),
     onNavigate: (next) => {
       if (next.type === "loadPgn" || next.type === "reset")
         setAnalysisDocument({
@@ -1571,12 +1623,51 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
   const terminalOutcome =
     boardState.winner ?? (boardState.status.toLowerCase() === "draw" ? "draw" : null);
+  const puzzleMoveDocument = {
+    fen,
+    pgn: puzzleAnalysisPgn,
+    hasIntro: Boolean(activePuzzle?.intro),
+  };
+  const toggleGameReview = () => {
+    if (!gameReview) return;
+    if (isMobileLayout) setActivePuzzleInfoTab("solution");
+    setPinnedSolutionLineIndex(null);
+    setBoardState(createInitialBoardState());
+    const leaving = showGameMoves
+      ? leaveGameReview(boardState, gameReview, puzzleMoveDocument)
+      : null;
+    if (leaving) gameOnlyAnalysisLines.current = leaving.gameOnlyLines;
+    const snapshot =
+      leaving?.snapshot ?? enterGameReview(boardState, gameReview, gameOnlyAnalysisLines.current);
+    setSolutionNavigation({ type: "restoreAnalysis", snapshot });
+    setShowGameMoves(!showGameMoves);
+  };
+  useBoardActionShortcuts(
+    {
+      ...(canUseOpeningExplorer ? { toggleExplorer: toggleOpeningExplorer } : {}),
+      ...(gameReview ? { togglePuzzleGameMoves: toggleGameReview } : {}),
+      togglePuzzleOtherAttempts: toggleOtherPuzzleAttempts,
+    },
+    isAnalysisMode,
+  );
+  const gameReviewLabel = activeGameReview ? "Back to puzzle moves" : "Game moves";
+  const gameReviewAction = gameReview ? (
+    <button
+      type="button"
+      className="atomicDbSettingsButton puzzleGameMovesButton"
+      aria-label={gameReviewLabel}
+      title={gameReviewLabel}
+      onClick={toggleGameReview}
+    >
+      <FontAwesomeIcon icon={activeGameReview ? faRotateLeft : faListOl} aria-hidden="true" />
+    </button>
+  ) : null;
   const startPuzzleDraft = () => {
-    const leadIn = activePuzzle?.leadIn;
     const beforeIntro = baseLineState.beforeIntro;
+    const leadInMoves = activeGameReview ? [] : (leadIn?.moves ?? []);
     const positionMoves = beforeIntro
-      ? (leadIn?.moves.slice(0, -1) ?? [])
-      : [...(leadIn?.moves ?? []), ...currentAnalysisMoves];
+      ? leadInMoves.slice(0, -1)
+      : [...leadInMoves, ...currentAnalysisMoves];
     void navigate({
       to: "/analysis/$",
       params: { _splat: currentFen.replaceAll(" ", "_") },
@@ -1589,10 +1680,10 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
           returnTo: location.href,
           sourcePuzzleId: activePuzzleKey,
           analysis: {
-            snapshot: snapshotBoardAnalysis(fen, boardState),
-            ...(analysisDocument?.visit === puzzleVisitKey
-              ? { editedSolution: analysisDocument.pgn }
-              : {}),
+            snapshot: activeGameReview
+              ? leaveGameReview(boardState, activeGameReview, puzzleMoveDocument).snapshot
+              : snapshotBoardAnalysis(fen, boardState),
+            ...(puzzleAnalysisDocument ? { editedSolution: puzzleAnalysisDocument.pgn } : {}),
           },
         },
       },
@@ -1601,10 +1692,27 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
   const puzzleAnalysisPanel = (
     <PuzzleAnalysisPanel
-      key={activePuzzleId ?? "empty"}
-      initialFen={fen}
+      key={puzzleVisitKey}
+      initialFen={analysisInitialFen}
       currentFen={currentFen}
       analysisActive={isAnalysisMode}
+      sourceGameId={sourceGameId}
+      orientation={orientation}
+      navigationPending={solutionNavigation !== null}
+      explorerAvailable={canUseOpeningExplorer}
+      explorerOpen={explorerOpen && canUseOpeningExplorer}
+      onToggleExplorer={toggleOpeningExplorer}
+      boardFrameRef={isMobileLayout ? undefined : boardPanelRef}
+      gameMovesAction={gameReviewAction}
+      blindContent={
+        blindPosition ? (
+          <BlindPuzzleMoves
+            leadIn={blindPosition}
+            played={currentAnalysisMoves}
+            error={boardState.error}
+          />
+        ) : null
+      }
       analysisActions={
         user?.username ? (
           <PuzzleComposerButton
@@ -1616,7 +1724,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         ) : null
       }
       moveEditing={analysisMoveEditing}
-      previousMove={introPending ? undefined : activePuzzle?.intro}
+      puzzleStartPly={activeGameReview?.moves.length}
+      previousMove={introPending || activeGameReview ? undefined : activePuzzle?.intro}
       beforePreviousMove={baseLineState.beforeIntro}
       terminalOutcome={terminalOutcome}
       lines={isAnalysisMode ? allVariationLines : []}
@@ -1631,7 +1740,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       onPlayLine={(ucis) => setSolutionNavigation({ type: "line", ucis })}
       onHoverMove={setAnalysisPreviewMove}
       onEngineMovesChange={setAnalysisEngineMoves}
-      canGiveUp={canGiveUp}
+      canGiveUp={!isMobileLayout && canGiveUp}
+      resigning={!isMobileLayout && resigning}
       resignArmed={resignArmed}
       onGiveUp={handleGiveUp}
       playback={playback}
@@ -1647,13 +1757,16 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       solution={{
         canReveal: canGiveUp || canViewSolution,
         canGiveUp,
+        resigning,
         resignArmed,
-        buttonTitle: canGiveUp
-          ? resignArmed
-            ? "Confirm resignation"
-            : "Resign and reveal the solution"
-          : solutionButtonTitle,
-        mobileAnalysis: mobile ? puzzleAnalysisPanel : undefined,
+        buttonTitle: resigning
+          ? "Resigning…"
+          : canGiveUp
+            ? resignArmed
+              ? "Confirm resignation"
+              : "Resign and reveal the solution"
+            : solutionButtonTitle,
+        mobileAnalysis: mobile && !blindPosition ? puzzleAnalysisPanel : undefined,
         onToggle: canGiveUp ? handleGiveUp : handleSelectSolutionTab,
       }}
       explanation={{
@@ -1674,6 +1787,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       }}
       attempts={{
         canView: isAnalysisMode,
+        shortcut: isAnalysisMode
+          ? keyboardShortcutAria(keyboardShortcuts, "togglePuzzleOtherAttempts")
+          : undefined,
         puzzleKey: activePuzzleKey,
         status: otherPuzzleAttemptsStatus,
         rows: otherAttemptsQuery.data ?? [],
@@ -1863,7 +1979,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   };
 
   const puzzleTagVoting =
-    activePuzzleId && (testMode ? normalizedUsername === PUZZLE_ADMIN_USERNAME : isAnalysisMode) ? (
+    activePuzzleId && isAnalysisMode ? (
       <PuzzleTagVotingPanel
         key={`${activePuzzleId}:${normalizedUsername}`}
         puzzleId={activePuzzleId}
@@ -1891,18 +2007,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         });
     }
   };
-
-  const blindPuzzlePanel = blindPosition ? (
-    <BlindPuzzlePanel
-      key={activePuzzleId}
-      leadIn={blindPosition}
-      played={currentAnalysisMoves}
-      error={boardState.error}
-      canGiveUp={!isMobileLayout && canGiveUp}
-      resignArmed={resignArmed}
-      onGiveUp={handleGiveUp}
-    />
-  ) : null;
 
   const permanentUnratedControl =
     !testMode &&
@@ -2310,28 +2414,25 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
             ) : null}
             {boardReady ? (
               <Chessboard
-                key={`${puzzleVisitKey}:${blindMode}`}
-                intro={activePuzzle?.intro}
-                autoplayIntro={autoplayIntro}
+                key={`${puzzleVisitKey}:${blindMode}:${Boolean(activeGameReview)}`}
+                intro={activeGameReview ? null : activePuzzle?.intro}
+                autoplayIntro={autoplayIntro && !activeGameReview}
                 opponentReplyDelayMs={PUZZLE_REPLY_DELAYS_MS[puzzleReplySpeed]}
                 blindFen={blindPosition?.beforeFen}
                 onIntroEnd={handleIntroEnd}
                 puzzleId={activePuzzleId}
-                fen={fen}
+                fen={analysisInitialFen}
                 orientation={orientation}
                 coordinates
-                solution={
-                  isAnalysisMode && analysisDocument?.visit === puzzleVisitKey
-                    ? analysisDocument.pgn
-                    : (activePuzzle?.solution ?? "")
+                solution={activeGameReview?.pgn ?? puzzleAnalysisPgn}
+                solutionEditor={
+                  isAnalysisMode && !activeGameReview && Boolean(puzzleAnalysisDocument)
                 }
-                solutionEditor={isAnalysisMode && analysisDocument?.visit === puzzleVisitKey}
                 showSolution={isAnalysisMode}
                 analysisMode={isAnalysisMode}
                 disabled={
                   unratedMarkStatus.state === "saving" ||
-                  progressSaving ||
-                  Boolean(progressSaveError)
+                  (!isAnalysisMode && (progressSaving || Boolean(progressSaveError)))
                 }
                 captureNavigationShortcuts
                 previewMove={analysisPreviewMove}
@@ -2339,7 +2440,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   isAnalysisMode ? (solutionNavigation ? null : analysisEngineMoves) : undefined
                 }
                 solutionNavigation={solutionNavigation}
-                onNavigateHandled={() => setSolutionNavigation(null)}
+                onNavigateHandled={handleNavigationComplete}
                 onAttemptResolved={handleAttemptResolved}
                 onStateChange={handleBoardStateChange}
               />
@@ -2376,12 +2477,12 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
       {!isMobileLayout ? (
         <div className="puzzleSolveRail">
-          {blindPuzzlePanel ?? puzzleAnalysisPanel}
+          {puzzleAnalysisPanel}
           {permanentUnratedControl}
           {puzzleSaveNotices}
         </div>
       ) : (
-        blindPuzzlePanel
+        blindPosition && puzzleAnalysisPanel
       )}
 
       {isMobileLayout ? (
@@ -2477,7 +2578,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         </>
       ) : null}
 
-      {isMobileLayout && (hasAttemptedActivePuzzle || canGiveUp || canManagePuzzleExplanation) ? (
+      {isMobileLayout &&
+      (hasAttemptedActivePuzzle || canGiveUp || resigning || canManagePuzzleExplanation) ? (
         <div className="mobileWorkflowPanel">
           <div className="mobileActionCard">{renderPuzzleInfoSection(true)}</div>
         </div>

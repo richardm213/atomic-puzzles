@@ -1,3 +1,16 @@
+export const SHOP_THEME_ITEMS = {
+  ruby: "theme_red_charcoal",
+  amethyst: "theme_amethyst",
+} as const;
+
+export type ShopThemePalette = keyof typeof SHOP_THEME_ITEMS;
+export type ShopThemeKey = (typeof SHOP_THEME_ITEMS)[ShopThemePalette];
+export const SHOP_THEME_KEYS = Object.values(SHOP_THEME_ITEMS);
+export const isShopThemePalette = (palette: string): palette is ShopThemePalette =>
+  Object.hasOwn(SHOP_THEME_ITEMS, palette);
+export const isShopThemeKey = (key: string): key is ShopThemeKey =>
+  SHOP_THEME_KEYS.some((themeKey) => themeKey === key);
+
 export const SHOP_TEXTURE_LABELS = {
   texture_stormlight: "Stormlight",
   texture_dream_haze: "Dream Haze",
@@ -13,7 +26,7 @@ export const isShopTextureKey = (key: string): key is ShopTextureKey =>
   Object.hasOwn(SHOP_TEXTURE_LABELS, key);
 
 export const SHOP_ITEM_KEYS = [
-  "theme_red_charcoal",
+  ...SHOP_THEME_KEYS,
   ...SHOP_TEXTURE_KEYS,
   "username_change",
   "atomicdb_analysis_12h",
@@ -40,6 +53,7 @@ export const SHOP_ITEM_COSTS = {
     typeof SHOP_TEXTURE_COST
   >),
   theme_red_charcoal: 200,
+  theme_amethyst: 100,
   username_change: 100,
   atomicdb_analysis_12h: 200,
   discord_nitro_month: 400,
@@ -52,9 +66,8 @@ export const SHOP_ITEM_COSTS = {
 } as const satisfies Record<ShopItemKey, number>;
 
 export const REDEEMABLE_SHOP_ITEM_KEYS = [
-  "theme_red_charcoal",
+  ...SHOP_THEME_KEYS,
   ...(SHOP_TEXTURES_FOR_SALE ? SHOP_TEXTURE_KEYS : []),
-  "username_change",
   "discord_nitro_month",
   "discord_nitro_year",
   "discord_nitro_full_month",

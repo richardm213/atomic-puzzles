@@ -358,7 +358,7 @@ export const recordPuzzleProgress = async ({
       !(attemptId && announcedAttempts.has(attemptId))
     ) {
       if (attemptId) announcedAttempts.add(attemptId);
-      announceCoinChange(coinDelta, puzzleCorrect ? "Puzzle solved" : "Incorrect attempt", true);
+      announceCoinChange(coinDelta, puzzleCorrect ? "Puzzle solved" : "Incorrect attempt");
     }
     return {
       rated: result.rated,

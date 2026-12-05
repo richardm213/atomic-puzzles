@@ -297,7 +297,9 @@ test("tag popups close on the backdrop and dismiss only the topmost dialog", asy
     route.fulfill({ json: { user: { username: "seaside_tiramisu" } } }),
   );
   await page.route("**/api/puzzles/play", (route) =>
-    route.fulfill({ json: { puzzles: [{ ...queuePuzzle, id: 101, tags: ["fork"] }] } }),
+    route.fulfill({
+      json: { puzzles: [{ ...queuePuzzle, id: 101, solution: "1. e4", tags: ["fork"] }] },
+    }),
   );
   await page.route("**/api/puzzles/tags?**", (route) =>
     route.fulfill({ json: { votes: [{ tag: "fork", up: 3, down: 0, vote: 0 }] } }),
@@ -306,6 +308,17 @@ test("tag popups close on the backdrop and dismiss only the topmost dialog", asy
   await expect(page).toHaveURL(/\/admin\/puzzle-test\/101$/);
   const tag = page.getByRole("button", { name: /^View definition for Fork\b/ });
   const definition = page.getByRole("dialog", { name: "Fork", exact: true });
+  const board = page.locator("cg-board");
+  await expect(board).toBeVisible();
+  await expect(tag).toHaveCount(0);
+  const bounds = await board.boundingBox();
+  if (!bounds) throw new Error("Puzzle board is missing");
+  for (const row of [6.5, 4.5]) {
+    await page.mouse.click(
+      bounds.x + (4.5 * bounds.width) / 8,
+      bounds.y + (row * bounds.height) / 8,
+    );
+  }
   await tag.click();
   const replay = definition.getByRole("group", { name: "Fork replay", exact: true });
   await expect(replay).toBeFocused();

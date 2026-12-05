@@ -117,6 +117,7 @@ export type ChessboardProps = {
   captureNavigationShortcuts?: boolean;
   analysisLineNavigation?: boolean;
   enableNavigationShortcuts?: boolean;
+  preventArrowScroll?: boolean;
   solutionEditor?: boolean;
   linkTranspositions?: boolean;
   restrictMovesToSolution?: boolean;
@@ -207,6 +208,7 @@ const ChessboardComponent = ({
   captureNavigationShortcuts = false,
   analysisLineNavigation = false,
   enableNavigationShortcuts = true,
+  preventArrowScroll = enableNavigationShortcuts,
   solutionEditor = false,
   linkTranspositions = false,
   restrictMovesToSolution = false,
@@ -1456,9 +1458,10 @@ const ChessboardComponent = ({
   ]);
 
   useBoardShortcuts(navigatePlayback, {
-    disabled: !enableNavigationShortcuts,
+    disabled: hidden || !enableNavigationShortcuts,
     captureInteractive: captureNavigationShortcuts,
     analysisLineNavigation,
+    preventArrowScroll: !hidden && preventArrowScroll,
   });
 
   useEffect(() => {

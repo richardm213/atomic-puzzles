@@ -1,7 +1,11 @@
 import { startingPlyFromFen } from "../../lib/chess/pgn";
 import type { GameMoveAssessment } from "../../lib/gameAnalysis/gameAnalysis";
 import type { PlaybackCommand } from "../../types/chessboard";
-import { AnalysisMoveTree, type PreviousMove } from "../AnalysisMoveTree/AnalysisMoveTree";
+import {
+  AnalysisMoveTree,
+  type MoveTreeMarker,
+  type PreviousMove,
+} from "../AnalysisMoveTree/AnalysisMoveTree";
 import type { MoveMenuAction } from "../MoveAnnotationMenu/MoveAnnotationMenu";
 import { PlayedMoves } from "../PlayedMoves/PlayedMoves";
 
@@ -13,6 +17,7 @@ export const MoveNotation = ({
   pinnedLineIndex,
   previousMove,
   beforePreviousMove,
+  mainlineMarker,
   reserveFirstRow = false,
   inline,
   onNavigate,
@@ -30,6 +35,7 @@ export const MoveNotation = ({
   pinnedLineIndex?: number | undefined;
   previousMove?: PreviousMove | undefined;
   beforePreviousMove?: boolean | undefined;
+  mainlineMarker?: MoveTreeMarker | undefined;
   reserveFirstRow?: boolean;
   inline: boolean;
   onNavigate: (ply: number) => void;
@@ -47,7 +53,14 @@ export const MoveNotation = ({
     return <div className="analysisTree" aria-hidden="true" />;
   }
 
-  if (!moveActions && !inline && !previousMove && lines.length <= 1 && initialPly === 0) {
+  if (
+    !moveActions &&
+    !inline &&
+    !previousMove &&
+    !mainlineMarker &&
+    lines.length <= 1 &&
+    initialPly === 0
+  ) {
     const mainline = lines[0] ?? moves;
     return (
       <PlayedMoves
@@ -77,6 +90,7 @@ export const MoveNotation = ({
       initialPly={initialPly}
       previousMove={previousMove}
       beforePreviousMove={beforePreviousMove}
+      mainlineMarker={mainlineMarker}
       onSelectPreviousMove={() => onNavigate(0)}
       inline={inline}
       onSelect={(lineIndex, moveIndex) => {

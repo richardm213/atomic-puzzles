@@ -38,7 +38,7 @@ const SettingsControl = () => {
       <button onClick={() => setShowRatingGraphLines(!showRatingGraphLines)}>
         Toggle lines in settings
       </button>
-      {["blitz", "hyperbullet", "bullet", "rapid", "atomic960"].map((mode) => (
+      {["blitz", "hyperbullet", "ultrabullet", "bullet", "rapid", "atomic960"].map((mode) => (
         <label key={mode}>
           Settings {mode}
           <input
@@ -117,9 +117,11 @@ describe("monthly rating graph", () => {
     const { container } = render(
       <RatingChart
         rows={[
-          row("2025-01", "blitz", 2500),
+          row("2025-01", "rapid", 2500),
+          row("2026-02", "rapid", 2500),
           row("2026-01", "blitz", 1800),
           row("2026-02", "blitz", 1810),
+          row("2026-01", "bullet", 2290),
           row("2026-02", "bullet", 2300),
         ]}
       />,
@@ -131,26 +133,29 @@ describe("monthly rating graph", () => {
         ),
       );
     expect(topTick()).toBe(2400);
+    expect(screen.getByRole("button", { name: "Rapid" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "1Y" }));
     expect(topTick()).toBe(2250);
+    expect(screen.queryByRole("button", { name: "Rapid" })).not.toBeInTheDocument();
+    expect(container.querySelector("svg .ratingSeries.rapid")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Bullet" }));
+    expect(screen.getByRole("button", { name: "Bullet" })).toHaveAttribute("aria-pressed", "false");
     expect(topTick()).toBe(1800);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Rapid" })).toBeVisible();
   });
   it("syncs every settings toggle with the legend, plotted series and saved preference", () => {
     const { container, unmount } = render(
       <RatingChart
-        rows={[
-          row("2026-01", "blitz"),
-          row("2026-01", "hyperbullet"),
-          row("2026-01", "bullet"),
-          row("2026-01", "rapid"),
-          row("2026-01", "atomic960"),
-        ]}
+        rows={(
+          ["blitz", "hyperbullet", "ultrabullet", "bullet", "rapid", "atomic960"] as const
+        ).flatMap((mode) => [row("2026-01", mode), row("2026-02", mode)])}
       />,
     );
     for (const [mode, label] of [
       ["blitz", "Blitz"],
       ["hyperbullet", "Hyper"],
+      ["ultrabullet", "Ultra"],
       ["bullet", "Bullet"],
       ["rapid", "Rapid"],
       ["atomic960", "Atomic960"],
@@ -162,9 +167,10 @@ describe("monthly rating graph", () => {
     expect(screen.getByText("Select a time control to show its ratings.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Blitz" }));
     expect(screen.getByRole("checkbox", { name: "Settings blitz" })).toBeChecked();
-    expect(container.querySelectorAll("circle")).toHaveLength(1);
+    expect(container.querySelectorAll("circle")).toHaveLength(2);
     expect(JSON.parse(window.localStorage.getItem("profile.ratingGraph.hiddenModes")!)).toEqual([
       "hyperbullet",
+      "ultrabullet",
       "bullet",
       "rapid",
       "atomic960",
@@ -172,6 +178,7 @@ describe("monthly rating graph", () => {
     unmount();
     render(<RatingChart rows={[row("2026-01")]} />);
     expect(screen.getByRole("checkbox", { name: "Settings hyperbullet" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Settings ultrabullet" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Settings bullet" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Settings rapid" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Settings atomic960" })).not.toBeChecked();
@@ -292,10 +299,12 @@ describe("weekly rating graph", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(0);
     expect(screen.getByRole("tooltip")).toHaveTextContent("1,900");
     unmount();
-    const next = render(<RatingChart frequency="monthly" rows={[row("2026-09")]} />);
+    const next = render(
+      <RatingChart frequency="monthly" rows={[row("2026-08"), row("2026-09")]} />,
+    );
     expect(screen.getByLabelText("Dots")).toHaveValue("hide");
     expect(next.container.querySelectorAll("circle")).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Dots"), { target: { value: "auto" } });
-    expect(next.container.querySelectorAll("circle")).toHaveLength(1);
+    expect(next.container.querySelectorAll("circle")).toHaveLength(2);
   });
 });

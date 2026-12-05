@@ -1,3 +1,4 @@
+import { nextUtcDay } from "../../shared/domain/playerOfDay";
 import { ArchiveRequestError, queryArchiveResource } from "../archive/queries";
 import { defineFunction, type FunctionEvent } from "../platform/defineFunction";
 import { HttpError } from "../platform/errors";
@@ -9,12 +10,23 @@ const archiveDataRoute = async (event: FunctionEvent) => {
     if (value !== undefined) params.append(key, value);
   });
   try {
-    return jsonResponse(200, await queryArchiveResource(params), {
+    const timestamp = Date.now();
+    const data = await queryArchiveResource(params, timestamp);
+    if (params.get("resource")?.trim() === "player_of_day") {
+      const maxAge = Math.max(
+        0,
+        Math.min(3600, Math.floor((nextUtcDay(timestamp) - Date.now()) / 1000)),
+      );
+      return jsonResponse(200, data, {
+        "Cache-Control": `public, max-age=${maxAge}, must-revalidate`,
+        "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${maxAge}, must-revalidate`,
+      });
+    }
+    return jsonResponse(200, data, {
       "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
       // Share public archive responses across Netlify regions so an edge miss
       // does not automatically become another Turso query.
-      "Netlify-CDN-Cache-Control":
-        "public, durable, s-maxage=60, stale-while-revalidate=300",
+      "Netlify-CDN-Cache-Control": "public, durable, s-maxage=60, stale-while-revalidate=300",
     });
   } catch (error) {
     if (error instanceof ArchiveRequestError) {

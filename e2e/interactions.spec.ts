@@ -52,13 +52,46 @@ test("bracket dates default off, persist when enabled, and never hide upcoming s
   await expect(schedule).toBeVisible();
 });
 
-test("head-to-head search encodes both players in the route", async ({ page }) => {
+test("head-to-head search can filter a matchup by a fractional Ultrabullet clock", async ({
+  page,
+}) => {
+  await page.route("**/api/archive-data?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("resource") !== "matches") return route.fallback();
+
+    const mode = params.get("mode");
+    const timeControl = mode === "ultrabullet" ? "0.25+0" : mode === "hyperbullet" ? "0.5+0" : null;
+    const rows = timeControl
+      ? [
+          {
+            match_id: `${mode}-match`,
+            mode,
+            player_1: params.get("pairA"),
+            player_2: params.get("pairB"),
+            start_ts: 1789000000,
+            time_control: timeControl,
+            source: "lobby",
+            games: [`${mode},w,1,1`],
+          },
+        ]
+      : [];
+    return route.fulfill({ json: { rows, total: rows.length, hasNextPage: false } });
+  });
   await page.goto("/h2h");
   await page.getByLabel("Player 1").fill("Alpha_Player");
   await page.getByLabel("Player 2").fill("Beta_Player");
   await page.getByRole("button", { name: "Compare" }).click();
 
   await expect(page).toHaveURL(/\/h2h\/alpha_player-vs-beta_player$/);
+  const ultraMatch = page.getByRole("cell", { name: "0.25+0", exact: true });
+  const hyperMatch = page.getByRole("cell", { name: "0.5+0", exact: true });
+  await expect(ultraMatch).toBeVisible();
+  await expect(hyperMatch).toBeVisible();
+  await page.getByRole("combobox", { name: "Clock" }).selectOption("0.25+0");
+  await expect(ultraMatch).toBeVisible();
+  await expect(hyperMatch).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Ultra", exact: true }).uncheck();
+  await expect(ultraMatch).toHaveCount(0);
 });
 
 test("puzzle next and previous controls update the route", async ({ page }) => {

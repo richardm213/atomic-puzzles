@@ -18,7 +18,9 @@ import {
   type ShopTextureKey,
 } from "../../shared/domain/coins";
 import { MAX_BLIND_PUZZLE_PLIES } from "../../shared/domain/puzzles/gameHistory";
+import { modeOptions } from "../constants/matches";
 import {
+  automaticProfileRatingSlot,
   defaultProfileRatingSlotPreferences,
   type ProfileRatingSlotPreferences,
 } from "../features/profile/profileRatingModes";
@@ -135,7 +137,7 @@ export const getTextureColorPreviews = (theme: Theme, texture: SiteTexture) => {
 export const canUseSiteTexture = (
   texture: SiteTexture,
   hasAllSiteThemes: boolean,
-  ownsRedCharcoal: boolean,
+  ownedThemes: { ruby: boolean; amethyst: boolean },
   purchases: readonly { itemKey: string; status: string }[] | undefined,
 ): boolean => {
   if (isShopTextureKey(texture)) {
@@ -149,7 +151,8 @@ export const canUseSiteTexture = (
     texture === "auto" ||
     texture === "plain" ||
     hasAllSiteThemes ||
-    (texture === "industrial" && ownsRedCharcoal)
+    (texture === "industrial" && ownedThemes.ruby) ||
+    (texture === "crystal" && ownedThemes.amethyst)
   );
 };
 
@@ -548,15 +551,7 @@ const useBoardAppearance = (profile: BoardProfile) => {
 };
 
 const boardSoundSetSchema = z.custom<BoardSoundSet>(isBoardSoundSet);
-const profileRatingSlotSchema = z.enum([
-  "auto",
-  "blitz",
-  "bullet",
-  "hyperbullet",
-  "rapid",
-  "wolfrandom",
-  "atomic960",
-]);
+const profileRatingSlotSchema = z.enum([automaticProfileRatingSlot, ...modeOptions]);
 const profileRatingSlotsSchema = z.tuple([
   profileRatingSlotSchema,
   profileRatingSlotSchema,
@@ -742,7 +737,7 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
 
   const [hiddenRatingGraphModes, setHiddenRatingGraphModes] = usePersistedState<string[]>(
     STORAGE_KEYS.hiddenRatingGraphModes,
-    z.array(z.enum(["blitz", "hyperbullet", "bullet", "rapid", "atomic960"])),
+    z.array(z.enum(modeOptions)),
     [],
   );
 

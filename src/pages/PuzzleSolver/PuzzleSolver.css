@@ -43,9 +43,9 @@
 }
 
 .puzzleBlindInstructions,
-.puzzleBlindActions,
 .puzzleBlindError:not(:empty) {
   padding: var(--space-2) var(--space-3);
+  font-size: 0.8125rem;
 }
 
 .puzzleBlindInstructions strong {
@@ -55,23 +55,12 @@
 .puzzleBlindMoves {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  max-height: 12rem;
+  max-height: 204px;
   overflow-y: auto;
   margin: 0;
-  padding: var(--space-2) var(--space-3);
   list-style: none;
-  background: var(--color-panel-strong);
-  font-variant-numeric: tabular-nums;
-}
-
-.puzzleBlindMoves span {
-  color: var(--color-text-muted);
-}
-
-.puzzleBlindActions button {
-  min-height: var(--control-height-touch);
-  padding-inline: var(--space-3);
+  scrollbar-color: color-mix(in srgb, var(--color-muted) 58%, transparent) transparent;
+  scrollbar-width: thin;
 }
 
 .puzzleBlindError {
@@ -82,21 +71,43 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.puzzleAnalysisEngine .puzzleGameMovesButton {
+  color: var(--color-text);
+}
+
 .puzzleAnalysisPanel.analysisActive .puzzleAnalysisEngine {
   min-height: calc(54px + var(--puzzle-engine-line-count, 3) * 30px);
 }
 
-.puzzleAnalysisMoves {
+.puzzleAnalysisPanel.withExplorer {
+  height: var(--puzzle-open-pane-height, auto);
+}
+
+.puzzleAnalysisBody.analysisExplorerLayout {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  height: 100%;
+  padding-inline: var(--space-2);
+}
+
+.puzzleAnalysisPanel.withExplorer .puzzleAnalysisEngine {
   min-height: 0;
-  max-height: 240px;
-  overflow: auto;
-  padding: 0;
+}
+
+.puzzleAnalysisBody:not(.analysisExplorerLayout) .analysisMovePanel {
+  margin-inline: 0;
+}
+
+.puzzleAnalysisBody:not(.analysisExplorerLayout) .analysisMoveContent {
+  max-height: 204px;
   background: var(--color-panel-strong);
 }
 
-.puzzleAnalysisMoves .analysisTree:empty::before {
+.puzzleBlindPanel .puzzleAnalysisBody .analysisMoveContent {
+  max-height: none;
+}
+
+.puzzleAnalysisBody .analysisTree:empty::before {
   content: "";
   display: inline-block;
   height: var(--analysis-move-min-height);
@@ -104,21 +115,19 @@
   vertical-align: middle;
 }
 
-.puzzleMoveToolbar {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 4px;
+.puzzleAnalysisBody > .puzzleMoveToolbar {
+  position: static;
+  width: auto;
   min-height: 36px;
+  margin: 0;
   padding: 3px 8px;
+  border: 0;
   border-top: 1px solid var(--color-border);
-  background: var(--color-panel-deep);
+  border-radius: 0;
 }
 
-.puzzleMoveToolbar.hasGiveUp {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.puzzleAnalysisBody.analysisExplorerLayout > .puzzleMoveToolbar {
+  margin-inline: calc(-1 * var(--space-2));
 }
 
 .puzzleGiveUpButton {
@@ -787,42 +796,51 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .puzzlePlayers {
+  --puzzle-castling-column: 64px;
   display: grid;
-  gap: 2px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 7px;
 }
 
 .puzzlePlayer {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 7px;
   min-height: 27px;
   padding: 0 4px;
   border-radius: 6px;
 }
 
-.puzzlePlayer.hasCastlingData {
-  grid-template-columns: 18px minmax(0, 1fr) minmax(64px, auto);
+.puzzlePlayers.hasCastlingData {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(var(--puzzle-castling-column), auto);
 }
 
-.puzzlePlayer.hasMaterialData {
+.puzzlePlayers.hasMaterialData {
   grid-template-columns: 18px minmax(0, 1fr) minmax(18px, auto);
 }
 
-.puzzlePlayer.hasCastlingData.hasMaterialData {
-  grid-template-columns: 18px minmax(0, 1fr) minmax(64px, auto) minmax(18px, auto);
+.puzzlePlayers.hasCastlingData.hasMaterialData {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(var(--puzzle-castling-column), auto) minmax(
+      18px,
+      auto
+    );
 }
 
-.puzzlePlayer.hasCastlingData:not(.hasPlayerName) {
-  grid-template-columns: 18px minmax(64px, 1fr);
+.puzzlePlayers.hasCastlingData:not(.hasPlayerNames) {
+  grid-template-columns: 18px minmax(var(--puzzle-castling-column), 1fr);
 }
 
-.puzzlePlayer.hasMaterialData:not(.hasPlayerName) {
+.puzzlePlayers.hasMaterialData:not(.hasPlayerNames) {
   grid-template-columns: 18px minmax(18px, 1fr);
 }
 
-.puzzlePlayer.hasCastlingData.hasMaterialData:not(.hasPlayerName) {
-  grid-template-columns: 18px minmax(64px, auto) minmax(18px, 1fr);
+.puzzlePlayers.hasCastlingData.hasMaterialData:not(.hasPlayerNames) {
+  grid-template-columns: 18px minmax(var(--puzzle-castling-column), auto) minmax(18px, 1fr);
+}
+
+.puzzlePlayers.hasCastlingData.hasMaterialData .materialDifferencePieces.isEmpty {
+  border-inline-start-color: color-mix(in srgb, var(--color-border) 74%, transparent);
 }
 
 .puzzlePlayerCastling {
@@ -831,10 +849,6 @@ button.puzzleRatingBadge.editable:focus-visible {
   font-weight: 650;
   letter-spacing: 0.01em;
   white-space: nowrap;
-}
-
-.puzzlePlayerNameSpacer {
-  min-width: 0;
 }
 
 .puzzlePlayerTeam {
@@ -1586,7 +1600,6 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .boardFrame {
-  --board-feedback-color: transparent;
   --board-feedback-gap: 7px;
   position: relative;
   display: grid;
@@ -1642,8 +1655,15 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .boardFrame.hasFeedback .cg-boardShell {
-  outline: 2px solid var(--board-feedback-color);
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--feedback-tone, transparent);
   outline-offset: calc(var(--board-feedback-gap) - 2px);
+}
+
+.boardFrame.hasFeedback {
+  box-shadow:
+    0 16px 40px color-mix(in srgb, var(--feedback-tone) 12%, transparent),
+    var(--shadow-soft);
 }
 
 .boardFrame .cg-boardShell,
@@ -1655,37 +1675,30 @@ button.puzzleRatingBadge.editable:focus-visible {
   max-width: var(--board-user-size, 488px);
 }
 
-.boardFrame.correct {
-  --board-feedback-color: var(--color-cyan-bright);
-  box-shadow:
-    0 16px 40px color-mix(in srgb, var(--color-cyan-bright) 12%, transparent),
-    var(--shadow-soft);
+:is(.boardFrame, .feedbackBadge, .mobileFeedbackOverlay):is(.correct, .retrySuccess),
+.guestPuzzleFeedback[data-result="solved"] {
+  --feedback-tone: var(--color-puzzle-feedback-correct);
 }
 
-.boardFrame.retrySuccess {
-  --board-feedback-color: var(--color-primary);
-  box-shadow:
-    0 16px 40px color-mix(in srgb, var(--color-primary) 12%, transparent),
-    var(--shadow-soft);
+:is(.boardFrame, .feedbackBadge, .mobileFeedbackOverlay).wrong,
+.guestPuzzleFeedback[data-result="missed"] {
+  --feedback-tone: var(--color-puzzle-feedback-incorrect);
 }
 
-.boardFrame.wrong {
-  --board-feedback-color: var(--color-danger);
-  box-shadow:
-    0 16px 40px color-mix(in srgb, var(--color-danger) 12%, transparent),
-    var(--shadow-soft);
+:is(.boardFrame, .feedbackBadge, .mobileFeedbackOverlay).retry {
+  --feedback-tone: var(--color-puzzle-feedback-retry);
 }
 
-.boardFrame.retry {
-  --board-feedback-color: var(--color-primary);
-  box-shadow:
-    0 16px 40px color-mix(in srgb, var(--color-primary) 11%, transparent),
-    var(--shadow-soft);
+:is(.feedbackBadge, .mobileFeedbackOverlay, .guestPuzzleFeedback[data-result]) {
+  --feedback-text: color-mix(in srgb, var(--feedback-tone) 24%, white);
+  background: color-mix(in srgb, var(--feedback-tone) 14%, var(--color-puzzle-feedback-surface));
+  border: 1px solid
+    color-mix(in srgb, var(--feedback-tone) 72%, var(--color-puzzle-feedback-surface));
+  color: var(--feedback-text);
 }
 
-.feedbackBadge {
-  --feedback-tone: var(--color-primary-soft);
-  --feedback-text: var(--color-heading);
+.feedbackBadge,
+.mobileFeedbackOverlay {
   position: absolute;
   top: 18px;
   left: 50%;
@@ -1698,35 +1711,13 @@ button.puzzleRatingBadge.editable:focus-visible {
   max-width: calc(100% - 28px);
   padding: 6px 13px 6px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--feedback-tone) 14%, var(--color-panel));
-  border: 1px solid color-mix(in srgb, var(--feedback-tone) 58%, transparent);
-  color: var(--feedback-text);
   box-shadow: var(--shadow-soft);
   pointer-events: none;
   transform: translateX(-50%);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+}
+
+.feedbackBadge {
   animation: feedbackBadgeFade 2400ms ease forwards;
-}
-
-.feedbackBadge.correct {
-  --feedback-tone: var(--color-success);
-  --feedback-text: color-mix(in srgb, var(--color-success) 32%, white);
-}
-
-.feedbackBadge.retrySuccess {
-  --feedback-tone: var(--color-success);
-  --feedback-text: color-mix(in srgb, var(--color-success) 32%, white);
-}
-
-.feedbackBadge.wrong {
-  --feedback-tone: var(--color-danger);
-  --feedback-text: color-mix(in srgb, var(--color-danger) 25%, white);
-}
-
-.feedbackBadge.retry {
-  --feedback-tone: var(--color-primary);
-  --feedback-text: color-mix(in srgb, var(--color-primary-soft) 42%, white);
 }
 
 .feedbackIcon,
@@ -1737,7 +1728,7 @@ button.puzzleRatingBadge.editable:focus-visible {
   place-items: center;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--feedback-tone) 24%, var(--color-panel));
+  background: color-mix(in srgb, var(--feedback-tone) 24%, var(--color-puzzle-feedback-surface));
   color: var(--feedback-text);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--feedback-tone) 34%, transparent) inset;
   font-size: 12px;
@@ -1750,7 +1741,6 @@ button.puzzleRatingBadge.editable:focus-visible {
   font-size: 13.5px;
   font-weight: 650;
   line-height: 1;
-  text-shadow: 0 1px 8px rgba(2, 6, 23, 0.36);
 }
 
 @keyframes feedbackBadgeFade {
@@ -1935,7 +1925,14 @@ button.puzzleRatingBadge.editable:focus-visible {
     grid-area: auto;
     width: min(100%, 548px);
     margin-inline: auto;
-    font-size: 1rem;
+  }
+
+  .puzzleBlindPanel .puzzleBlindMoves {
+    max-height: 96px;
+  }
+
+  .puzzleBlindPanel .puzzleMoveToolbar {
+    display: none;
   }
 
   .mobileWorkflowPanel {
@@ -1981,13 +1978,13 @@ button.puzzleRatingBadge.editable:focus-visible {
     min-height: 0;
   }
 
-  .mobileActionCard .puzzleAnalysisMoves {
-    min-height: 92px;
-    max-height: 132px;
+  .mobileActionCard .puzzleAnalysisBody:not(.analysisExplorerLayout) .analysisMoveContent {
+    min-height: 56px;
+    max-height: 96px;
     padding: 4px 6px;
   }
 
-  .mobileActionCard .puzzleAnalysisMoves .analysisTree {
+  .mobileActionCard .puzzleAnalysisBody .analysisTree {
     padding: 2px 0 6px;
     line-height: 2.2;
   }
@@ -2043,6 +2040,10 @@ button.puzzleRatingBadge.editable:focus-visible {
     gap: 0;
     padding: 0 10px 10px;
     scrollbar-width: thin;
+  }
+
+  .mobileActionCard .puzzleAnalysisPanel.withExplorer {
+    height: min(calc(62svh - 64px), 406px);
   }
 
   .mobileActionCard .puzzleExplanation p,
@@ -2124,41 +2125,15 @@ button.puzzleRatingBadge.editable:focus-visible {
   }
 
   .mobilePuzzlePlayers {
+    --puzzle-castling-column: 54px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    column-gap: 6px;
     width: 100%;
   }
 
   .mobilePuzzlePlayers .puzzlePlayer {
-    grid-template-columns: 18px minmax(0, 1fr);
-    gap: 6px;
     min-height: 44px;
     padding: 3px 7px;
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(54px, auto);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasMaterialData {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(18px, auto);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData.hasMaterialData {
-    grid-template-columns: 18px minmax(0, 1fr) minmax(54px, auto) minmax(18px, auto);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData:not(.hasPlayerName) {
-    grid-template-columns: 18px minmax(54px, 1fr);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasMaterialData:not(.hasPlayerName) {
-    grid-template-columns: 18px minmax(18px, 1fr);
-  }
-
-  .mobilePuzzlePlayers .puzzlePlayer.hasCastlingData.hasMaterialData:not(.hasPlayerName) {
-    grid-template-columns: 18px minmax(54px, auto) minmax(18px, 1fr);
   }
 
   .mobilePuzzlePlayers .puzzlePlayer strong,
@@ -2309,28 +2284,8 @@ button.puzzleRatingBadge.editable:focus-visible {
   }
 
   .mobileFeedbackOverlay {
-    --feedback-tone: var(--color-primary-soft);
-    --feedback-text: var(--color-heading);
-    position: absolute;
     top: 14px;
-    left: 50%;
-    right: auto;
-    z-index: 6;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 36px;
     max-width: calc(100% - 24px);
-    padding: 6px 13px 6px 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--feedback-tone) 14%, var(--color-panel));
-    border: 1px solid color-mix(in srgb, var(--feedback-tone) 58%, transparent);
-    box-shadow: var(--shadow-soft);
-    color: var(--feedback-text);
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
     opacity: 1;
     transform: translate(-50%, 0);
     transition:
@@ -2343,26 +2298,6 @@ button.puzzleRatingBadge.editable:focus-visible {
     transform: translate(-50%, -4px);
   }
 
-  .mobileFeedbackOverlay.correct {
-    --feedback-tone: var(--color-success);
-    --feedback-text: color-mix(in srgb, var(--color-success) 32%, white);
-  }
-
-  .mobileFeedbackOverlay.retrySuccess {
-    --feedback-tone: var(--color-success);
-    --feedback-text: color-mix(in srgb, var(--color-success) 32%, white);
-  }
-
-  .mobileFeedbackOverlay.wrong {
-    --feedback-tone: var(--color-danger);
-    --feedback-text: color-mix(in srgb, var(--color-danger) 25%, white);
-  }
-
-  .mobileFeedbackOverlay.retry {
-    --feedback-tone: var(--color-primary);
-    --feedback-text: color-mix(in srgb, var(--color-primary-soft) 42%, white);
-  }
-
   .mobileFeedbackText {
     min-width: 0;
     overflow: hidden;
@@ -2371,36 +2306,7 @@ button.puzzleRatingBadge.editable:focus-visible {
     font-size: 13.5px;
     font-weight: 650;
     line-height: 1;
-    text-shadow: 0 1px 8px rgba(2, 6, 23, 0.36);
   }
-}
-
-:root[data-theme="light"] .feedbackBadge.correct,
-:root[data-theme="light"] .feedbackBadge.retrySuccess,
-:root[data-theme="light"] .mobileFeedbackOverlay.correct,
-:root[data-theme="light"] .mobileFeedbackOverlay.retrySuccess {
-  --feedback-text: color-mix(in srgb, var(--color-success) 80%, var(--color-heading));
-}
-
-:root[data-theme="light"] .feedbackBadge.wrong,
-:root[data-theme="light"] .mobileFeedbackOverlay.wrong {
-  --feedback-text: color-mix(in srgb, var(--color-danger) 80%, var(--color-heading));
-}
-
-:root[data-theme="light"] .feedbackBadge.retry,
-:root[data-theme="light"] .mobileFeedbackOverlay.retry {
-  --feedback-text: color-mix(in srgb, var(--color-primary) 80%, var(--color-heading));
-}
-
-:root[data-theme="light"] .feedbackBadge.correct strong,
-:root[data-theme="light"] .feedbackBadge.retrySuccess strong,
-:root[data-theme="light"] .feedbackBadge.wrong strong,
-:root[data-theme="light"] .feedbackBadge.retry strong,
-:root[data-theme="light"] .mobileFeedbackOverlay.correct .mobileFeedbackText,
-:root[data-theme="light"] .mobileFeedbackOverlay.retrySuccess .mobileFeedbackText,
-:root[data-theme="light"] .mobileFeedbackOverlay.wrong .mobileFeedbackText,
-:root[data-theme="light"] .mobileFeedbackOverlay.retry .mobileFeedbackText {
-  text-shadow: none;
 }
 
 @media (max-width: 640px) {

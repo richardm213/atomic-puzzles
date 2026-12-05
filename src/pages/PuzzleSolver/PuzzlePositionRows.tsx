@@ -33,7 +33,7 @@ export const PuzzlePositionRows = ({
 
   return (
     <section
-      className={`${mobile ? "mobilePuzzlePlayers" : "puzzlePlayers"}${positionClasses}${hasPlayerNames ? " hasPlayerNames" : ""}`}
+      className={`puzzlePlayers${mobile ? " mobilePuzzlePlayers" : ""}${positionClasses}${hasPlayerNames ? " hasPlayerNames" : ""}`}
       aria-label={showEmpty ? "Castling rights and material" : "Game players"}
     >
       {(["white", "black"] as const).map((side) => {
@@ -58,7 +58,7 @@ export const PuzzlePositionRows = ({
 
         return (
           <div
-            className={`puzzlePlayer${positionClasses}${players.length || (mobile && hasPlayerNames) ? " hasPlayerName" : ""}`}
+            className="puzzlePlayer"
             aria-label={
               showEmpty
                 ? label
@@ -72,8 +72,8 @@ export const PuzzlePositionRows = ({
               <span className="puzzlePlayerTeam">{playerLinks}</span>
             ) : players.length ? (
               playerLinks[0]
-            ) : mobile && hasPlayerNames ? (
-              <span className="puzzlePlayerNameSpacer" aria-hidden="true" />
+            ) : hasPlayerNames ? (
+              <span aria-hidden="true" />
             ) : null}
             {hasCastling ? (
               <strong

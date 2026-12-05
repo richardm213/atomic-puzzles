@@ -1,13 +1,32 @@
 import { expect, test } from "./fixtures";
 
-test("desktop puzzle menu exposes its destinations", async ({ page }) => {
+test("desktop navigation links open default pages and reveal alternate destinations on hover", async ({
+  page,
+}) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Puzzles" }).hover();
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await mainNav.getByRole("link", { name: "Analysis", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(
+    mainNav.getByRole("menuitem", { name: "Analysis board", exact: true }),
+  ).toBeFocused();
+
+  const puzzles = mainNav.getByRole("link", { name: "Puzzles", exact: true });
+  await puzzles.hover();
 
   const menu = page.getByRole("menu", { name: "Puzzles navigation" });
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Puzzle sets" }).click();
   await expect(page).toHaveURL(/\/solve\/sets$/);
+
+  for (const [label, path] of [
+    ["Puzzles", "/solve"],
+    ["Analysis", "/analysis"],
+    ["Rankings", "/rankings"],
+  ] as const) {
+    await mainNav.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === path);
+  }
 });
 
 test("skip link moves keyboard focus to main content", async ({ page }) => {
@@ -23,7 +42,7 @@ test("skip link moves keyboard focus to main content", async ({ page }) => {
 test("current page is exposed to assistive technology", async ({ page }) => {
   await page.goto("/rankings");
 
-  await expect(page.getByRole("button", { name: "Rankings", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Rankings", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

@@ -28,6 +28,7 @@ const formatRatingChange = (change: number): string => (change > 0 ? `+${change}
 
 const gameModeIcons = {
   hyperbullet: lichessIcons.ultraBullet,
+  ultrabullet: lichessIcons.ultraBullet,
   bullet: lichessIcons.bullet,
   blitz: lichessIcons.blitz,
   rapid: lichessIcons.rapid,

@@ -25,6 +25,16 @@ export const keyboardShortcutDefinitions = {
     section: "Analysis and practice",
     keys: ["e"],
   },
+  togglePuzzleGameMoves: {
+    label: "Toggle puzzle game moves",
+    section: "Analysis and practice",
+    keys: ["g"],
+  },
+  togglePuzzleOtherAttempts: {
+    label: "Toggle other puzzle attempts",
+    section: "Analysis and practice",
+    keys: ["o"],
+  },
   toggleEngine: { label: "Toggle engine", section: "Analysis and practice", keys: ["l"] },
   toggleGameAnalysis: {
     label: "Toggle game analysis",

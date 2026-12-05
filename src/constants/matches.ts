@@ -2,11 +2,25 @@ export const modeOptions = [
   "blitz",
   "bullet",
   "hyperbullet",
+  "ultrabullet",
   "rapid",
   "wolfrandom",
   "atomic960",
 ] as const;
 export type Mode = (typeof modeOptions)[number];
+
+export const profileRatingClockSeconds: Record<Mode, number> = {
+  ultrabullet: 15,
+  hyperbullet: 30,
+  bullet: 60,
+  blitz: 180,
+  rapid: 600,
+  wolfrandom: 180,
+  atomic960: 180,
+};
+
+export const minimumProfileRatingGames = (mode: Mode): number =>
+  Math.ceil((50 * profileRatingClockSeconds.blitz) / profileRatingClockSeconds[mode]);
 
 export const atomic960Enabled = true;
 export const publicModeOptions: readonly Mode[] = modeOptions;
@@ -23,6 +37,7 @@ export const modeLabels: Record<Mode, string> = {
   blitz: "Blitz",
   bullet: "Bullet",
   hyperbullet: "Hyper",
+  ultrabullet: "Ultra",
   rapid: "Rapid",
   wolfrandom: "Wolfrandom",
   atomic960: "Atomic960",
@@ -32,6 +47,7 @@ export const modeDescriptions: Record<Mode, string> = {
   blitz: "",
   bullet: "",
   hyperbullet: "",
+  ultrabullet: "",
   rapid: "",
   wolfrandom: "",
   atomic960: "",
@@ -55,8 +71,12 @@ export const rankingEligibilityByMode: Record<Mode, RankingEligibility> = {
     minGames: 25,
     maxRd: 60,
   },
+  ultrabullet: {
+    minGames: 25,
+    maxRd: null,
+  },
   rapid: {
-    minGames: 10,
+    minGames: 8,
     maxRd: 90,
   },
   wolfrandom: {
@@ -69,7 +89,7 @@ export const rankingEligibilityByMode: Record<Mode, RankingEligibility> = {
   },
 };
 
-export const yearlyRankingEligibilityByMode: Record<Mode, number> = {
+export const yearlyRankingEligibilityByMode: Partial<Record<Mode, number>> = {
   rapid: 50,
   blitz: 150,
   bullet: 250,
@@ -78,7 +98,7 @@ export const yearlyRankingEligibilityByMode: Record<Mode, number> = {
   atomic960: 50,
 };
 
-export const yearlyRankingMaxRdByMode: Record<Mode, number> = {
+export const yearlyRankingMaxRdByMode: Partial<Record<Mode, number>> = {
   rapid: 60,
   blitz: 60,
   bullet: 60,

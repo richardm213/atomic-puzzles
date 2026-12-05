@@ -1,7 +1,8 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
+import type { ShopThemeKey } from "../../../shared/domain/coins";
 import {
-  checkRedCharcoalAccess,
+  checkShopThemeAccess,
   type CoinSummary,
   fetchCoinRankings,
   fetchCoinSummary,
@@ -15,13 +16,14 @@ export const coinQueryKeys = {
     ["coins", "transactions", username, page, ...reasons] as const,
   summary: (username: string) => ["coins", "summary", username] as const,
   redemptionHistory: (username: string) => ["coins", "redemption-history", username] as const,
-  redCharcoalAccess: (username: string) => ["coins", "red-charcoal-access", username] as const,
+  themeAccess: (username: string, itemKey: ShopThemeKey) =>
+    ["coins", "theme-access", username, itemKey] as const,
 };
 
-export const redCharcoalAccessQueryOptions = (username: string) =>
+export const shopThemeAccessQueryOptions = (username: string, itemKey: ShopThemeKey) =>
   queryOptions({
-    queryKey: coinQueryKeys.redCharcoalAccess(username),
-    queryFn: checkRedCharcoalAccess,
+    queryKey: coinQueryKeys.themeAccess(username, itemKey),
+    queryFn: () => checkShopThemeAccess(itemKey),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });

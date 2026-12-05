@@ -1,16 +1,17 @@
--- Run in Firefox against the current database; all fixture writes roll back.
+-- Run from the terminal against the current database. All fixture writes roll back.
 begin;
 do $$
 declare
   buyer text := 'theme_test_' || substr(md5(txid_current()::text), 1, 12);
   poor_buyer text := buyer || '_poor';
   legacy_buyer text := buyer || '_legacy';
+  amethyst_buyer text := buyer || '_amethyst';
   legacy_redemption_id bigint;
   first_purchase jsonb;
   second_purchase jsonb;
 begin
   insert into public.coin_accounts (username, balance)
-  values (buyer, 300), (poor_buyer, 199), (legacy_buyer, 50);
+  values (buyer, 300), (poor_buyer, 199), (legacy_buyer, 50), (amethyst_buyer, 100);
   first_purchase := public.purchase_shop_theme(buyer, 'theme_red_charcoal');
   second_purchase := public.purchase_shop_theme(buyer, 'theme_red_charcoal');
   if first_purchase->>'status' <> 'fulfilled'
@@ -47,6 +48,16 @@ begin
       where username = buyer and item_key = 'texture_stormlight' and cost = 100) <> 1
     or (select count(*) from public.coin_transactions where username = buyer and amount = -100) <> 1 then
     raise exception 'A texture purchase must fulfill immediately and charge 100 coins once';
+  end if;
+  first_purchase := public.purchase_shop_theme(amethyst_buyer, 'theme_amethyst');
+  second_purchase := public.purchase_shop_theme(amethyst_buyer, 'theme_amethyst');
+  if first_purchase->>'status' <> 'fulfilled'
+    or (first_purchase->>'balance')::numeric <> 0
+    or second_purchase is distinct from first_purchase
+    or (select count(*) from public.shop_redemptions
+      where username = amethyst_buyer and item_key = 'theme_amethyst' and cost = 100) <> 1
+    or (select count(*) from public.coin_transactions where username = amethyst_buyer and amount = -100) <> 1 then
+    raise exception 'Amethyst must cost 100 coins and charge only once';
   end if;
   if has_function_privilege('anon', 'public.purchase_shop_theme(text,text)', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.purchase_shop_theme(text,text)', 'EXECUTE') then

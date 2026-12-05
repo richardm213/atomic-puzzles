@@ -14,6 +14,7 @@ import { getTournamentRouteId } from "../../lib/matches/tournaments";
 import { appAssetPath } from "../../utils/appAssetPath";
 import { HomeDirectory } from "./HomeDirectory";
 import { HomeHeroLead } from "./HomeHeroLead";
+import { HomePlayerOfDay } from "./HomePlayerOfDay";
 import { HomePuzzleArtwork } from "./HomePuzzleArtwork";
 
 const HomeNavigationLink = ({ href, className, children }: ComponentProps<"a">) => (
@@ -56,6 +57,7 @@ export const HomePage = () => {
         <HomePuzzleArtwork />
       </section>
 
+      <HomePlayerOfDay />
       <HomeDirectory tournaments={featuredTournaments} LinkComponent={HomeNavigationLink} />
     </div>
   );

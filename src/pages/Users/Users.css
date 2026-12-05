@@ -2,488 +2,344 @@
   width: min(920px, 100%);
 }
 
+.usersDirectoryPanel {
+  container: player-directory / inline-size;
+}
+
+.usersHeader,
+.usersToolbar,
+.usersMeta,
+.usersPageLinks,
+.usersResultCount,
+.usersRatingControl,
+.usersSortControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.usersHeader,
+.usersToolbar,
 .usersMeta {
-  margin-bottom: 14px;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+}
+
+.usersHeader {
+  margin-bottom: var(--space-4);
+}
+
+.usersHeader h1 {
+  margin: 0;
+  font-size: var(--text-page-title);
+  line-height: 1.1;
+}
+
+.usersPageLinks {
+  column-gap: var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .usersToolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  margin-bottom: 16px;
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--color-border);
 }
 
-.usersToolbarLabel {
-  color: var(--color-subtle);
-  font-size: 14px;
-  font-weight: 600;
+.usersRatingControl,
+.usersSortControl,
+.usersMeta {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .usersDisplayModeGroup {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-ui);
   background: var(--color-panel-soft);
 }
 
-.usersDisplayModeButton {
+.usersDisplayModeGroup button {
+  min-height: 30px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-subtle);
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 14px;
-  transition:
-    background 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 650;
 }
 
-.usersDisplayModeButton:hover,
-.usersDisplayModeButton:focus-visible {
+.usersDisplayModeGroup button:hover,
+.usersDisplayModeGroup button[aria-pressed="true"] {
   color: var(--color-text);
 }
 
-.usersDisplayModeButton:focus-visible {
-  outline: 2px solid var(--color-primary-soft);
+.usersDisplayModeGroup button[aria-pressed="true"] {
+  background: var(--color-table-hover);
+  box-shadow: inset 0 0 0 1px var(--color-input-border);
+}
+
+.usersDirectoryPanel :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--color-primary-ring);
   outline-offset: 2px;
 }
 
-.usersDisplayModeButtonActive {
-  background: var(--color-panel-strong);
-  color: var(--color-text);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+.usersSortControl {
+  display: none;
 }
 
-.usersHelpCallout {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 16px;
-  color: var(--color-subtle);
-  font-size: 14px;
+.usersMeta {
+  margin-block: var(--space-3);
+  align-items: baseline;
 }
 
-.usersHelpLabel {
-  font-weight: 600;
+.usersHelp {
+  max-width: 320px;
 }
 
-.usersHelpTooltip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.usersHelpButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+.usersHelp summary {
   color: var(--color-primary-soft);
-  cursor: help;
-  font-size: 15px;
+  cursor: pointer;
 }
 
-.usersHelpButton:hover,
-.usersHelpButton:focus-visible {
-  color: var(--color-primary-pale);
+.usersHelp p {
+  margin: var(--space-2) 0 0;
+  line-height: var(--line-body);
 }
 
-.usersHelpButton:focus-visible {
-  outline: 2px solid var(--color-primary-soft);
-  outline-offset: 2px;
+.usersBanNotice.inlineState {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-color: var(--color-warning-soft-border);
+  background: var(--color-warning-soft-bg);
 }
 
-.usersHelpTooltipBubble {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  z-index: 5;
-  width: min(320px, calc(100vw - 40px));
-  padding: 12px 14px;
-  line-height: 1.45;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.usersHelpTooltip:hover .usersHelpTooltipBubble,
-.usersHelpTooltip:focus-within .usersHelpTooltipBubble {
-  opacity: 1;
-  visibility: visible;
+.usersBanNotice svg {
+  flex: 0 0 auto;
+  color: var(--color-warning);
 }
 
 .usersTable {
-  min-width: 760px;
   table-layout: fixed;
 }
 
-.usersNameColumn {
-  width: 180px;
+.usersColumn-username {
+  width: 25%;
 }
 
 .usersRatingColumn {
-  width: 84px;
+  width: 12%;
 }
 
-.usersOpeningsColumn {
-  width: 220px;
+.usersColumn-aliasCount {
+  width: 12%;
 }
 
-.usersAliasesColumn {
-  width: 76px;
+.usersTable thead th {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.usersTable th,
-.usersTable td {
-  padding-inline: 9px;
-}
-
-.usersTable :is(th, td) {
-  width: auto;
-}
-
-.usersTable td:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.usersTable thead button {
+  max-width: 100%;
   white-space: nowrap;
 }
 
-.usersClassificationTag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  margin-inline-start: var(--space-2);
-  padding: 2px 6px;
-  border: 1px solid color-mix(in srgb, var(--color-primary-soft) 48%, var(--color-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-panel-strong));
-  color: var(--color-primary-soft);
-  font-size: 9px;
+.usersTable .sortableTableButton.active {
+  color: var(--color-heading);
+}
+
+.usersTable .usersPlayerCell {
+  font-size: var(--text-body);
   font-weight: 650;
-  letter-spacing: 0.07em;
-  line-height: 1;
-  vertical-align: middle;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.usersRatingCell {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usersCompactLabel {
+  display: none;
+}
+
+.usersClassificationTag {
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+  color: var(--color-subtle);
+  font-size: var(--text-sm);
+  font-weight: 550;
 }
 
 .usersClassificationTagCheater {
-  border-color: color-mix(in srgb, var(--color-danger) 45%, var(--color-border));
-  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel-strong));
   color: var(--color-danger);
 }
 
-.usersOpeningsCell {
-  display: flex;
-  min-width: 0;
-  max-width: 220px;
-}
-
-.usersOpeningTags {
+.usersOpeningTags,
+.usersAliasList {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: var(--space-1) var(--space-2);
 }
 
-.usersAliasCell {
-  position: relative;
-  display: inline-block;
+.usersMissing {
+  color: var(--color-subtle);
 }
 
 .usersAliasToggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: inherit;
-  cursor: default;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
   font: inherit;
 }
 
 .usersAliasToggle:hover,
-.usersAliasToggle:focus-visible {
+.usersAliasToggle[aria-expanded="true"] {
   color: var(--color-primary-soft);
 }
 
-.usersAliasToggle:focus-visible {
-  outline: 2px solid var(--color-primary-soft);
-  outline-offset: 4px;
-  border-radius: 8px;
+.usersAliasToggle[aria-expanded="true"] svg {
+  rotate: 180deg;
 }
 
-.usersAliasCell:hover .usersAliasToggle,
-.usersAliasCell:focus-within .usersAliasToggle {
-  color: var(--color-primary-soft);
-}
-
-.usersAliasCell:hover .usersAliasToggle i,
-.usersAliasCell:focus-within .usersAliasToggle i {
-  transform: rotate(180deg);
+.usersAliasRow {
+  background: var(--color-panel-soft);
 }
 
 .usersAliasList {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-width: 220px;
-  min-width: 160px;
-  padding: 10px 12px;
-  white-space: normal;
-  text-align: left;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 140ms ease,
-    visibility 140ms ease;
-}
-
-.usersHelpTooltipBubble,
-.usersAliasList {
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-panel-strong);
-  color: var(--color-text);
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
-}
-
-.usersAliasCell:hover .usersAliasList,
-.usersAliasCell:focus-within .usersAliasList {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.usersAliasText {
-  word-break: break-word;
-}
-
-.bannedUsersPanel {
-  width: min(980px, 100%);
-}
-
-.bannedUsersPanel > h1 {
-  margin-bottom: 14px;
-}
-
-.bannedUsersHero {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 14px;
-  padding: 16px;
-  border: 1px solid rgba(252, 165, 165, 0.26);
-  border-radius: 8px;
-  background:
-    linear-gradient(135deg, rgba(127, 29, 29, 0.3), rgba(180, 83, 9, 0.14)),
-    var(--color-surface-elevated);
-  box-shadow: 0 18px 36px rgba(2, 6, 23, 0.24);
-}
-
-.bannedUsersHeroIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid rgba(252, 165, 165, 0.32);
-  border-radius: 8px;
-  background: rgba(127, 29, 29, 0.28);
-  color: var(--color-danger);
-  font-size: 21px;
-}
-
-.bannedUsersHeroCopy {
-  min-width: 0;
-}
-
-.bannedUsersEyebrow {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--color-danger);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.bannedUsersHeroCopy p {
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usersAliasList li {
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   color: var(--color-muted);
-  line-height: 1.45;
-}
-
-.bannedUsersHeroStats {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
-  min-width: 210px;
-}
-
-.bannedUsersStat {
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 72px;
-  min-height: 54px;
-  padding: 8px 11px;
-  border: 1px solid rgba(252, 165, 165, 0.2);
-  border-radius: 8px;
-  background: rgba(2, 6, 23, 0.22);
-}
-
-.bannedUsersStat strong {
-  color: var(--color-heading);
-  font-size: 20px;
-  line-height: 1;
-}
-
-.bannedUsersStat span {
-  margin-top: 5px;
-  color: var(--color-subtle);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-.bannedUsersHelpCallout {
-  justify-content: flex-start;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-warning-soft-border);
-  border-radius: 8px;
-  background: var(--color-warning-soft-bg);
-}
-
-.bannedUsersTable {
-  min-width: 560px;
-  table-layout: fixed;
-}
-
-.bannedUsersTable :is(th, td):nth-child(1) {
-  width: 34%;
-}
-
-.bannedUsersTable tbody tr {
-  background:
-    linear-gradient(90deg, rgba(252, 165, 165, 0.08), transparent 42%), var(--color-panel-strong);
-}
-
-.bannedUsersTable tbody tr:hover {
-  background:
-    linear-gradient(90deg, rgba(252, 165, 165, 0.14), rgba(245, 194, 107, 0.08)),
-    var(--color-panel-strong);
-}
-
-.bannedUsersTable td:first-child {
-  vertical-align: middle;
-}
-
-.bannedUserName {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.bannedUserName::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--color-danger);
-  box-shadow: 0 0 0 4px rgba(252, 165, 165, 0.12);
-}
-
-.bannedAliasTags {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.bannedAliasTag {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  min-height: 25px;
-  padding: 4px 9px;
-  border: 1px solid rgba(245, 194, 107, 0.22);
-  border-radius: 999px;
-  background: rgba(245, 194, 107, 0.1);
-  color: var(--color-accent-warm);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.15;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 640px) {
-  .usersToolbar {
-    align-items: flex-start;
-    flex-direction: column;
+@container player-directory (max-width: 620px) {
+  .usersSortControl {
+    display: flex;
   }
 
-  .usersHelpCallout {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    position: relative;
+  .usersSortControl :is(select, button) {
+    min-height: var(--control-height-touch);
+    padding-inline: var(--space-2);
+    border: 1px solid var(--color-input-border);
+    border-radius: var(--radius-ui);
+    background: var(--color-panel-strong);
+    color: var(--color-text);
+    font: inherit;
   }
 
-  .usersHelpTooltip {
-    position: static;
+  .usersSortControl button {
+    min-width: var(--control-height-touch);
   }
 
-  .usersHelpTooltipBubble {
-    left: 0;
-    right: auto;
-    transform: none;
+  .usersTableWrap {
+    overflow: visible;
   }
 
-  .usersTable {
-    min-width: 700px;
+  .usersTable.dataTable {
+    display: block;
+    overflow: visible;
+    border: 0;
+    background: transparent;
   }
 
-  .usersAliasList {
-    left: 0;
-    right: auto;
+  .usersTable :is(colgroup, thead) {
+    display: none;
   }
 
-  .bannedUsersHero {
-    grid-template-columns: 1fr;
-    align-items: flex-start;
+  .usersTable tbody {
+    display: grid;
+    gap: var(--space-2);
   }
 
-  .bannedUsersHeroStats {
-    justify-content: flex-start;
+  .usersPlayerRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    align-items: start;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-ui);
+    background: var(--color-panel-strong);
+  }
+
+  .usersTable.dataTable :where(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .usersTable .usersPlayerCell {
+    grid-column: 1 / -1;
     min-width: 0;
-    width: 100%;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-table-divider);
   }
 
-  .bannedUsersStat {
-    min-width: 88px;
+  .usersCompactLabel {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    font-weight: 550;
+  }
+
+  .usersOpeningsCell {
+    grid-column: span 2;
+  }
+
+  .usersAliasRow {
+    display: block;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-ui);
+  }
+
+  .usersAliasRow td {
+    display: block;
+  }
+}
+
+@media (pointer: coarse) {
+  .usersDirectoryPanel :is(.usersPageLinks a, .usersHelp summary, .usersPlayerCell .rankingLink) {
+    align-content: center;
+    min-height: var(--control-height-touch);
+  }
+
+  .usersPlayerCell .rankingLink {
+    display: inline-block;
+  }
+
+  .usersDisplayModeGroup button,
+  .usersAliasToggle {
+    min-height: var(--control-height-touch);
+  }
+
+  .usersAliasToggle {
+    min-width: var(--control-height-touch);
   }
 }

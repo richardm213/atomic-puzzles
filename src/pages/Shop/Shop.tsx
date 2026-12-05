@@ -2,14 +2,7 @@ import "./Shop.css";
 
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faDiscord } from "@fortawesome/free-brands-svg-icons";
-import {
-  faBorderAll,
-  faCheck,
-  faCircleInfo,
-  faGlobe,
-  faPalette,
-  faUserPen,
-} from "@fortawesome/free-solid-svg-icons";
+import { faBorderAll, faCheck, faCircleInfo, faPalette } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -23,10 +16,16 @@ import {
   SHOP_TEXTURE_KEYS,
   SHOP_TEXTURE_LABELS,
   SHOP_TEXTURES_FOR_SALE,
+  SHOP_THEME_ITEMS,
+  type ShopThemePalette,
 } from "../../../shared/domain/coins";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
-import { hasComplimentarySiteThemes, type Theme, useAppSettings } from "../../context/AppSettings";
+import {
+  hasComplimentarySiteThemes,
+  SITE_THEME_LABELS,
+  useAppSettings,
+} from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import { formatCoinBalance } from "../../lib/coins/coinDisplay";
 import {
@@ -50,7 +49,7 @@ import { OpeningCatalog } from "../Openings/OpeningCatalog";
 const COIN_PRICE_IMAGE = "/images/coins/gold-coin-stack-v2.png";
 const BAG_PRICE_IMAGE = "/images/coins/gold-coin-sack.png";
 
-type ShopCategory = "all" | "discord" | "lichess" | "site" | "openings";
+type ShopCategory = "all" | "discord" | "lichess" | "themes" | "openings";
 
 type ShopItemIcon =
   | { kind: "fontawesome"; icon: IconDefinition }
@@ -64,35 +63,28 @@ const shopItems: {
   cost: number;
   icon: ShopItemIcon;
   priceImage: string;
-  description?: string;
-  theme?: Theme;
+  theme?: ShopThemePalette;
 }[] = [
-  {
-    key: "theme_red_charcoal",
-    theme: "ruby",
-    category: "site",
-    name: "Red Charcoal theme",
-    cost: SHOP_ITEM_COSTS.theme_red_charcoal,
-    icon: { kind: "fontawesome", icon: faPalette },
-    priceImage: COIN_PRICE_IMAGE,
-  },
+  ...(Object.keys(SHOP_THEME_ITEMS) as ShopThemePalette[]).map((theme) => {
+    const key = SHOP_THEME_ITEMS[theme];
+    return {
+      key,
+      theme,
+      category: "themes" as const,
+      name: `${SITE_THEME_LABELS[theme]} theme`,
+      cost: SHOP_ITEM_COSTS[key],
+      icon: { kind: "fontawesome" as const, icon: faPalette },
+      priceImage: COIN_PRICE_IMAGE,
+    };
+  }),
   ...SHOP_TEXTURE_KEYS.map((key) => ({
     key,
-    category: "site" as const,
+    category: "themes" as const,
     name: `${SHOP_TEXTURE_LABELS[key]} texture`,
     cost: SHOP_TEXTURE_COST,
     icon: { kind: "fontawesome" as const, icon: faPalette },
     priceImage: COIN_PRICE_IMAGE,
   })),
-  {
-    key: "username_change",
-    category: "site",
-    name: "Change username",
-    cost: SHOP_ITEM_COSTS.username_change,
-    icon: { kind: "fontawesome", icon: faUserPen },
-    priceImage: COIN_PRICE_IMAGE,
-    description: "Admin approval required",
-  },
   {
     key: "discord_nitro_month",
     category: "discord",
@@ -144,6 +136,7 @@ const shopItems: {
 ];
 
 const historicalShopItemNames: Partial<Record<ShopItemKey, string>> = {
+  username_change: "Change username",
   atomicdb_analysis_12h: "12-hour AtomicDB opening analysis",
   next_prize_tournament_format: "Choose the next 100$+ prize tournament format",
 };
@@ -152,7 +145,7 @@ const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[]
   { key: "all", label: "All", icon: { kind: "fontawesome", icon: faBorderAll } },
   { key: "discord", label: "Discord", icon: { kind: "fontawesome", icon: faDiscord } },
   { key: "lichess", label: "Lichess", icon: { kind: "lichess" } },
-  { key: "site", label: "Site", icon: { kind: "fontawesome", icon: faGlobe } },
+  { key: "themes", label: "Themes", icon: { kind: "fontawesome", icon: faPalette } },
   { key: "openings", label: "Openings", icon: { kind: "fontawesome", icon: faBorderAll } },
 ];
 
@@ -184,7 +177,6 @@ export const ShopPage = () => {
   const redeemDialogRef = useRef<HTMLDialogElement>(null);
   const purchaseToastTimeoutRef = useRef<number | null>(null);
   const [selectedReward, setSelectedReward] = useState<(typeof shopItems)[number] | null>(null);
-  const [requestedUsername, setRequestedUsername] = useState("");
   const [purchaseToast, setPurchaseToast] = useState("");
   const [shopClosed, setShopClosed] = useState(() => Date.now() < Date.parse(SHOP_REOPENS_AT));
   const [dailyCountdown, setDailyCountdown] = useState(() =>
@@ -194,6 +186,7 @@ export const ShopPage = () => {
   const { setTheme } = useAppSettings();
   const queryClient = useQueryClient();
   const username = normalizeUsername(user?.username) || "anonymous";
+  const hasIncludedThemes = isAuthenticated && hasComplimentarySiteThemes(user?.username);
   const summary = useQuery({
     ...coinSummaryQueryOptions(username),
     enabled: isAuthenticated,
@@ -210,13 +203,7 @@ export const ShopPage = () => {
   };
   const daily = useMutation({ mutationFn: claimDailyCoins, onSuccess: updateSummary });
   const redeem = useMutation({
-    mutationFn: ({
-      itemKey,
-      requestedUsername: requested,
-    }: {
-      itemKey: ShopItemKey;
-      requestedUsername?: string;
-    }) => redeemShopItem(itemKey, requested),
+    mutationFn: redeemShopItem,
     onMutate: (variables) => {
       const summaryKey = coinQueryKeys.summary(username);
       const historyKey = coinQueryKeys.redemptionHistory(username);
@@ -224,7 +211,7 @@ export const ShopPage = () => {
       const previousHistory = queryClient.getQueryData<RedemptionHistoryItem[]>(historyKey);
       void queryClient.cancelQueries({ queryKey: summaryKey }, { revert: false });
       void queryClient.cancelQueries({ queryKey: historyKey }, { revert: false });
-      const item = shopItems.find((candidate) => candidate.key === variables.itemKey);
+      const item = shopItems.find((candidate) => candidate.key === variables);
       const optimisticId = -Date.now();
       if (previousSummary && item) {
         queryClient.setQueryData<CoinSummary>(summaryKey, {
@@ -269,16 +256,19 @@ export const ShopPage = () => {
             ),
         );
       }
-      const purchasedItem = shopItems.find((item) => item.key === variables.itemKey);
+      const purchasedItem = shopItems.find((item) => item.key === variables);
       if (purchasedItem?.theme && data.status === "fulfilled") {
-        if (purchasedItem.theme === "ruby") {
-          queryClient.setQueryData(coinQueryKeys.redCharcoalAccess(username), true);
-        }
+        const accessKey = coinQueryKeys.themeAccess(
+          username,
+          SHOP_THEME_ITEMS[purchasedItem.theme],
+        );
+        void queryClient.cancelQueries({ queryKey: accessKey, exact: true });
+        queryClient.setQueryData(accessKey, true);
         setTheme(purchasedItem.theme);
       }
       setPurchaseToast(
-        isShopTextureKey(variables.itemKey) && data.status === "fulfilled"
-          ? `${SHOP_TEXTURE_LABELS[variables.itemKey]} is available in Theme settings`
+        isShopTextureKey(variables) && data.status === "fulfilled"
+          ? `${SHOP_TEXTURE_LABELS[variables]} is available in Theme settings`
           : `${purchasedItem?.name ?? "Purchase"} confirmed`,
       );
       if (purchaseToastTimeoutRef.current !== null) {
@@ -318,17 +308,19 @@ export const ShopPage = () => {
       })
       .map((purchase) => purchase.itemKey),
   );
-  if (isAuthenticated && hasComplimentarySiteThemes(user?.username)) {
-    unavailableItemKeys.add("theme_red_charcoal");
-  }
   const busy = daily.isPending || redeem.isPending;
+  const canBuy = (item: (typeof shopItems)[number]) =>
+    !unavailableItemKeys.has(item.key) &&
+    !(item.theme && hasIncludedThemes) &&
+    !shopClosed &&
+    balance >= item.cost &&
+    !busy;
   const errorValue = summary.error ?? daily.error ?? redeem.error;
   const error = getErrorMessage(errorValue, "");
 
   const redeemItem = (item: (typeof shopItems)[number]) => {
-    if (unavailableItemKeys.has(item.key) || shopClosed || balance < item.cost || busy) return;
+    if (!canBuy(item)) return;
     redeem.reset();
-    setRequestedUsername("");
     setSelectedReward(item);
   };
 
@@ -338,23 +330,7 @@ export const ShopPage = () => {
 
   const confirmRedemption = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (
-      shopClosed ||
-      !selectedReward ||
-      unavailableItemKeys.has(selectedReward.key) ||
-      balance < selectedReward.cost ||
-      busy
-    ) {
-      return;
-    }
-    const requested = requestedUsername.trim();
-    if (selectedReward.key === "username_change" && !/^[A-Za-z0-9_-]{3,30}$/.test(requested)) {
-      return;
-    }
-    redeem.mutate({
-      itemKey: selectedReward.key,
-      ...(selectedReward.key === "username_change" ? { requestedUsername: requested } : {}),
-    });
+    if (selectedReward && canBuy(selectedReward)) redeem.mutate(selectedReward.key);
   };
 
   useEffect(() => {
@@ -428,25 +404,6 @@ export const ShopPage = () => {
             <img src={appAssetPath(selectedReward.priceImage)} alt="" aria-hidden="true" />
             <div className="redeemDialogCopy">
               <h2 id="redeem-dialog-title">Buy {selectedReward.name}?</h2>
-              {selectedReward.key === "username_change" ? (
-                <label className="usernameChangeField">
-                  Requested username
-                  <input
-                    type="text"
-                    required
-                    minLength={3}
-                    maxLength={30}
-                    pattern="[A-Za-z0-9_-]+"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={requestedUsername}
-                    onChange={(event) => setRequestedUsername(event.target.value)}
-                  />
-                  <small>
-                    Letters, numbers, underscores, and hyphens. An admin will review it.
-                  </small>
-                </label>
-              ) : null}
               {redeem.error ? (
                 <p className="redeemDialogError" role="alert">
                   {getErrorMessage(redeem.error, "Unable to complete this purchase.")}
@@ -595,18 +552,15 @@ export const ShopPage = () => {
                     </div>
                     <div className="shopItemCopy">
                       <h3>{item.name}</h3>
-                      {item.description ? <p>{item.description}</p> : null}
                     </div>
-                    <button
-                      type="button"
-                      disabled={shopClosed || balance < item.cost || busy}
-                      onClick={() => redeemItem(item)}
-                    >
-                      {shopClosed
-                        ? "Closed"
-                        : redeem.isPending && redeem.variables?.itemKey === item.key
-                          ? "Buying…"
-                          : "Buy"}
+                    <button type="button" disabled={!canBuy(item)} onClick={() => redeemItem(item)}>
+                      {item.theme && hasIncludedThemes
+                        ? "Included"
+                        : shopClosed
+                          ? "Closed"
+                          : redeem.isPending && redeem.variables === item.key
+                            ? "Buying…"
+                            : "Buy"}
                     </button>
                   </article>
                 ))}

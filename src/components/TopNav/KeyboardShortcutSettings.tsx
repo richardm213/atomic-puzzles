@@ -15,7 +15,10 @@ import {
 export const KeyboardShortcutSettings = ({ onBack }: { onBack: () => void }) => {
   const { keyboardShortcuts, setKeyboardShortcuts } = useAppSettings();
   const [recording, setRecording] = useState<KeyboardShortcutAction | null>(null);
-  const [error, setError] = useState("");
+  const [conflictingBinding, setConflictingBinding] = useState<{
+    action: KeyboardShortcutAction;
+    usedBy: KeyboardShortcutAction;
+  } | null>(null);
   const conflict = (action: KeyboardShortcutAction, keys: string[]) =>
     keyboardShortcutActions.find(
       (other) =>
@@ -36,7 +39,7 @@ export const KeyboardShortcutSettings = ({ onBack }: { onBack: () => void }) => 
         </button>
         <span>Keyboard shortcuts</span>
       </div>
-      <div className="navSettingsSection navSettingsStack">
+      <div className="navShortcutPreferences">
         <label className="navSettingsCheckbox">
           <span>Enable keyboard shortcuts</span>
           <input
@@ -47,47 +50,41 @@ export const KeyboardShortcutSettings = ({ onBack }: { onBack: () => void }) => 
             }
           />
         </label>
+        <p className="navShortcutInstructions">Select a shortcut and press the new keys.</p>
       </div>
-      <p className="navShortcutInstructions">Select a binding and press the new keys.</p>
-      {error ? (
-        <p className="navShortcutError" role="alert">
-          {error}
-        </p>
-      ) : null}
       {[
         ...new Set(
           keyboardShortcutActions.map((action) => keyboardShortcutDefinitions[action].section),
         ),
       ].map((section) => (
-        <section
-          className="navSettingsSection navShortcutSection"
-          key={section}
-          aria-label={section}
-        >
-          <h3 className="navSettingsLabel">{section}</h3>
+        <section className="navShortcutSection" key={section} aria-label={section}>
+          <h3 className="navSettingsGroupTitle">{section}</h3>
           {keyboardShortcutActions
             .filter((action) => keyboardShortcutDefinitions[action].section === section)
             .map((action) => {
               const definition = keyboardShortcutDefinitions[action];
               const binding = keyboardShortcuts.bindings[action];
+              const formattedBinding = binding.keys.map(formatKeyboardBinding).join(" / ");
+              const usedBy =
+                conflictingBinding?.action === action ? conflictingBinding.usedBy : undefined;
+              const errorId = usedBy ? `shortcut-conflict-${action}` : undefined;
               return (
                 <div className="navShortcutRow" key={action}>
                   <label className="navShortcutEnabled">
                     <input
                       type="checkbox"
                       aria-label={`Enable ${definition.label}`}
+                      aria-describedby={errorId}
                       checked={binding.enabled}
                       onChange={(event) => {
                         const other = event.target.checked
                           ? conflict(action, binding.keys)
                           : undefined;
                         if (other) {
-                          setError(
-                            `Already used for ${keyboardShortcutDefinitions[other].label.toLowerCase()}.`,
-                          );
+                          setConflictingBinding({ action, usedBy: other });
                           return;
                         }
-                        setError("");
+                        setConflictingBinding(null);
                         setKeyboardShortcuts((current) => ({
                           ...current,
                           bindings: {
@@ -105,15 +102,13 @@ export const KeyboardShortcutSettings = ({ onBack }: { onBack: () => void }) => 
                   <input
                     className="navShortcutBinding"
                     aria-label={`${definition.label} shortcut`}
+                    aria-describedby={errorId}
                     readOnly
-                    value={
-                      recording === action
-                        ? "Press keys…"
-                        : binding.keys.map(formatKeyboardBinding).join(" / ")
-                    }
+                    title={formattedBinding}
+                    value={recording === action ? "Press keys…" : formattedBinding}
                     onFocus={() => {
                       setRecording(action);
-                      setError("");
+                      setConflictingBinding(null);
                     }}
                     onBlur={() => setRecording(null)}
                     onKeyDown={(event) => {
@@ -128,12 +123,10 @@ export const KeyboardShortcutSettings = ({ onBack }: { onBack: () => void }) => 
                       if (!key) return;
                       const other = binding.enabled ? conflict(action, [key]) : undefined;
                       if (other) {
-                        setError(
-                          `Already used for ${keyboardShortcutDefinitions[other].label.toLowerCase()}.`,
-                        );
+                        setConflictingBinding({ action, usedBy: other });
                         return;
                       }
-                      setError("");
+                      setConflictingBinding(null);
                       setKeyboardShortcuts((current) => ({
                         ...current,
                         bindings: {
@@ -144,24 +137,27 @@ export const KeyboardShortcutSettings = ({ onBack }: { onBack: () => void }) => 
                       event.currentTarget.blur();
                     }}
                   />
+                  {usedBy ? (
+                    <p className="navShortcutError" id={errorId} role="alert">
+                      Already used for {keyboardShortcutDefinitions[usedBy].label.toLowerCase()}.
+                    </p>
+                  ) : null}
                 </div>
               );
             })}
         </section>
       ))}
-      <div className="navSettingsSection">
-        <button
-          type="button"
-          className="navSecondaryButton"
-          onClick={() => {
-            setKeyboardShortcuts(DEFAULT_KEYBOARD_SHORTCUTS);
-            setRecording(null);
-            setError("");
-          }}
-        >
-          Reset shortcuts to defaults
-        </button>
-      </div>
+      <button
+        type="button"
+        className="navSecondaryButton"
+        onClick={() => {
+          setKeyboardShortcuts(DEFAULT_KEYBOARD_SHORTCUTS);
+          setRecording(null);
+          setConflictingBinding(null);
+        }}
+      >
+        Reset shortcuts to defaults
+      </button>
     </div>
   );
 };

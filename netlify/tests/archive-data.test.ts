@@ -436,7 +436,7 @@ describe("archive-data function", () => {
 
     expect(response.statusCode).toBe(200);
     expect(mocks.execute.mock.calls[1]?.[0]).toMatchObject({
-      args: ["%alice%", "%alice%", "alice", "alice%", 8],
+      args: ["%alice%", "%alice%", "alice", "alice", "alice%", "alice%", 8],
       sql: expect.stringContaining("where p.id in"),
     });
   });
@@ -533,9 +533,9 @@ describe("archive-data function", () => {
     },
   );
 
-  it("serves leaderboard history from the archive table", async () => {
+  it("serves Ultra leaderboard history with the monthly games requirement", async () => {
     mocks.execute.mockResolvedValueOnce({
-      rows: [{ username: "alice", month: "2026-08-01", rank: 1, tc: "blitz" }],
+      rows: [{ username: "alice", month: "2026-08-01", rank: 1, tc: "ultrabullet" }],
     });
     const { handler } = await import("../functions/archive-data");
     const response = await handler({
@@ -543,7 +543,7 @@ describe("archive-data function", () => {
       queryStringParameters: {
         resource: "leaderboard",
         month: "2026-08-01",
-        mode: "blitz",
+        mode: "ultrabullet",
       },
     });
 
@@ -551,12 +551,13 @@ describe("archive-data function", () => {
     expect(mocks.execute).toHaveBeenCalledWith(
       expect.objectContaining({
         sql: expect.stringContaining("from lb l"),
-        args: ["2026-08-01", 2, 10_000],
+        args: ["2026-08-01", 6, 10_000],
       }),
     );
     expect(mocks.execute.mock.calls[0]![0].sql).toContain("l.rank>0");
+    expect(mocks.execute.mock.calls[0]![0].sql).toContain("l.mode<>6 or l.games>=25");
     expect(JSON.parse(response.body)).toEqual([
-      { username: "alice", month: "2026-08-01", rank: 1, tc: "blitz" },
+      { username: "alice", month: "2026-08-01", rank: 1, tc: "ultrabullet" },
     ]);
   });
 

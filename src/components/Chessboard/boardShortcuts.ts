@@ -27,6 +27,9 @@ const analysisLineKeys: Partial<Record<string, BoardShortcutCommand>> = {
 const interactiveSelector =
   "a, button, summary, [role='button'], [role='menuitem'], [role='option'], [role='tab']";
 
+const isUnmodified = (event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "altKey" | "shiftKey">) =>
+  !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+
 export const shortcutIndexFromKeyboardEvent = (
   event: Pick<KeyboardEvent, "key" | "code"> &
     Partial<Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">>,
@@ -49,42 +52,41 @@ export const isTextEntryTarget = (target: EventTarget | null): boolean =>
     target.contentEditable === "true",
   );
 
+const canCaptureTarget = (target: EventTarget | null, captureInteractive: boolean): boolean =>
+  !(target instanceof Element) ||
+  (!isTextEntryTarget(target) &&
+    !target.closest(
+      "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='slider'], [role='dialog'], dialog",
+    ) &&
+    (captureInteractive || !target.closest(interactiveSelector)));
+
 export const boardShortcutCommand = (
   event: Pick<KeyboardEvent, "key" | "target" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
   captureInteractive = false,
   settings: KeyboardShortcutSettings = DEFAULT_KEYBOARD_SHORTCUTS,
   analysisLineNavigation = false,
 ): BoardShortcutCommand | null => {
+  if (!canCaptureTarget(event.target, captureInteractive)) return null;
   const action = keyboardShortcutAction(event, settings);
   const lineCommand =
-    analysisLineNavigation &&
-    settings.enabled &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.shiftKey
+    analysisLineNavigation && settings.enabled && isUnmodified(event)
       ? analysisLineKeys[event.key]
       : undefined;
-  const command = lineCommand ?? (action ? (commandByAction[action] ?? null) : null);
-  if (!(event.target instanceof Element)) return command;
-  if (
-    isTextEntryTarget(event.target) ||
-    event.target.closest(
-      "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='slider'], [role='dialog'], dialog",
-    )
-  )
-    return null;
-  if (!captureInteractive && event.target.closest(interactiveSelector)) return null;
-  return command;
+  return lineCommand ?? (action ? (commandByAction[action] ?? null) : null);
 };
 
 export const useBoardShortcuts = (
   onCommand: (command: BoardShortcutCommand) => boolean,
-  { disabled = false, captureInteractive = false, analysisLineNavigation = false } = {},
+  {
+    disabled = false,
+    captureInteractive = false,
+    analysisLineNavigation = false,
+    preventArrowScroll = !disabled,
+  } = {},
 ): void => {
   const settings = useKeyboardShortcutSettings();
   useEffect(() => {
-    if (disabled) return;
+    if (!settings.enabled || (disabled && !preventArrowScroll)) return;
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing) return;
@@ -93,17 +95,20 @@ export const useBoardShortcuts = (
         event.target.closest('[data-board-navigation="local"]')
       )
         return;
-      const command = boardShortcutCommand(
-        event,
-        captureInteractive,
-        settings,
-        analysisLineNavigation,
-      );
-      if (!command) return;
+      const command = disabled
+        ? null
+        : boardShortcutCommand(event, captureInteractive, settings, analysisLineNavigation);
+      const blocksArrowScroll =
+        preventArrowScroll &&
+        (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+        isUnmodified(event) &&
+        canCaptureTarget(event.target, captureInteractive);
 
       if (
-        onCommand(command) ||
-        (analysisLineNavigation && (command === "start" || command === "end"))
+        (command &&
+          (onCommand(command) ||
+            (analysisLineNavigation && (command === "start" || command === "end")))) ||
+        blocksArrowScroll
       ) {
         event.preventDefault();
       }
@@ -111,5 +116,12 @@ export const useBoardShortcuts = (
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [analysisLineNavigation, captureInteractive, disabled, onCommand, settings]);
+  }, [
+    analysisLineNavigation,
+    captureInteractive,
+    disabled,
+    onCommand,
+    preventArrowScroll,
+    settings,
+  ]);
 };

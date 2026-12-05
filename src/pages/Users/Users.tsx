@@ -1,10 +1,10 @@
 import "./Users.css";
 
-import { faChevronDown, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+import { faChevronDown, faShieldHalved } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { z } from "zod";
 
 import { DataTable } from "../../components/DataTable/DataTable";
@@ -13,12 +13,12 @@ import { InlineState } from "../../components/InlineState/InlineState";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
-import { atomic960Enabled, isMode, type Mode } from "../../constants/matches";
+import { modeLabels } from "../../constants/matches";
 import { usePersistedState } from "../../hooks/usePersistedState";
 import { useTableSort } from "../../hooks/useTableSort";
 import type { PlayerDirectoryRow, PlayerRatingRow } from "../../lib/archive/ratings";
-import type { AliasLookup } from "../../lib/users/aliasesLookup";
-import { aliasesLookupQueryOptions } from "../../lib/users/aliasQueries";
+import { type AliasLookup, buildAliasesLookup } from "../../lib/users/aliasesLookup";
+import { aliasRowsQueryOptions } from "../../lib/users/aliasQueries";
 import { userRatingsQueryOptions } from "../../lib/users/userQueries";
 import { getErrorMessage } from "../../utils/errors";
 import { getOpeningDisplayLabel, normalizeOpeningKey } from "../../utils/openings";
@@ -31,7 +31,8 @@ const ratingDisplayModeSchema = z.enum(ratingDisplayOptions);
 
 type RatingCell = { display: string | number; sortValue: number | null };
 type RatingCells = { current: RatingCell; peak: RatingCell };
-type UserRatingMode = Exclude<Mode, "wolfrandom">;
+const userRatingModes = ["blitz", "bullet", "hyperbullet"] as const;
+type UserRatingMode = (typeof userRatingModes)[number];
 
 type UserRow = {
   username: string;
@@ -40,8 +41,6 @@ type UserRow = {
   blitz: RatingCells;
   bullet: RatingCells;
   hyperbullet: RatingCells;
-  rapid: RatingCells;
-  atomic960: RatingCells;
   aliasCount: number;
   aliases: string[];
   openings: string[];
@@ -49,25 +48,23 @@ type UserRow = {
 
 type UserSortKey = "username" | "openings" | "aliasCount" | UserRatingMode;
 
-const isUserRatingMode = (mode: Mode): mode is UserRatingMode => mode !== "wolfrandom";
+const isUserRatingMode = (mode: string): mode is UserRatingMode =>
+  userRatingModes.some((candidate) => candidate === mode);
 
-const getUserColumns = (
-  ratingDisplayMode: RatingDisplayMode,
-): Array<{ key: UserSortKey; label: string }> => {
-  const ratingLabel = ratingDisplayMode === "peak" ? "Peak" : "Rating";
-  return [
-    { key: "username", label: "Username" },
-    { key: "blitz", label: `Blitz ${ratingLabel}` },
-    { key: "bullet", label: `Bullet ${ratingLabel}` },
-    { key: "hyperbullet", label: `Hyper ${ratingLabel}` },
-    { key: "rapid", label: `Rapid ${ratingLabel}` },
-    ...(atomic960Enabled ? [{ key: "atomic960" as const, label: `Atomic960 ${ratingLabel}` }] : []),
-    { key: "openings", label: "Openings" },
-    { key: "aliasCount", label: "Number of Aliases" },
-  ];
+const userColumns: { key: UserSortKey; label: string }[] = [
+  { key: "username", label: "Player" },
+  ...userRatingModes.map((key) => ({ key, label: modeLabels[key] })),
+  { key: "openings", label: "Openings" },
+  { key: "aliasCount", label: "Aliases" },
+];
+
+const emptyRatingCells: RatingCells = {
+  current: { display: "?", sortValue: null },
+  peak: { display: "?", sortValue: null },
 };
 
 const roundToTenth = (value: unknown): number | null => {
+  if (value === null || value === undefined) return null;
   const numeric = Number(value);
   return Number.isFinite(numeric) ? Math.round(numeric * 10) / 10 : null;
 };
@@ -88,10 +85,10 @@ const normalizeRatingCell = (
   };
 };
 
-const normalizeRatingCells = (row: PlayerRatingRow): RatingCells => {
+const normalizeRatingCells = (row: PlayerRatingRow, showEstimate: boolean): RatingCells => {
   const rd = Number(row?.rd);
   return {
-    current: normalizeRatingCell(row?.rating, rd, true),
+    current: normalizeRatingCell(row?.rating, rd, !showEstimate),
     peak: normalizeRatingCell(row?.peak, rd, false),
   };
 };
@@ -114,44 +111,40 @@ const compareNullableNumbers = (
 export const buildUserRows = (
   ratingRows: PlayerRatingRow[],
   aliasesLookup: AliasLookup,
+  bannedAccounts?: ReadonlyMap<string, string[]>,
 ): UserRow[] => {
   const rowsByUsername = new Map<string, UserRow>();
-
-  (Array.isArray(ratingRows) ? ratingRows : []).forEach((row) => {
-    const username = String(row?.username ?? "").trim();
-    const mode = String(row?.tc ?? "").toLowerCase();
-    if (!username || !isMode(mode)) return;
+  const emptyRow = (username: string): UserRow => {
     const aliasEntry = aliasesLookup.get(username);
-    const isEstimated = Boolean(aliasEntry?.banned || aliasEntry?.bot);
-
-    const emptyRatingCells: RatingCells = {
-      current: { display: "?", sortValue: null },
-      peak: { display: "?", sortValue: null },
-    };
-
-    const existing: UserRow = rowsByUsername.get(username) ?? {
+    const aliases = bannedAccounts?.get(username) ?? aliasEntry?.aliases ?? [];
+    return {
       username,
       banned: Boolean(aliasEntry?.banned),
       bot: Boolean(aliasEntry?.bot),
       blitz: emptyRatingCells,
       bullet: emptyRatingCells,
       hyperbullet: emptyRatingCells,
-      rapid: emptyRatingCells,
-      atomic960: emptyRatingCells,
-      aliasCount: aliasesLookup.get(username)?.aliases?.length ?? 0,
-      aliases: aliasesLookup.get(username)?.aliases ?? [],
-      openings: aliasesLookup.get(username)?.openings ?? [],
+      aliasCount: aliases.length,
+      aliases,
+      openings: aliasEntry?.openings ?? [],
     };
+  };
 
-    existing.banned = Boolean(aliasEntry?.banned);
-    existing.bot = Boolean(aliasEntry?.bot);
-    if (isUserRatingMode(mode)) {
-      existing[mode] = isEstimated ? emptyRatingCells : normalizeRatingCells(row);
+  ratingRows.forEach((row) => {
+    const username = String(row?.username ?? "").trim();
+    const mode = String(row?.tc ?? "").toLowerCase();
+    if (!username || !isUserRatingMode(mode) || (bannedAccounts && !bannedAccounts.has(username))) {
+      return;
     }
-    existing.aliasCount = aliasesLookup.get(username)?.aliases?.length ?? existing.aliasCount ?? 0;
-    existing.aliases = aliasesLookup.get(username)?.aliases ?? existing.aliases ?? [];
-    existing.openings = aliasesLookup.get(username)?.openings ?? existing.openings ?? [];
+    const existing = rowsByUsername.get(username) ?? emptyRow(username);
+    existing[mode] =
+      !bannedAccounts && (existing.banned || existing.bot)
+        ? emptyRatingCells
+        : normalizeRatingCells(row, Boolean(bannedAccounts));
     rowsByUsername.set(username, existing);
+  });
+  bannedAccounts?.forEach((_aliases, username) => {
+    if (!rowsByUsername.has(username)) rowsByUsername.set(username, emptyRow(username));
   });
 
   return [...rowsByUsername.values()];
@@ -159,12 +152,12 @@ export const buildUserRows = (
 
 export const expandPlayerDirectoryRows = (rows: PlayerDirectoryRow[]): PlayerRatingRow[] =>
   rows.flatMap((row) =>
-    (["blitz", "bullet", "hyperbullet", "rapid", "atomic960"] as const).map((mode) => ({
+    userRatingModes.map((mode) => ({
       username: row.username,
       tc: mode,
-      rating: row[`${mode}_rating`],
-      peak: row[`${mode}_peak`],
-      rd: row[`${mode}_rd`],
+      rating: row[`${mode}_rating`] ?? null,
+      peak: row[`${mode}_peak`] ?? null,
+      rd: row[`${mode}_rd`] ?? null,
       peak_date: null,
       games: null,
       rank: null,
@@ -172,8 +165,8 @@ export const expandPlayerDirectoryRows = (rows: PlayerDirectoryRow[]): PlayerRat
     })),
   );
 
-const UsersTablePage = () => {
-  const { changeSort, sortDirection, sortKey } = useTableSort<UserSortKey>({
+const UsersTablePage = ({ bannedOnly = false }: { bannedOnly?: boolean }) => {
+  const { changeSort, sortDirection, sortKey, toggleDirection } = useTableSort<UserSortKey>({
     initialKey: "blitz",
     getDefaultDirection: (key) => (key === "username" ? "asc" : "desc"),
   });
@@ -183,16 +176,28 @@ const UsersTablePage = () => {
     "current",
   );
   const [activeOpeningFilter, setActiveOpeningFilter] = useState("");
+  const [expandedAliases, setExpandedAliases] = useState("");
   const ratingsQuery = useQuery(userRatingsQueryOptions());
-  const aliasesQuery = useQuery(aliasesLookupQueryOptions());
-  const rows = useMemo(
-    () =>
-      buildUserRows(
-        expandPlayerDirectoryRows(ratingsQuery.data ?? []),
-        aliasesQuery.data ?? new Map(),
-      ),
-    [aliasesQuery.data, ratingsQuery.data],
-  );
+  const aliasesQuery = useQuery(aliasRowsQueryOptions());
+  const rows = useMemo(() => {
+    const identities = aliasesQuery.data ?? [];
+    const bannedAccounts = bannedOnly ? new Map<string, string[]>() : undefined;
+    if (bannedAccounts) {
+      for (const { username, accounts } of identities) {
+        const bannedAliases = [
+          ...new Set(
+            accounts.filter(({ banned }) => banned).map(({ alias }) => alias.toLowerCase()),
+          ),
+        ];
+        if (bannedAliases.length) bannedAccounts.set(username, bannedAliases);
+      }
+    }
+    return buildUserRows(
+      expandPlayerDirectoryRows(ratingsQuery.data ?? []),
+      buildAliasesLookup(identities),
+      bannedAccounts,
+    );
+  }, [aliasesQuery.data, ratingsQuery.data, bannedOnly]);
   const loading = ratingsQuery.isPending || aliasesQuery.isPending;
   const queryError = ratingsQuery.error ?? aliasesQuery.error;
   const error = queryError ? getErrorMessage(queryError, "Failed to load users.") : "";
@@ -246,80 +251,121 @@ const UsersTablePage = () => {
     });
   }, [filteredRows, ratingDisplayMode, sortDirection, sortKey]);
 
-  const userColumns = useMemo(() => getUserColumns(ratingDisplayMode), [ratingDisplayMode]);
-
   if (loading && rows.length === 0) return <RouteLoadingFallback />;
 
   return (
     <div className="rankingsPage">
       <Seo
-        title="Players"
-        description="Browse atomic player ratings, peaks, openings, and linked account aliases."
-        path="/users"
+        title={bannedOnly ? "Banned Accounts" : "Players"}
+        description={
+          bannedOnly
+            ? "Browse banned atomic accounts and their estimated ratings."
+            : "Browse atomic player ratings, peaks, openings, and linked account aliases."
+        }
+        path={bannedOnly ? "/users/banned" : "/users"}
       />
-      <div className="panel rankingsPanel usersPanel">
-        <h1>Player Directory</h1>
+      <div className="panel rankingsPanel usersPanel usersDirectoryPanel">
+        <header className="usersHeader">
+          <h1>{bannedOnly ? "Banned Accounts" : "Player Directory"}</h1>
+          <nav className="usersPageLinks" aria-label="Related player pages">
+            <Link className="rankingsMetaLink" to="/rankings">
+              Rankings
+            </Link>
+            <Link className="rankingsMetaLink" to={bannedOnly ? "/users" : "/users/banned"}>
+              {bannedOnly ? "Player directory" : "Banned users"}
+            </Link>
+          </nav>
+        </header>
 
         {error ? <InlineState kind="error">{error}</InlineState> : null}
+        {bannedOnly ? (
+          <InlineState className="usersBanNotice">
+            <FontAwesomeIcon icon={faShieldHalved} aria-hidden="true" />
+            <span>
+              Banned accounts are excluded from the rankings. Ratings shown here are estimates.
+            </span>
+          </InlineState>
+        ) : null}
 
-        <div className="rankingsMeta usersMeta">
-          <span>
-            {loading
-              ? "Loading players..."
-              : activeOpeningFilter
-                ? `${filteredRows.length} of ${rows.length} players`
-                : `${rows.length} players`}
-          </span>
-          <span className="rankedCount">
-            <Link className="rankingsMetaLink" to="/users/banned">
-              Banned user list
-            </Link>
-            <Link className="rankingsMetaLink" to="/rankings">
-              Back to rankings
-            </Link>
-          </span>
-        </div>
+        <div className="usersToolbar">
+          <div className="usersRatingControl">
+            <span id="users-rating-label">{bannedOnly ? "Estimated ratings" : "Ratings"}</span>
+            <div
+              className="usersDisplayModeGroup"
+              role="group"
+              aria-labelledby="users-rating-label"
+            >
+              {ratingDisplayOptions.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={ratingDisplayMode === option}
+                  onClick={() => setRatingDisplayMode(option)}
+                >
+                  {option === "peak" ? "Peak" : "Current"}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <div className="usersToolbar" aria-label="User list rating display mode">
-          <span className="usersToolbarLabel">Ratings shown as</span>
-          <div
-            className="usersDisplayModeGroup"
-            role="group"
-            aria-label="Choose current or peak ratings"
-          >
-            {ratingDisplayOptions.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={`usersDisplayModeButton${
-                  ratingDisplayMode === option ? " usersDisplayModeButtonActive" : ""
-                }`}
-                aria-pressed={ratingDisplayMode === option}
-                onClick={() => setRatingDisplayMode(option)}
-              >
-                {option === "peak" ? "Peak" : "Current"}
-              </button>
-            ))}
+          <div className="usersSortControl">
+            <label htmlFor="users-sort">Sort by</label>
+            <select
+              id="users-sort"
+              value={sortKey}
+              onChange={(event) => {
+                const key = userColumns.find((column) => column.key === event.target.value)?.key;
+                if (key) changeSort(key);
+              }}
+            >
+              {userColumns.map(({ key, label }) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={toggleDirection}
+              aria-label={sortDirection === "asc" ? "Sort descending" : "Sort ascending"}
+            >
+              {sortDirection === "asc" ? "↑" : "↓"}
+            </button>
           </div>
         </div>
 
-        <div className="usersHelpCallout">
-          <span className="usersHelpLabel">Don&apos;t see yourself here?</span>
-          <span className="usersHelpTooltip">
-            <button
-              type="button"
-              className="usersHelpButton"
-              aria-label="How to get added to the rating system"
-            >
-              <FontAwesomeIcon icon={faCircleInfo} aria-hidden="true" />
-            </button>
-            <span className="usersHelpTooltipBubble" role="tooltip">
-              Message <strong>seaside_tiramisu</strong> on Lichess to be added to the rating system.
-              Your account should be at least six months old, unless you are genuinely new to
-              atomic. If you are using a newer account but have played before, send your old
-              accounts along with the new one.
+        <div className="usersMeta">
+          <div className="usersResultCount">
+            <span aria-live="polite">
+              {loading
+                ? "Loading players…"
+                : activeOpeningFilter
+                  ? `${filteredRows.length} of ${rows.length} players`
+                  : `${rows.length} players`}
             </span>
-          </span>
+            {activeOpeningFilter ? (
+              <button
+                className="atomicOpeningTag"
+                type="button"
+                onClick={() => setActiveOpeningFilter("")}
+                aria-label={`Clear ${getOpeningDisplayLabel(activeOpeningFilter)} filter`}
+                aria-pressed="true"
+              >
+                {getOpeningDisplayLabel(activeOpeningFilter)} <span aria-hidden="true">×</span>
+              </button>
+            ) : null}
+          </div>
+          {!bannedOnly ? (
+            <details className="usersHelp">
+              <summary>Don&apos;t see yourself here?</summary>
+              <p>
+                Message <strong>seaside_tiramisu</strong> on Lichess to be added to the rating
+                system. Your account should be at least six months old, unless you are genuinely new
+                to atomic. If you are using a newer account but have played before, send your old
+                accounts along with the new one.
+              </p>
+            </details>
+          ) : null}
         </div>
 
         {!error && !loading && rows.length === 0 ? (
@@ -332,104 +378,120 @@ const UsersTablePage = () => {
           </InlineState>
         ) : null}
 
-        {!error && !loading && rows.length > 0 && filteredRows.length > 0 ? (
-          <DataTable wrapperClassName="rankingsTableWrap" className="rankingsTable usersTable">
+        {!error && !loading && filteredRows.length > 0 ? (
+          <DataTable
+            wrapperClassName="usersTableWrap"
+            className="usersTable"
+            role="table"
+            aria-label={
+              ratingDisplayMode === "peak"
+                ? "Player directory peak ratings"
+                : "Player directory current ratings"
+            }
+          >
             <colgroup>
-              <col className="usersNameColumn" />
-              <col className="usersRatingColumn" />
-              <col className="usersRatingColumn" />
-              <col className="usersRatingColumn" />
-              <col className="usersRatingColumn" />
-              {atomic960Enabled ? <col className="usersRatingColumn" /> : null}
-              <col className="usersOpeningsColumn" />
-              <col className="usersAliasesColumn" />
+              {userColumns.map(({ key }) => (
+                <col
+                  key={key}
+                  className={isUserRatingMode(key) ? "usersRatingColumn" : `usersColumn-${key}`}
+                />
+              ))}
             </colgroup>
             <thead>
               <tr>
-                {userColumns.map((column) => (
+                {userColumns.map(({ key, label }) => (
                   <SortableTableHeader
-                    key={column.key}
-                    active={sortKey === column.key}
+                    key={key}
+                    active={sortKey === key}
                     direction={sortDirection}
-                    label={column.label}
-                    onSort={() => changeSort(column.key)}
+                    label={label}
+                    onSort={() => changeSort(key)}
                   />
                 ))}
               </tr>
             </thead>
             <tbody>
-              {sortedRows.map((row) => (
-                <tr key={row.username}>
-                  <td>
-                    <PlayerLink className="rankingLink" username={row.username}>
-                      {row.username}
-                    </PlayerLink>
-                    {row.banned ? (
-                      <span className="usersClassificationTag usersClassificationTagCheater">
-                        CHEATER
-                      </span>
+              {sortedRows.map((row) => {
+                const aliasesOpen = expandedAliases === row.username;
+                return (
+                  <Fragment key={row.username}>
+                    <tr role="row" className="usersPlayerRow">
+                      <th scope="row" className="usersPlayerCell">
+                        <PlayerLink className="rankingLink" username={row.username}>
+                          {row.username}
+                        </PlayerLink>
+                        {row.banned ? (
+                          <span className="usersClassificationTag usersClassificationTagCheater">
+                            Cheater
+                          </span>
+                        ) : null}
+                        {row.bot ? <span className="usersClassificationTag">Bot</span> : null}
+                      </th>
+                      {userRatingModes.map((mode) => (
+                        <td className="usersRatingCell" key={mode}>
+                          <span className="usersCompactLabel">{modeLabels[mode]}</span>
+                          {row[mode][ratingDisplayMode].display}
+                        </td>
+                      ))}
+                      <td className="usersOpeningsCell">
+                        <span className="usersCompactLabel">Openings</span>
+                        {row.openings.length > 0 ? (
+                          <div className="usersOpeningTags">
+                            {row.openings.map((opening) => {
+                              const openingKey = normalizeOpeningKey(opening);
+                              return (
+                                <button
+                                  type="button"
+                                  key={openingKey}
+                                  className="atomicOpeningTag"
+                                  aria-pressed={activeOpeningFilter === openingKey}
+                                  onClick={() =>
+                                    setActiveOpeningFilter((current) =>
+                                      current === openingKey ? "" : openingKey,
+                                    )
+                                  }
+                                >
+                                  {getOpeningDisplayLabel(opening)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span className="usersMissing">—</span>
+                        )}
+                      </td>
+                      <td className="usersAliasCell">
+                        <span className="usersCompactLabel">Aliases</span>
+                        {row.aliasCount > 0 ? (
+                          <button
+                            type="button"
+                            className="usersAliasToggle"
+                            aria-label={`Aliases for ${row.username}, ${row.aliasCount}`}
+                            aria-expanded={aliasesOpen}
+                            onClick={() => setExpandedAliases(aliasesOpen ? "" : row.username)}
+                          >
+                            {row.aliasCount}
+                            <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <span className="usersMissing">0</span>
+                        )}
+                      </td>
+                    </tr>
+                    {aliasesOpen ? (
+                      <tr role="row" className="usersAliasRow">
+                        <td colSpan={userColumns.length}>
+                          <ul className="usersAliasList" aria-label={`Aliases for ${row.username}`}>
+                            {row.aliases.map((alias) => (
+                              <li key={alias}>{alias.toLowerCase()}</li>
+                            ))}
+                          </ul>
+                        </td>
+                      </tr>
                     ) : null}
-                    {row.bot ? <span className="usersClassificationTag">BOT</span> : null}
-                  </td>
-                  <td>{row.blitz[ratingDisplayMode].display}</td>
-                  <td>{row.bullet[ratingDisplayMode].display}</td>
-                  <td>{row.hyperbullet[ratingDisplayMode].display}</td>
-                  <td>{row.rapid[ratingDisplayMode].display}</td>
-                  {atomic960Enabled ? <td>{row.atomic960[ratingDisplayMode].display}</td> : null}
-                  <td>
-                    {row.openings.length > 0 ? (
-                      <div className="usersOpeningsCell">
-                        <div className="usersOpeningTags" aria-label={`${row.username} openings`}>
-                          {row.openings.map((opening) => {
-                            const openingKey = normalizeOpeningKey(opening);
-
-                            return (
-                              <button
-                                type="button"
-                                key={`${row.username}-${openingKey}`}
-                                className="atomicOpeningTag"
-                                aria-pressed={activeOpeningFilter === openingKey}
-                                onClick={() =>
-                                  setActiveOpeningFilter((current) =>
-                                    current === openingKey ? "" : openingKey,
-                                  )
-                                }
-                              >
-                                {getOpeningDisplayLabel(opening)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td>
-                    {row.aliasCount > 0 ? (
-                      <div className="usersAliasCell">
-                        <span
-                          className="usersAliasToggle"
-                          tabIndex={0}
-                          aria-controls={`user-aliases-${row.username}`}
-                        >
-                          <span>{row.aliasCount}</span>
-                          <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
-                        </span>
-                        <div id={`user-aliases-${row.username}`} className="usersAliasList">
-                          {row.aliases.map((alias) => (
-                            <span key={`${row.username}-${alias}`} className="usersAliasText">
-                              {alias.toLowerCase()}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      0
-                    )}
-                  </td>
-                </tr>
-              ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </DataTable>
         ) : null}
@@ -439,3 +501,4 @@ const UsersTablePage = () => {
 };
 
 export const UsersPage = () => <UsersTablePage />;
+export const BannedUsersPage = () => <UsersTablePage bannedOnly />;

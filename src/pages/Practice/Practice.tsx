@@ -229,7 +229,6 @@ export const PracticePage = () => {
     practicePanelRef,
     boardPanelRef,
     lowerClockRef,
-    true,
   );
   const {
     movePanelHeight,

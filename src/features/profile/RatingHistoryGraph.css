@@ -86,6 +86,9 @@
 .ratingSeries.hyperbullet {
   --series-color: var(--color-rating-graph-hyper);
 }
+.ratingSeries.ultrabullet {
+  --series-color: var(--color-rating-graph-ultra);
+}
 .ratingSeries.bullet {
   --series-color: var(--color-rating-graph-bullet);
 }

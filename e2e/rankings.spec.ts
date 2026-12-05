@@ -26,7 +26,7 @@ test("profile and rankings layouts stay stable when links preload other pages", 
       const path = new URL(response.url()).pathname;
       return path.startsWith(`/assets/${moduleName}-`) && path.endsWith(".js");
     });
-    await page.getByRole("button", { name: "Rankings", exact: true }).hover();
+    await page.getByRole("link", { name: "Rankings", exact: true }).hover();
     await page.getByRole("menuitem", { name: label, exact: true }).hover();
     await (await moduleResponse).finished();
     await waitForStylesheets();
@@ -117,6 +117,27 @@ test("Wolfrandom is available from July through September 2026", async ({ page }
   await expect(page.getByRole("combobox", { name: "Month", exact: true })).toHaveValue("Sep");
   await expect(page.getByRole("option", { name: "Wolfrandom", exact: true })).toHaveCount(1);
   await expect(page.getByRole("combobox", { name: "Mode", exact: true })).toHaveValue("wolfrandom");
+});
+
+test("monthly Ultrabullet rankings require at least 25 games", async ({ page }) => {
+  await page.route("**/api/archive-data?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("resource") !== "leaderboard" || params.get("month") !== "2026-09-01") {
+      return route.fallback();
+    }
+    return route.fulfill({
+      json: [
+        { username: "at-minimum", tc: "ultrabullet", rank: 1, rating: 1900, rd: 40, games: 25 },
+        { username: "below-minimum", tc: "ultrabullet", rank: 2, rating: 1800, rd: 40, games: 24 },
+      ],
+    });
+  });
+  await page.goto("/rankings?year=2026&month=Sep&mode=ultrabullet");
+  await expect(page.getByRole("combobox", { name: "Mode", exact: true })).toHaveValue(
+    "ultrabullet",
+  );
+  await expect(page.getByRole("cell", { name: "at-minimum", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "below-minimum", exact: true })).toHaveCount(0);
 });
 
 test("yearly rankings show a yearly result without a current RD column", async ({ page }) => {

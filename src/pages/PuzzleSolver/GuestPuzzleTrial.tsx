@@ -104,6 +104,8 @@ const GuestPuzzle = ({
               showSolution={false}
               opponentReplyDelayMs={PUZZLE_REPLY_DELAYS_MS[puzzleReplySpeed]}
               enableNavigationShortcuts={false}
+              captureNavigationShortcuts
+              preventArrowScroll
               disabled={solved}
               onAttemptResolved={({ puzzleCorrect }) => {
                 if (puzzleCorrect) onSolved();

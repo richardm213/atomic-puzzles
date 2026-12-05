@@ -21,6 +21,10 @@
   --color-profit-strip-text: #070c16;
   --color-warning: #facc15;
   --color-danger: #fca5a5;
+  --color-puzzle-feedback-correct: #289653;
+  --color-puzzle-feedback-incorrect: #d64040;
+  --color-puzzle-feedback-retry: var(--color-primary);
+  --color-puzzle-feedback-surface: #111827;
   --color-success-soft-text: var(--color-success);
   --color-pnl-profit: var(--color-success-soft-text);
   --color-pnl-loss: var(--color-payout-loss);
@@ -37,6 +41,7 @@
   --color-rating-graph-blitz: #ff5263;
   --color-rating-graph-bullet: #e879f9;
   --color-rating-graph-hyper: #6790ff;
+  --color-rating-graph-ultra: #b5d650;
   --color-rating-graph-rapid: #f0a33a;
   --color-rating-graph-atomic960: #22cda2;
   --color-calendar-monthly: #aa8cff;
@@ -113,6 +118,7 @@
   --color-rating-graph-blitz: #cf3042;
   --color-rating-graph-bullet: #a83bbd;
   --color-rating-graph-hyper: #2f5fd6;
+  --color-rating-graph-ultra: #597500;
   --color-rating-graph-rapid: #9a5b00;
   --color-rating-graph-atomic960: #087f68;
   --color-calendar-monthly: #6946bd;

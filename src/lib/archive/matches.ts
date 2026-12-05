@@ -1,4 +1,4 @@
-import { knownSourceKeys, type SourceFilters } from "../../constants/matches";
+import { knownSourceKeys, modeOptions, type SourceFilters } from "../../constants/matches";
 import type { PaginatedCollection, PaginationOptions } from "../../types/pagination";
 import { normalizeUsername } from "../../utils/playerNames";
 import { cachedRequest } from "../../utils/requestCache";
@@ -27,15 +27,6 @@ export type MatchFilters = {
 
 type MatchPageOptions = PaginationOptions;
 type MatchPageResult = PaginatedCollection<"rows", MatchRow>;
-
-const ARCHIVE_MATCH_MODES = new Set<ArchiveMode>([
-  "blitz",
-  "bullet",
-  "hyperbullet",
-  "wolfrandom",
-  "atomic960",
-  "rapid",
-]);
 
 const matchRowsCache = new Map<string, Promise<MatchPageResult>>();
 const MAX_MATCH_PAGE_SIZE = 200;
@@ -86,7 +77,7 @@ const fetchUncachedMatchRows = async (
   filters: MatchFilters,
   options: MatchPageOptions,
 ): Promise<MatchPageResult> => {
-  if (mode !== undefined && !ARCHIVE_MATCH_MODES.has(mode)) {
+  if (mode !== undefined && !modeOptions.includes(mode)) {
     throw new Error(`Unsupported match mode "${mode}"`);
   }
   const requestedSize = Math.floor(Number(options.pageSize));

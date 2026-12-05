@@ -40,21 +40,14 @@
 }
 
 .guestPuzzlePanel .puzzlePlayers {
+  --puzzle-castling-column: 100px;
   border-block-start: 1px solid var(--color-border);
   padding-block-start: var(--space-2);
-}
-
-.guestPuzzlePanel .puzzlePlayer.hasCastlingData.hasMaterialData {
-  grid-template-columns: 18px minmax(100px, max-content) minmax(0, 1fr);
 }
 
 .guestPuzzlePanel .materialDifferencePieces {
   min-width: 0;
   color: var(--color-muted);
-}
-
-.guestPuzzlePanel .materialDifferencePieces.isEmpty {
-  border-left-color: var(--color-border);
 }
 
 .guestPuzzleFeedback {
@@ -67,12 +60,10 @@
   position: absolute;
 }
 
-.guestPuzzleFeedback[data-result="solved"] {
-  color: var(--color-success);
-}
-
-.guestPuzzleFeedback[data-result="missed"] {
-  color: var(--color-danger);
+.guestPuzzleFeedback[data-result] {
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
 }
 
 .guestPuzzleNotice {
