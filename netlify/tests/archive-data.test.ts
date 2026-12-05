@@ -436,7 +436,7 @@ describe("archive-data function", () => {
 
     expect(response.statusCode).toBe(200);
     expect(mocks.execute.mock.calls[1]?.[0]).toMatchObject({
-      args: ["%alice%", "%alice%", "alice", "alice%", 8],
+      args: ["%alice%", "%alice%", "alice", "alice", "alice%", "alice%", 8],
       sql: expect.stringContaining("where p.id in"),
     });
   });

@@ -6,8 +6,10 @@ vi.mock("../archive/client", () => ({
   appendArchiveParam: (params: URLSearchParams, key: string, value: string) =>
     params.set(key, value),
   fetchArchiveJson: async (params: URLSearchParams) => {
+    const query = params.get("query");
     if (params.get("resource") === "usernames") {
-      return [{ username: params.get("query") === "needleal" ? "needlealt" : "needle960" }];
+      if (query === "needlealt") return [{ username: "needlealt" }, { username: "needlealtfan" }];
+      return [{ username: query === "needleal" ? "needlealt" : "needle960" }];
     }
     return [
       { username: "needleplayer", alias: "Needle960", count_games: "p" },
@@ -15,6 +17,13 @@ vi.mock("../archive/client", () => ({
       { username: "needleplayer", alias: "needleshared", count_games: "y" },
       { username: "needleplayer", alias: "needleside", count_games: "y" },
       { username: "needleplayer", alias: "needlealt", count_games: "y", banned: true },
+      ...(query === "needlealt"
+        ? [
+            { username: "needleplayer", alias: "needlealt2", count_games: "y" },
+            { username: "needleplayer", alias: "needlet", count_games: "y" },
+            { username: "needleplayer", alias: "aaa", count_games: "y" },
+          ]
+        : []),
     ];
   },
 }));
@@ -61,4 +70,22 @@ it("finds banned alternate accounts through their archive identity when enabled"
       accountUsername: null,
     }),
   ]);
+});
+
+it("expands a match with its main name and closest other aliases in the navigation results", async () => {
+  const results = await searchUsernameSuggestions("needlealt", 6, {
+    excludePyChessAliases: true,
+    includeBannedAliases: true,
+    includeRelatedAliases: true,
+  });
+
+  expect(results.map(({ matchedName }) => matchedName)).toEqual([
+    "needlealt",
+    "needleplayer",
+    "needlealt2",
+    "needlet",
+    "needleside",
+    "needleshared",
+  ]);
+  expect(results[0]).toMatchObject({ username: "needleplayer", banned: true });
 });

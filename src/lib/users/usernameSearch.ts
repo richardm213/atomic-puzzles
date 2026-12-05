@@ -22,11 +22,14 @@ export type UsernameSearchSuggestion = {
 type UsernameSearchSuggestionOptions = {
   excludePyChessAliases?: boolean;
   includeBannedAliases?: boolean;
+  includeRelatedAliases?: boolean;
 };
 
 type RankedUsernameSearchSuggestion = UsernameSearchSuggestion & {
   rank: number;
 };
+
+const RELATED_ALIAS_RANK = 6;
 
 type AtomicTourRankingRow = {
   snapshot_date?: string | null;
@@ -87,6 +90,75 @@ const addSuggestion = (
   if (!existingSuggestion || suggestion.rank < existingSuggestion.rank) {
     suggestionsByMatchedName.set(suggestion.matchedName, suggestion);
   }
+};
+
+const compareNames = (
+  first: RankedUsernameSearchSuggestion,
+  second: RankedUsernameSearchSuggestion,
+): number =>
+  first.matchedName.length - second.matchedName.length ||
+  first.matchedName.localeCompare(second.matchedName);
+
+const editDistance = (query: string, name: string): number => {
+  let previous = Array.from({ length: query.length + 1 }, (_, index) => index);
+  for (const [index, character] of [...name].entries()) {
+    const next = [index + 1];
+    for (let j = 0; j < query.length; j++) {
+      next.push(
+        Math.min(next[j]! + 1, previous[j + 1]! + 1, previous[j]! + Number(query[j] !== character)),
+      );
+    }
+    previous = next;
+  }
+  return previous[query.length]!;
+};
+
+const orderRelatedSuggestions = (
+  suggestions: RankedUsernameSearchSuggestion[],
+  query: string,
+  limit: number,
+): RankedUsernameSearchSuggestion[] => {
+  const byUsername = new Map<string, RankedUsernameSearchSuggestion[]>();
+  for (const suggestion of suggestions) {
+    const group = byUsername.get(suggestion.username) ?? [];
+    group.push(suggestion);
+    byUsername.set(suggestion.username, group);
+  }
+
+  const matches = suggestions
+    .filter(({ rank }) => rank < RELATED_ALIAS_RANK)
+    .sort(
+      (first, second) =>
+        Math.floor(first.rank / 2) - Math.floor(second.rank / 2) ||
+        first.matchedName.length - second.matchedName.length ||
+        first.rank - second.rank ||
+        first.matchedName.localeCompare(second.matchedName),
+    );
+  const ordered: RankedUsernameSearchSuggestion[] = [];
+  for (const bestMatch of matches) {
+    const group = byUsername.get(bestMatch.username);
+    if (!group) continue;
+    byUsername.delete(bestMatch.username);
+    ordered.push(bestMatch);
+
+    const canonical = group.find((suggestion) => suggestion.matchType === "username");
+    if (canonical && canonical !== bestMatch) ordered.push(canonical);
+    const aliases = group
+      .filter((suggestion) => suggestion.matchType === "alias" && suggestion !== bestMatch)
+      .map((suggestion) => ({
+        suggestion,
+        distance: editDistance(query, normalizeUsername(suggestion.matchedName)),
+      }))
+      .sort(
+        (first, second) =>
+          first.suggestion.rank - second.suggestion.rank ||
+          first.distance - second.distance ||
+          compareNames(first.suggestion, second.suggestion),
+      );
+    ordered.push(...aliases.map(({ suggestion }) => suggestion));
+    if (ordered.length >= limit) break;
+  }
+  return ordered.slice(0, limit);
 };
 
 const fetchMatchingUsernames = async (query: string): Promise<string[]> => {
@@ -152,7 +224,7 @@ export const searchUsernameSuggestions = async (
         if (isPyChessOnly(normalizedMatchedName)) return;
         const matchType = name === row.username ? "username" : "alias";
         const rank = getSuggestionRank(query, normalizedMatchedName, matchType);
-        if (rank === null) return;
+        if (rank === null && !options.includeRelatedAliases) return;
 
         const pyChessAccount = options.excludePyChessAliases
           ? undefined
@@ -173,13 +245,19 @@ export const searchUsernameSuggestions = async (
           banned,
           accountUsername: null,
           hasAtomicTourPoints: false,
-          rank,
+          rank: rank ?? RELATED_ALIAS_RANK,
         });
       });
     });
 
     usernames.forEach((username) => {
-      if (isPyChessOnly(username) || suggestionsByMatchedName.get(username)?.banned) return;
+      const knownSuggestion = suggestionsByMatchedName.get(username);
+      if (
+        isPyChessOnly(username) ||
+        knownSuggestion?.banned ||
+        (knownSuggestion && options.includeRelatedAliases)
+      )
+        return;
       const rank = getSuggestionRank(query, username, "username");
       if (rank === null) return;
 
@@ -194,15 +272,12 @@ export const searchUsernameSuggestions = async (
       });
     });
 
-    const suggestions = [...suggestionsByMatchedName.values()]
-      .sort((first, second) => {
-        if (first.rank !== second.rank) return first.rank - second.rank;
-        if (first.matchedName.length !== second.matchedName.length) {
-          return first.matchedName.length - second.matchedName.length;
-        }
-        return first.matchedName.localeCompare(second.matchedName);
-      })
-      .slice(0, limit);
+    const candidates = [...suggestionsByMatchedName.values()];
+    const suggestions = options.includeRelatedAliases
+      ? orderRelatedSuggestions(candidates, query, limit)
+      : candidates
+          .sort((first, second) => first.rank - second.rank || compareNames(first, second))
+          .slice(0, limit);
 
     const aliasRowsByUsername = new Map(aliasRows.map((row) => [row.username, row]));
     const accountCandidatesBySuggestion = suggestions.map((suggestion) => {

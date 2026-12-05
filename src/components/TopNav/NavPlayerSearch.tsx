@@ -105,6 +105,7 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
           searchUsernameSuggestions(trimmedQuery, undefined, {
             excludePyChessAliases: true,
             includeBannedAliases: true,
+            includeRelatedAliases: true,
           }),
         )
         .then((results) => {

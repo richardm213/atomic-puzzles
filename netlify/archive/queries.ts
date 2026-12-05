@@ -3,8 +3,8 @@ import { z } from "zod";
 import {
   isMode,
   minimumProfileRatingGames,
-  modeOptions,
   type Mode,
+  modeOptions,
   rankingEligibilityByMode,
 } from "../../src/constants/matches";
 import type { PlayerOfDay } from "../../src/lib/archive/types";
@@ -522,19 +522,24 @@ const queryAliases = async (params: URLSearchParams): Promise<JsonRow[]> => {
     canonical = String(resolved.rows[0]?.username ?? canonical);
   }
   const botSelection = (await hasAliasBotColumn()) ? "a.bot" : "0 as bot";
-  const searchPattern = `%${escapeLikePattern(search)}%`;
+  const prefixPattern = `${escapeLikePattern(search)}%`;
+  const searchPattern = `%${prefixPattern}`;
   const result = await archive.execute(
     search
       ? {
           sql: `select a.alias,p.username,a.banned,${botSelection},a.count_games,a.openings from aliases a
             join players p on p.id=a.player_id
             where p.id in (
-              select distinct a2.player_id from aliases a2 join players p2 on p2.id=a2.player_id
+              select a2.player_id from aliases a2 join players p2 on p2.id=a2.player_id
               where p2.username like ? escape '\\' or a2.alias like ? escape '\\'
-              order by case when p2.username=? then 0 when p2.username like ? escape '\\' then 1 else 2 end,
-                length(p2.username),p2.username limit ?
+              group by a2.player_id
+              order by min(case
+                when p2.username=? or a2.alias=? collate nocase then 0
+                when p2.username like ? escape '\\' or a2.alias like ? escape '\\' then 1
+                else 2
+              end),length(p2.username),p2.username limit ?
             ) order by p.username,a.alias`,
-          args: [searchPattern, searchPattern, search, `${escapeLikePattern(search)}%`, limit],
+          args: [searchPattern, searchPattern, search, search, prefixPattern, prefixPattern, limit],
         }
       : {
           sql: `select a.alias,p.username,a.banned,${botSelection},a.count_games,a.openings from aliases a
