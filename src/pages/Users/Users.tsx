@@ -1,6 +1,6 @@
 import "./Users.css";
 
-import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
+import { faChevronDown, faShieldHalved } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -17,8 +17,8 @@ import { modeLabels } from "../../constants/matches";
 import { usePersistedState } from "../../hooks/usePersistedState";
 import { useTableSort } from "../../hooks/useTableSort";
 import type { PlayerDirectoryRow, PlayerRatingRow } from "../../lib/archive/ratings";
-import type { AliasLookup } from "../../lib/users/aliasesLookup";
-import { aliasesLookupQueryOptions } from "../../lib/users/aliasQueries";
+import { type AliasLookup, buildAliasesLookup } from "../../lib/users/aliasesLookup";
+import { aliasRowsQueryOptions } from "../../lib/users/aliasQueries";
 import { userRatingsQueryOptions } from "../../lib/users/userQueries";
 import { getErrorMessage } from "../../utils/errors";
 import { getOpeningDisplayLabel, normalizeOpeningKey } from "../../utils/openings";
@@ -85,10 +85,10 @@ const normalizeRatingCell = (
   };
 };
 
-const normalizeRatingCells = (row: PlayerRatingRow): RatingCells => {
+const normalizeRatingCells = (row: PlayerRatingRow, showEstimate: boolean): RatingCells => {
   const rd = Number(row?.rd);
   return {
-    current: normalizeRatingCell(row?.rating, rd, true),
+    current: normalizeRatingCell(row?.rating, rd, !showEstimate),
     peak: normalizeRatingCell(row?.peak, rd, false),
   };
 };
@@ -111,30 +111,40 @@ const compareNullableNumbers = (
 export const buildUserRows = (
   ratingRows: PlayerRatingRow[],
   aliasesLookup: AliasLookup,
+  bannedAccounts?: ReadonlyMap<string, string[]>,
 ): UserRow[] => {
   const rowsByUsername = new Map<string, UserRow>();
-
-  (Array.isArray(ratingRows) ? ratingRows : []).forEach((row) => {
-    const username = String(row?.username ?? "").trim();
-    const mode = String(row?.tc ?? "").toLowerCase();
-    if (!username || !isUserRatingMode(mode)) return;
+  const emptyRow = (username: string): UserRow => {
     const aliasEntry = aliasesLookup.get(username);
-    const isEstimated = Boolean(aliasEntry?.banned || aliasEntry?.bot);
-
-    const existing: UserRow = rowsByUsername.get(username) ?? {
+    const aliases = bannedAccounts?.get(username) ?? aliasEntry?.aliases ?? [];
+    return {
       username,
       banned: Boolean(aliasEntry?.banned),
       bot: Boolean(aliasEntry?.bot),
       blitz: emptyRatingCells,
       bullet: emptyRatingCells,
       hyperbullet: emptyRatingCells,
-      aliasCount: aliasEntry?.aliases?.length ?? 0,
-      aliases: aliasEntry?.aliases ?? [],
+      aliasCount: aliases.length,
+      aliases,
       openings: aliasEntry?.openings ?? [],
     };
+  };
 
-    existing[mode] = isEstimated ? emptyRatingCells : normalizeRatingCells(row);
+  ratingRows.forEach((row) => {
+    const username = String(row?.username ?? "").trim();
+    const mode = String(row?.tc ?? "").toLowerCase();
+    if (!username || !isUserRatingMode(mode) || (bannedAccounts && !bannedAccounts.has(username))) {
+      return;
+    }
+    const existing = rowsByUsername.get(username) ?? emptyRow(username);
+    existing[mode] =
+      !bannedAccounts && (existing.banned || existing.bot)
+        ? emptyRatingCells
+        : normalizeRatingCells(row, Boolean(bannedAccounts));
     rowsByUsername.set(username, existing);
+  });
+  bannedAccounts?.forEach((_aliases, username) => {
+    if (!rowsByUsername.has(username)) rowsByUsername.set(username, emptyRow(username));
   });
 
   return [...rowsByUsername.values()];
@@ -155,7 +165,7 @@ export const expandPlayerDirectoryRows = (rows: PlayerDirectoryRow[]): PlayerRat
     })),
   );
 
-const UsersTablePage = () => {
+const UsersTablePage = ({ bannedOnly = false }: { bannedOnly?: boolean }) => {
   const { changeSort, sortDirection, sortKey, toggleDirection } = useTableSort<UserSortKey>({
     initialKey: "blitz",
     getDefaultDirection: (key) => (key === "username" ? "asc" : "desc"),
@@ -168,15 +178,26 @@ const UsersTablePage = () => {
   const [activeOpeningFilter, setActiveOpeningFilter] = useState("");
   const [expandedAliases, setExpandedAliases] = useState("");
   const ratingsQuery = useQuery(userRatingsQueryOptions());
-  const aliasesQuery = useQuery(aliasesLookupQueryOptions());
-  const rows = useMemo(
-    () =>
-      buildUserRows(
-        expandPlayerDirectoryRows(ratingsQuery.data ?? []),
-        aliasesQuery.data ?? new Map(),
-      ),
-    [aliasesQuery.data, ratingsQuery.data],
-  );
+  const aliasesQuery = useQuery(aliasRowsQueryOptions());
+  const rows = useMemo(() => {
+    const identities = aliasesQuery.data ?? [];
+    const bannedAccounts = bannedOnly ? new Map<string, string[]>() : undefined;
+    if (bannedAccounts) {
+      for (const { username, accounts } of identities) {
+        const bannedAliases = [
+          ...new Set(
+            accounts.filter(({ banned }) => banned).map(({ alias }) => alias.toLowerCase()),
+          ),
+        ];
+        if (bannedAliases.length) bannedAccounts.set(username, bannedAliases);
+      }
+    }
+    return buildUserRows(
+      expandPlayerDirectoryRows(ratingsQuery.data ?? []),
+      buildAliasesLookup(identities),
+      bannedAccounts,
+    );
+  }, [aliasesQuery.data, ratingsQuery.data, bannedOnly]);
   const loading = ratingsQuery.isPending || aliasesQuery.isPending;
   const queryError = ratingsQuery.error ?? aliasesQuery.error;
   const error = queryError ? getErrorMessage(queryError, "Failed to load users.") : "";
@@ -235,28 +256,40 @@ const UsersTablePage = () => {
   return (
     <div className="rankingsPage">
       <Seo
-        title="Players"
-        description="Browse atomic player ratings, peaks, openings, and linked account aliases."
-        path="/users"
+        title={bannedOnly ? "Banned Accounts" : "Players"}
+        description={
+          bannedOnly
+            ? "Browse banned atomic accounts and their estimated ratings."
+            : "Browse atomic player ratings, peaks, openings, and linked account aliases."
+        }
+        path={bannedOnly ? "/users/banned" : "/users"}
       />
       <div className="panel rankingsPanel usersPanel usersDirectoryPanel">
         <header className="usersHeader">
-          <h1>Player Directory</h1>
+          <h1>{bannedOnly ? "Banned Accounts" : "Player Directory"}</h1>
           <nav className="usersPageLinks" aria-label="Related player pages">
             <Link className="rankingsMetaLink" to="/rankings">
               Rankings
             </Link>
-            <Link className="rankingsMetaLink" to="/users/banned">
-              Banned users
+            <Link className="rankingsMetaLink" to={bannedOnly ? "/users" : "/users/banned"}>
+              {bannedOnly ? "Player directory" : "Banned users"}
             </Link>
           </nav>
         </header>
 
         {error ? <InlineState kind="error">{error}</InlineState> : null}
+        {bannedOnly ? (
+          <InlineState className="usersBanNotice">
+            <FontAwesomeIcon icon={faShieldHalved} aria-hidden="true" />
+            <span>
+              Banned accounts are excluded from the rankings. Ratings shown here are estimates.
+            </span>
+          </InlineState>
+        ) : null}
 
         <div className="usersToolbar">
           <div className="usersRatingControl">
-            <span id="users-rating-label">Ratings</span>
+            <span id="users-rating-label">{bannedOnly ? "Estimated ratings" : "Ratings"}</span>
             <div
               className="usersDisplayModeGroup"
               role="group"
@@ -322,15 +355,17 @@ const UsersTablePage = () => {
               </button>
             ) : null}
           </div>
-          <details className="usersHelp">
-            <summary>Don&apos;t see yourself here?</summary>
-            <p>
-              Message <strong>seaside_tiramisu</strong> on Lichess to be added to the rating system.
-              Your account should be at least six months old, unless you are genuinely new to
-              atomic. If you are using a newer account but have played before, send your old
-              accounts along with the new one.
-            </p>
-          </details>
+          {!bannedOnly ? (
+            <details className="usersHelp">
+              <summary>Don&apos;t see yourself here?</summary>
+              <p>
+                Message <strong>seaside_tiramisu</strong> on Lichess to be added to the rating
+                system. Your account should be at least six months old, unless you are genuinely new
+                to atomic. If you are using a newer account but have played before, send your old
+                accounts along with the new one.
+              </p>
+            </details>
+          ) : null}
         </div>
 
         {!error && !loading && rows.length === 0 ? (
@@ -466,3 +501,4 @@ const UsersTablePage = () => {
 };
 
 export const UsersPage = () => <UsersTablePage />;
+export const BannedUsersPage = () => <UsersTablePage bannedOnly />;

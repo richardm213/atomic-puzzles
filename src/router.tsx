@@ -216,7 +216,7 @@ const TournamentPlayerPage = lazyRouteComponent(
   "TournamentPlayerPage",
 );
 const BannedUsersPage = lazyRouteComponent(
-  () => import("./pages/Users/BannedUsers"),
+  () => import("./pages/Users/Users"),
   "BannedUsersPage",
 );
 const UsersPage = lazyRouteComponent(() => import("./pages/Users/Users"), "UsersPage");

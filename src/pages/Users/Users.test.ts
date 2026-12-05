@@ -57,4 +57,25 @@ describe("player directory rating visibility", () => {
       });
     }
   });
+
+  it("shows estimates and banned aliases for every group on the banned accounts page", () => {
+    const lookup: AliasLookup = new Map([["cheater", aliasEntry({ banned: true })]]);
+    const rows = buildUserRows(
+      [{ ...ratingRow("cheater", 2300, 2400), rd: 150 }, ratingRow("normal", 2100, 2200)],
+      lookup,
+      new Map([
+        ["cheater", ["cheater", "banned-alt"]],
+        ["unrated", ["unrated"]],
+      ]),
+    );
+
+    expect(rows).toMatchObject([
+      {
+        username: "cheater",
+        aliases: ["cheater", "banned-alt"],
+        blitz: { current: { display: 2300 }, peak: { display: 2400 } },
+      },
+      { username: "unrated", blitz: { current: { display: "?" } } },
+    ]);
+  });
 });
