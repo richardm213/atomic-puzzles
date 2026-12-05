@@ -228,8 +228,9 @@
   --opa-badge-hue: 83;
   --gem-hue: 295;
   --gem-nav-hue: 295;
-  --gem-action-chroma: 0.2;
+  --gem-action-chroma: 0.115;
   --gem-accent-chroma: 0.14;
+  --gem-nav-chroma: 0.16;
   --board-threat-ink: oklch(42% 0.11 74);
 }
 
@@ -352,13 +353,8 @@
   --gem-canvas-chroma: 0.028;
   --gem-surface-chroma: 0.025;
   --gem-wash: 13%;
-  --color-primary: #6d28d9;
-  --color-primary-hover: #7c3aed;
-  --color-primary-soft: #c4b5fd;
-  --color-primary-pale: #e9d5ff;
-  --color-nav-badge: #8b3df2;
-  --brand-mark-color: #c270ff;
-  --brand-mark-tile: var(--theme-nav-ink);
+  --brand-mark-color: oklch(82% 0.17 310);
+  --brand-mark-tile: oklch(31% 0.15 293);
 }
 
 /* Ruby uses charcoal materials with a faint crimson tint. */
