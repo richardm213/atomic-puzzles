@@ -3,7 +3,7 @@ import "./RatingHistoryGraph.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
-import { isMode, modeLabels, publicModeOptions } from "../../constants/matches";
+import { isMode, type Mode, modeLabels, publicModeOptions } from "../../constants/matches";
 import { useAppSettings } from "../../context/AppSettings";
 import { usePersistedState } from "../../hooks/usePersistedState";
 import {
@@ -192,13 +192,17 @@ export const RatingChart = ({
       : (weekly ? weeklyPeriodStart : ratingPeriodStart)(period, first, last);
   const to = period === "Custom" ? Math.max(from, Math.min(custom[1], last)) : last;
   const selected = Math.max(from, Math.min(inspected ?? to, to));
-  const inRange = data.filter((row) => {
+  const pointsByMode = new Map<Mode, GraphRow[]>();
+  for (const row of data) {
     const index = dateIndex(row.monthDate);
-    return index >= from && index <= to;
-  });
-  const availableModes = modes.filter((mode) => inRange.some((row) => row.mode === mode));
+    if (index < from || index > to) continue;
+    const points = pointsByMode.get(row.mode);
+    if (points) points.push(row);
+    else pointsByMode.set(row.mode, [row]);
+  }
+  const availableModes = modes.filter((mode) => (pointsByMode.get(mode)?.length ?? 0) >= 2);
   const visibleModes = availableModes.filter((mode) => !hidden.includes(mode));
-  const visible = inRange.filter((row) => !hidden.includes(row.mode));
+  const visible = visibleModes.flatMap((mode) => pointsByMode.get(mode) ?? []);
   const inspectedRatings = visibleModes.flatMap((mode) => {
     const row = visible.find(
       (entry) => entry.mode === mode && dateIndex(entry.monthDate) === selected,
@@ -367,10 +371,10 @@ export const RatingChart = ({
             <line className="ratingCursor" x1={x(selected)} x2={x(selected)} y1={top} y2={bottom} />
           ) : null}
           {visibleModes.map((mode) => {
-            const points = visible.filter((row) => row.mode === mode);
+            const points = pointsByMode.get(mode) ?? [];
             return (
               <g key={mode} className={`ratingSeries ${mode}`}>
-                {showLines && points.length > 1 ? (
+                {showLines ? (
                   <path
                     className="ratingLine"
                     d={points
@@ -436,7 +440,7 @@ export const RatingChart = ({
           <p className="ratingGraphEmpty">
             {availableModes.length > 0
               ? "Select a time control to show its ratings."
-              : `No ${frequency} ratings in this range.`}
+              : `No time control has two ${frequency} ratings in this range.`}
           </p>
         ) : null}
       </div>
