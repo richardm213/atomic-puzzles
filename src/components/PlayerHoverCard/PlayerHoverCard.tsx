@@ -16,6 +16,7 @@ import { lichessIcons } from "./lichessIcons";
 
 type PlayerHoverCardTriggerProps = {
   anchorRef?: Ref<HTMLAnchorElement> | undefined;
+  displayLabel?: string | undefined;
   children: (props: {
     onBlur: FocusEventHandler<HTMLAnchorElement>;
     onFocus: FocusEventHandler<HTMLAnchorElement>;
@@ -88,9 +89,11 @@ const startedLabel = (dateValue: string | null | undefined): string => {
 };
 
 const PlayerHoverCardContent = ({
+  displayLabel,
   username,
   onRemainOpen,
 }: {
+  displayLabel?: string | undefined;
   username: string;
   onRemainOpen: () => void;
 }) => {
@@ -109,7 +112,7 @@ const PlayerHoverCardContent = ({
           to="/@/$username"
           params={{ username: canonicalUsername }}
         >
-          {canonicalUsername}
+          {displayLabel ?? canonicalUsername}
         </Link>
         {social?.tourRank ? (
           <Link
@@ -173,6 +176,7 @@ const PlayerHoverCardContent = ({
 export const PlayerHoverCardTrigger = ({
   anchorRef,
   children,
+  displayLabel,
   username,
 }: PlayerHoverCardTriggerProps) => {
   const triggerRef = useRef<HTMLAnchorElement | null>(null);
@@ -264,13 +268,17 @@ export const PlayerHoverCardTrigger = ({
               className="playerHoverCard"
               style={{ left: position.left, top: position.top }}
               role="group"
-              aria-label={`${username} player card`}
+              aria-label={`${displayLabel ?? username} player card`}
               onFocusCapture={clearTimers}
               onBlurCapture={closeCard}
               onMouseEnter={clearTimers}
               onMouseLeave={closeCard}
             >
-              <PlayerHoverCardContent username={username} onRemainOpen={clearTimers} />
+              <PlayerHoverCardContent
+                displayLabel={displayLabel}
+                username={username}
+                onRemainOpen={clearTimers}
+              />
             </div>,
             document.body,
           )

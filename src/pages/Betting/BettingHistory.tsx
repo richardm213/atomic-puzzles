@@ -8,6 +8,7 @@ import { InlineState } from "../../components/InlineState/InlineState";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { usePersistedState } from "../../hooks/usePersistedState";
+import { usePlayerDisplayNames } from "../../hooks/usePlayerDisplayNames";
 import { useUnderscoreUsernameCutoff } from "../../hooks/useUnderscoreUsernameCutoff";
 import type { BettingMarketSummary } from "../../lib/betting/betting";
 import { formatCoinValue, formatSignedCoinValue } from "../../lib/coins/coinDisplay";
@@ -34,16 +35,17 @@ const BetHistoryUsername = ({ username }: { username: string }) => {
   );
 };
 
-const BetHistoryBettorLink = ({ username }: { username: string }) => {
-  const { displayName, elementRef } = useUnderscoreUsernameCutoff<HTMLAnchorElement>(username);
+const BetHistoryBettorLink = ({ username, label }: { username: string; label: string }) => {
+  const { displayName, elementRef } = useUnderscoreUsernameCutoff<HTMLAnchorElement>(label);
   if (!isPublicBettor(username)) return <BetHistoryUsername username={username} />;
   return (
     <PlayerLink
       ref={elementRef}
       username={username}
       variant="betting"
-      title={username}
-      aria-label={username}
+      displayLabel={label}
+      title={label}
+      aria-label={label}
     >
       {displayName}
     </PlayerLink>
@@ -58,12 +60,14 @@ const filterHistoryBets = ({
   marketId,
   awc2027MarketIds,
   bettor,
+  bettorLabel,
 }: {
   bets: BetHistoryEntry[];
   status: string;
   marketId: string;
   awc2027MarketIds: ReadonlySet<string>;
   bettor?: string;
+  bettorLabel: (username: string) => string;
 }): BetHistoryEntry[] => {
   const normalizedBettor = bettor?.trim().toLowerCase() ?? "";
   const matchesStatus = (bet: BetHistoryEntry) =>
@@ -77,7 +81,9 @@ const filterHistoryBets = ({
         (marketId === awc2027WinnerGroupId
           ? awc2027MarketIds.has(bet.marketId)
           : bet.marketId === marketId)) &&
-      (!normalizedBettor || bet.username.toLowerCase().includes(normalizedBettor)),
+      (!normalizedBettor ||
+        bet.username.toLowerCase().includes(normalizedBettor) ||
+        bettorLabel(bet.username).toLowerCase().includes(normalizedBettor)),
   );
 };
 
@@ -85,12 +91,16 @@ const returnDisplaySchema = z.enum(["return", "pnl"]);
 type ReturnDisplay = z.infer<typeof returnDisplaySchema>;
 
 type BetSortColumn = "selection" | "bettor" | "price" | "cost" | "pnl";
-const betSortValue = (bet: BetHistoryEntry, column: BetSortColumn): string | number => {
+const betSortValue = (
+  bet: BetHistoryEntry,
+  column: BetSortColumn,
+  bettorLabel: string,
+): string | number => {
   switch (column) {
     case "selection":
       return (bet.predictionSelectionLabel ?? bet.selection).toLowerCase();
     case "bettor":
-      return bet.username.toLowerCase();
+      return bettorLabel.toLowerCase();
     case "price":
       return bet.priceCents;
     case "cost":
@@ -128,14 +138,27 @@ export const BetHistoryTable = ({
   const [sharedBet, setSharedBet] = useState<BetHistoryEntry | null>(null);
   const table = useRef<HTMLTableElement>(null);
   const shareable = showStatus;
+  const playerDisplayName = usePlayerDisplayNames(
+    bets.length > 0 && (showUsername || shareable || Boolean(onSelectBet)),
+  );
+  const bettorNames = new Map(
+    bets.map(({ username }) => [
+      username,
+      isPublicBettor(username) ? playerDisplayName(username).label : username,
+    ]),
+  );
   const [sort, setSort] = useState<{
     column: BetSortColumn;
     direction: "ascending" | "descending";
   }>({ column: "cost", direction: "descending" });
   const sortedBets = sortable
     ? [...bets].sort((left, right) => {
-        const a = betSortValue(left, sort.column);
-        const b = betSortValue(right, sort.column);
+        const a = betSortValue(left, sort.column, bettorNames.get(left.username) ?? left.username);
+        const b = betSortValue(
+          right,
+          sort.column,
+          bettorNames.get(right.username) ?? right.username,
+        );
         const comparison =
           typeof a === "string" && typeof b === "string"
             ? a.localeCompare(b)
@@ -222,6 +245,7 @@ export const BetHistoryTable = ({
           <tbody>
             {sortedBets.map((bet, index) => {
               const selectionLabel = bet.predictionSelectionLabel ?? bet.selection;
+              const bettorLabel = bettorNames.get(bet.username) ?? bet.username;
               const countryCode =
                 bet.predictionSelectionCountryCode ??
                 countryByPlayer[selectionLabel.toLowerCase()] ??
@@ -283,10 +307,11 @@ export const BetHistoryTable = ({
                           <button
                             type="button"
                             className="betHistorySlipTrigger"
+                            data-bettor={onSelectBet ? bet.username : undefined}
                             aria-label={
                               onSelectBet
-                                ? `View transactions for ${bet.username}`
-                                : `Share bet on ${selectionLabel} by ${bet.username}`
+                                ? `View transactions for ${bettorLabel}`
+                                : `Share bet on ${selectionLabel} by ${bettorLabel}`
                             }
                             onClick={() => (onSelectBet ? onSelectBet(bet) : setSharedBet(bet))}
                           >
@@ -305,7 +330,7 @@ export const BetHistoryTable = ({
                   </th>
                   {showUsername ? (
                     <td className="betHistoryBettor" data-label="Bettor">
-                      <BetHistoryBettorLink username={bet.username} />
+                      <BetHistoryBettorLink username={bet.username} label={bettorLabel} />
                     </td>
                   ) : null}
                   <td className="betHistoryNumber" data-label={priceLabel}>
@@ -487,6 +512,7 @@ export const BettingHistory = ({
     return [...options].map(([id, label]) => ({ id, label }));
   }, [allBets, filters.status, mine, myBets, predictionMarketGroups, marketSummaries]);
   const bets = mine ? myBets : allBets;
+  const playerDisplayName = usePlayerDisplayNames(!mine && Boolean(filters.bettor.trim()));
   const visibleBets = useMemo(
     () =>
       filterHistoryBets({
@@ -495,8 +521,9 @@ export const BettingHistory = ({
         marketId: marketFilter,
         awc2027MarketIds,
         bettor: mine ? "" : filters.bettor,
+        bettorLabel: (username) => playerDisplayName(username).label,
       }),
-    [awc2027MarketIds, bets, filters, marketFilter, mine],
+    [awc2027MarketIds, bets, filters, marketFilter, mine, playerDisplayName],
   );
   const filtersActive =
     filters.status !== "all" || filters.market !== "all" || (!mine && filters.bettor.trim());
@@ -572,7 +599,7 @@ export const BettingHistory = ({
                 type="text"
                 value={filters.bettor}
                 onChange={(event) => setFilter("bettor", event.target.value)}
-                placeholder="username"
+                placeholder="Nickname or username"
                 autoComplete="off"
                 maxLength={100}
               />

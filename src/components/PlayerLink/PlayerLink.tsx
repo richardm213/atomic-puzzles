@@ -7,6 +7,7 @@ type PlayerLinkProps = {
   "aria-label"?: string | undefined;
   children?: ReactNode | undefined;
   className?: string | undefined;
+  displayLabel?: string | undefined;
   onClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
   role?: AriaRole | undefined;
   tabIndex?: number | undefined;
@@ -16,7 +17,7 @@ type PlayerLinkProps = {
 };
 
 export const PlayerLink = forwardRef<HTMLAnchorElement, PlayerLinkProps>(
-  ({ children, username, variant = "profile", ...props }, ref) => {
+  ({ children, displayLabel, username, variant = "profile", ...props }, ref) => {
     const route =
       variant === "betting"
         ? "/@/$username/betting"
@@ -24,10 +25,10 @@ export const PlayerLink = forwardRef<HTMLAnchorElement, PlayerLinkProps>(
           ? "/@/$username/puzzles"
           : "/@/$username";
     return (
-      <PlayerHoverCardTrigger username={username} anchorRef={ref}>
+      <PlayerHoverCardTrigger username={username} displayLabel={displayLabel} anchorRef={ref}>
         {(triggerProps) => (
           <Link {...props} {...triggerProps} to={route} params={{ username }}>
-            {children}
+            {children ?? displayLabel}
           </Link>
         )}
       </PlayerHoverCardTrigger>

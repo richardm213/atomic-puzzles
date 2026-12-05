@@ -19,8 +19,8 @@ import { formatCoinVolume } from "../../lib/coins/coinDisplay";
 import {
   formatPredictionChance,
   isPredictionTradingOpen,
-  predictionMarketClinchNote,
   predictionMarketDisplayOutcomes,
+  predictionMarketRuleNote,
   predictionOutcomeCountryCode,
   predictionOutcomeLabel,
   predictionSportsbookOutcomeLabel,
@@ -173,7 +173,7 @@ export const BettingMarketBrowser = ({
             {sortedActivePredictionMarkets.map((definition) => {
               const state = predictionStateByMarketId.get(definition.id);
               const userProfit = personalPredictionPnlByMarketId.get(definition.id);
-              const clinchNote = predictionMarketClinchNote(definition.id);
+              const ruleNote = predictionMarketRuleNote(definition.id);
               const displayOutcomes = predictionMarketDisplayOutcomes(definition.id);
               const sportsbookOutcomes = winnerMarket ? [winnerPosition] : displayOutcomes;
               if (state && !isPredictionTradingOpen(state.market, currentTime)) {
@@ -206,7 +206,7 @@ export const BettingMarketBrowser = ({
               }
               return (
                 <article
-                  className={`bettingMarketCard${clinchNote ? " bettingMarketCard--inline-rules" : ""}`}
+                  className={`bettingMarketCard${ruleNote ? " bettingMarketCard--inline-rules" : ""}`}
                   data-prediction-first-outcome={displayOutcomes[0]}
                   key={definition.id}
                 >
@@ -274,9 +274,7 @@ export const BettingMarketBrowser = ({
                       );
                     })}
                   </div>
-                  {clinchNote ? (
-                    <PredictionMarketExplainer label="Clinch rules" text={clinchNote} />
-                  ) : null}
+                  {ruleNote ? <PredictionMarketExplainer {...ruleNote} /> : null}
                   {isAuthenticated && state ? (
                     <PredictionMarketPnl value={userProfit} positions={state.positions} />
                   ) : null}

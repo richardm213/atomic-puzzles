@@ -160,10 +160,23 @@ const marketPresentation: Record<
     matchupLabels?: Partial<Record<PredictionOutcome, string>>;
     buttonLabels?: Partial<Record<PredictionOutcome, string>>;
     clinchRule?: string;
+    strikeRule?: string;
     displayOutcomes?: readonly PredictionOutcome[];
     sortPriority: number;
   }
 > = {
+  "awc2026-wb-final-5-5": {
+    sportsbookLabels: { yes: "5–5 tie", no: "No 5–5 tie" },
+    strikeRule:
+      "Yes wins if the match score reaches 5–5 at any point, even if a player wins in the tiebreaks.",
+    sortPriority: 1,
+  },
+  "awc2026-wb-final-armageddon": {
+    sportsbookLabels: { yes: "Armageddon", no: "No Armageddon" },
+    strikeRule:
+      "Yes wins if the Armageddon game starts. The match goes to Armageddon if it reaches 7–7.",
+    sortPriority: 2,
+  },
   "awc-2026-semifinal-jude-3-plus-points": {
     sportsbookLabels: {
       yes: "jude 3+ pts vs max",
@@ -202,10 +215,16 @@ export const predictionMarketMatchupLabel = (
   marketPresentation[definition.id]?.matchupLabels?.[outcome] ??
   predictionOutcomeUnderscoreLabel(definition, outcome);
 
-export const predictionMarketClinchNote = (marketId: PredictionMarketId): string | undefined => {
-  const rule = marketPresentation[marketId]?.clinchRule;
-  return rule
-    ? `Only the score when the match is clinched counts. Games played afterward don’t count. ${rule}`
+export const predictionMarketRuleNote = (marketId: PredictionMarketId) => {
+  const presentation = marketPresentation[marketId];
+  if (presentation?.strikeRule) {
+    return { label: "Strike rules", text: presentation.strikeRule };
+  }
+  return presentation?.clinchRule
+    ? {
+        label: "Clinch rules",
+        text: `Only the score when the match is clinched counts. Games played afterward don’t count. ${presentation.clinchRule}`,
+      }
     : undefined;
 };
 

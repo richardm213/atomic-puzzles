@@ -173,7 +173,7 @@ export const PredictionStrikeBets = ({
                         requestAnimationFrame(() =>
                           dialog.current
                             ?.querySelector<HTMLButtonElement>(
-                              `button[aria-label="View transactions for ${username}"]`,
+                              `button[data-bettor="${CSS.escape(username)}"]`,
                             )
                             ?.focus(),
                         );

@@ -21,6 +21,7 @@ import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/Rout
 import { Seo } from "../../components/Seo/Seo";
 import { useAuth } from "../../context/AuthContext";
 import { useMarketDeadlineClock } from "../../hooks/useMarketDeadlineClock";
+import { usePlayerDisplayNames } from "../../hooks/usePlayerDisplayNames";
 import { usePredictionOrderSide } from "../../hooks/usePredictionOrderSide";
 import {
   findCurrentTournamentOpponent,
@@ -209,6 +210,7 @@ export const PredictionMarketPage = () => {
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id)
       .slice(0, 20);
   }, [marketDefinitions, marketStateById]);
+  const playerDisplayName = usePlayerDisplayNames(recentFills.length > 0);
   const accountOrders = useMemo(
     () =>
       marketDefinitions
@@ -537,15 +539,19 @@ export const PredictionMarketPage = () => {
                             {formatLocalDateTime(fill.createdAt)}
                           </time>
                           <span className="predictionTradeParties">
-                            <PlayerLink username={fill.buyerUsername} variant="betting">
-                              {fill.buyerUsername}
-                            </PlayerLink>
+                            <PlayerLink
+                              username={fill.buyerUsername}
+                              variant="betting"
+                              displayLabel={playerDisplayName(fill.buyerUsername).label}
+                            />
                             {fill.sellerUsername && isPublicBettor(fill.sellerUsername) ? (
                               <>
                                 <small>bought from</small>
-                                <PlayerLink username={fill.sellerUsername} variant="betting">
-                                  {fill.sellerUsername}
-                                </PlayerLink>
+                                <PlayerLink
+                                  username={fill.sellerUsername}
+                                  variant="betting"
+                                  displayLabel={playerDisplayName(fill.sellerUsername).label}
+                                />
                               </>
                             ) : null}
                           </span>

@@ -8,7 +8,9 @@ import { strikePredictionPositionsQueryOptions } from "../../lib/betting/betting
 import {
   predictionMarketCatalogQueryOptions,
   predictionPriceHistoryQueryOptions,
+  predictionTraderHistoryQueryOptions,
 } from "../../lib/predictionMarkets/predictionMarketQueries";
+import { playerNameQueryKeys } from "../../lib/users/playerNameQueries";
 import { PredictionStrikeBets } from "./PredictionStrikeBets";
 
 vi.mock("../PlayerLink/PlayerLink", () => ({
@@ -32,6 +34,10 @@ it.each(["resolved", "closed", "open"] as const)(
       defaultOptions: { queries: { retry: false, refetchOnMount: false } },
     });
     const definition = { id: "strike", username: "rabbier", countryCode: "US" };
+    client.setQueryData(playerNameQueryKeys.nicknames, [
+      { username: "buyer", nickname: "The Buyer" },
+    ]);
+    client.setQueryData(predictionTraderHistoryQueryOptions("strike", "buyer").queryKey, []);
     const end = Date.parse("2026-11-08T12:00:00Z");
     for (const period of ["all", "1h"] as const) {
       client.setQueryData(predictionPriceHistoryQueryOptions("strike", period).queryKey, {
@@ -118,7 +124,7 @@ it.each(["resolved", "closed", "open"] as const)(
       expect(
         within(dialog).queryByRole("columnheader", { name: "Status" }),
       ).not.toBeInTheDocument();
-      expect(within(dialog).getByText("buyer")).toBeInTheDocument();
+      expect(within(dialog).getByText("The Buyer")).toBeInTheDocument();
       expect(within(dialog).getAllByRole("row")[1]).toHaveTextContent("big_buyer");
       expect(within(dialog).getByText("35.25")).toBeInTheDocument();
       expect(within(dialog).getByText(status === "resolved" ? "+0.65" : "0")).toBeInTheDocument();
@@ -136,6 +142,12 @@ it.each(["resolved", "closed", "open"] as const)(
       await user.click(within(costHeader).getByRole("button"));
       expect(costHeader).toHaveAttribute("aria-sort", "ascending");
       expect(within(dialog).getAllByRole("row")[1]).not.toHaveTextContent("big_buyer");
+      await user.click(
+        within(dialog).getByRole("button", { name: "View transactions for The Buyer" }),
+      );
+      expect(
+        within(dialog).getByRole("region", { name: "Transactions for The Buyer" }),
+      ).toHaveTextContent("No transactions on this strike.");
       const pnlTab = within(dialog).getByRole("tab", { name: "P&L" });
       pnlTab.focus();
       await user.keyboard("{ArrowRight}");

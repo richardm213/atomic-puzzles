@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import { isPublicBettor } from "../../../shared/domain/bettorProfile";
 import { predictionTraderActionLabels } from "../../../shared/domain/predictionTraderHistory";
+import { usePlayerDisplayNames } from "../../hooks/usePlayerDisplayNames";
 import { formatCoinValue, formatSignedCoinValue } from "../../lib/coins/coinDisplay";
 import { predictionTraderHistoryQueryOptions } from "../../lib/predictionMarkets/predictionMarketQueries";
 import {
@@ -25,13 +26,15 @@ export const PredictionTraderHistory = ({
   onBack: () => void;
 }) => {
   const history = useQuery(predictionTraderHistoryQueryOptions(definition.id, username));
+  const playerDisplayName = usePlayerDisplayNames(isPublicBettor(username));
+  const label = isPublicBettor(username) ? playerDisplayName(username).label : username;
   const totalPnl = history.data?.at(-1)?.runningPnl ?? 0;
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     back.current?.focus();
   }, []);
   return (
-    <section className="predictionTraderHistory" aria-label={`Transactions for ${username}`}>
+    <section className="predictionTraderHistory" aria-label={`Transactions for ${label}`}>
       <button ref={back} type="button" className="predictionHistoryBack" onClick={onBack}>
         ← P&amp;L
       </button>
@@ -52,13 +55,13 @@ export const PredictionTraderHistory = ({
             <span>Total P&amp;L</span>
             <strong data-pnl={Math.sign(totalPnl)}>{formatSignedCoinValue(totalPnl)}</strong>
             {isPublicBettor(username) ? (
-              <PlayerLink username={username} variant="betting">
+              <PlayerLink username={username} variant="betting" displayLabel={label}>
                 Bettor profile
               </PlayerLink>
             ) : null}
           </p>
           <DataTable className="predictionTraderHistoryTable">
-            <caption>Transactions for {username}</caption>
+            <caption>Transactions for {label}</caption>
             <thead>
               <tr>
                 <th scope="col">Time</th>

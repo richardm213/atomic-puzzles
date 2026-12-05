@@ -10,8 +10,8 @@ import type {
 } from "../../lib/predictionMarkets/predictionMarkets";
 import {
   isPredictionTradingOpen,
-  predictionMarketClinchNote,
   predictionMarketDisplayOutcomes,
+  predictionMarketRuleNote,
   predictionOutcomeAbbreviation,
   predictionOutcomeLabel,
   predictionYesChance,
@@ -91,7 +91,7 @@ export const PredictionMarketTable = ({
       const selectedMarket = activeMarketId === definition.id;
       const pnl = pnlByMarketId?.get(definition.id);
       const drawerId = `prediction-market-table-${definition.id}`;
-      const clinchNote = predictionMarketClinchNote(definition.id);
+      const ruleNote = predictionMarketRuleNote(definition.id);
       const displayOutcomes = predictionMarketDisplayOutcomes(definition.id);
 
       return (
@@ -112,7 +112,7 @@ export const PredictionMarketTable = ({
             />
           ) : (
             <div
-              className={`predictionSharedMarketSummary${clinchNote ? " predictionSharedMarketSummary--with-rules" : ""}`}
+              className={`predictionSharedMarketSummary${ruleNote ? " predictionSharedMarketSummary--with-rules" : ""}`}
             >
               <button
                 type="button"
@@ -140,9 +140,9 @@ export const PredictionMarketTable = ({
                   <strong>{chance === undefined ? "—" : `${chance}%`}</strong>
                 </span>
               </button>
-              {clinchNote ? (
+              {ruleNote ? (
                 <span className="predictionSharedMarketRules">
-                  <PredictionMarketExplainer label="Clinch rules" text={clinchNote} />
+                  <PredictionMarketExplainer {...ruleNote} />
                 </span>
               ) : null}
               {isAuthenticated ? (
@@ -168,7 +168,7 @@ export const PredictionMarketTable = ({
                     disabled={availability?.disabled}
                     title={
                       availability?.title ??
-                      (clinchNote ? predictionOutcomeLabel(definition, entry) : undefined)
+                      (ruleNote ? predictionOutcomeLabel(definition, entry) : undefined)
                     }
                     onClick={() =>
                       onSelectOutcome(

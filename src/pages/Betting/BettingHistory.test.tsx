@@ -7,6 +7,13 @@ import type { PredictionMarketState } from "../../lib/predictionMarkets/predicti
 import { BettingHistory } from "./BettingHistory";
 import type { BetHistoryEntry } from "./bettingHistoryModel";
 
+vi.mock("../../hooks/usePlayerDisplayNames", () => ({
+  usePlayerDisplayNames: () => (username: string) => ({
+    username,
+    label: username === "buyer" ? "The Buyer" : username,
+  }),
+}));
+
 vi.mock("../../components/PlayerLink/PlayerLink", () => ({
   PlayerLink: forwardRef<HTMLAnchorElement, { children: ReactNode; username: string }>(
     ({ children, username }, ref) => (
@@ -278,6 +285,13 @@ describe("BettingHistory", () => {
     expect(searchParams.get("view")).toBe("all");
     expect(searchParams.get("bettor")).toBe("buyer");
     expect(searchParams.get("strike")).toBe("awc-r16-natso-crepuscular");
+    expect(screen.getByRole("link", { name: "The Buyer" })).toHaveAttribute(
+      "href",
+      "/@/buyer/betting",
+    );
+    await user.clear(screen.getByLabelText("Bettor"));
+    await user.type(screen.getByLabelText("Bettor"), "The Buyer");
+    expect(screen.getByRole("link", { name: "The Buyer" })).toBeInTheDocument();
     expect(searchParams.has("status")).toBe(false);
     expect(
       screen.queryByRole("option", { name: /rechesster vs renaudmerle/i }),

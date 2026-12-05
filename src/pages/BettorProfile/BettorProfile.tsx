@@ -10,6 +10,7 @@ import { InlineState } from "../../components/InlineState/InlineState";
 import { PaginationRow } from "../../components/PaginationRow/PaginationRow";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
+import { usePlayerDisplayNames } from "../../hooks/usePlayerDisplayNames";
 import { formatCoinValue, formatSignedCoinValue } from "../../lib/coins/coinDisplay";
 import { bettorProfileQueryOptions } from "../../lib/predictionMarkets/predictionMarketQueries";
 import { getErrorMessage } from "../../utils/errors";
@@ -141,19 +142,20 @@ const BettorActivity = ({ profile }: { profile: BettorProfile }) => {
 
 export const BettorProfilePage = ({ username }: { username: string }) => {
   const account = username.trim().toLowerCase();
+  const displayName = usePlayerDisplayNames(Boolean(account))(account).label;
   const profileQuery = useQuery(bettorProfileQueryOptions(account));
   const profile = profileQuery.data;
   return (
     <div className="bettorProfilePage">
       <Seo
-        title={`${account} · Bettor profile`}
-        description={`View ${account}’s betting performance on Atomic Puzzles.`}
+        title={`${displayName} · Bettor profile`}
+        description={`View ${displayName}’s betting performance on Atomic Puzzles.`}
         path={`/@/${encodeURIComponent(account)}/betting`}
       />
       <header className="bettorHeader">
         <Link to="/betting">← Betting</Link>
         <div>
-          <h1>{account}</h1>
+          <h1>{displayName}</h1>
           <Link to="/@/$username" params={{ username: account }}>
             Player profile
           </Link>

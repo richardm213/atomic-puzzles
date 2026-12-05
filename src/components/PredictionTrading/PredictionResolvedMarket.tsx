@@ -6,8 +6,8 @@ import type {
   PredictionOutcome,
 } from "../../lib/predictionMarkets/predictionMarkets";
 import {
-  predictionMarketClinchNote,
   predictionMarketDisplayOutcomes,
+  predictionMarketRuleNote,
   predictionOutcomeLabel,
 } from "../../lib/predictionMarkets/predictionMarkets";
 import { PredictionMarketExplainer } from "../PredictionMarketExplainer/PredictionMarketExplainer";
@@ -41,7 +41,7 @@ export const PredictionResolvedMarket = ({
       ? state.market.settlementPriceCents
       : displayedSettlementPriceCents;
   const visiblePnl = pnl !== undefined && Math.abs(pnl) >= 0.005 ? pnl : undefined;
-  const clinchNote = predictionMarketClinchNote(definition.id);
+  const ruleNote = predictionMarketRuleNote(definition.id);
   const outcomeLabel =
     state.market.status !== "resolved"
       ? state.market.status === "refunded"
@@ -61,7 +61,7 @@ export const PredictionResolvedMarket = ({
           <PredictionStrikeBets definition={definition} className="predictionSharedResolvedBets">
             <PredictionMarketIdentity definition={definition} density={density} />
           </PredictionStrikeBets>
-          {clinchNote ? <PredictionMarketExplainer label="Clinch rules" text={clinchNote} /> : null}
+          {ruleNote ? <PredictionMarketExplainer {...ruleNote} /> : null}
         </span>
         {visiblePnl !== undefined ? (
           <PredictionMarketPnl value={visiblePnl} />
