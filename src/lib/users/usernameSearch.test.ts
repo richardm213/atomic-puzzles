@@ -2,6 +2,8 @@ import { expect, it, vi } from "vitest";
 
 import { searchUsernameSuggestions } from "./usernameSearch";
 
+const lookupRegisteredAccounts = vi.hoisted(() => vi.fn().mockResolvedValue({ data: [] }));
+
 vi.mock("../archive/client", () => ({
   appendArchiveParam: (params: URLSearchParams, key: string, value: string) =>
     params.set(key, value),
@@ -35,7 +37,7 @@ vi.mock("../supabase/client", () => ({
         ilike: () => ({
           limit: async () => ({ data: [{ username: "needle960" }, { username: "needlefan" }] }),
         }),
-        in: async () => ({ data: [] }),
+        in: lookupRegisteredAccounts,
         order: () => ({ limit: async () => ({ data: [] }) }),
       }),
     }),
@@ -88,4 +90,37 @@ it("expands a match with its main name and closest other aliases in the navigati
     "needleshared",
   ]);
   expect(results[0]).toMatchObject({ username: "needleplayer", banned: true });
+});
+
+it("publishes profile matches while puzzle dashboard links are still loading", async () => {
+  let finishLookup: (result: { data: { username: string }[] }) => void = () => {};
+  lookupRegisteredAccounts.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishLookup = resolve;
+    }),
+  );
+  let publishMatches: (
+    suggestions: Awaited<ReturnType<typeof searchUsernameSuggestions>>,
+  ) => void = () => {};
+  const firstResults = new Promise<Awaited<ReturnType<typeof searchUsernameSuggestions>>>(
+    (resolve) => {
+      publishMatches = resolve;
+    },
+  );
+  const complete = searchUsernameSuggestions(
+    "needle",
+    2,
+    { excludePyChessAliases: true, includeRelatedAliases: true },
+    publishMatches,
+  );
+
+  expect((await firstResults)[0]).toMatchObject({
+    matchedName: "needlefan",
+    accountUsername: null,
+  });
+  finishLookup({ data: [{ username: "needlefan" }] });
+  expect((await complete)[0]).toMatchObject({
+    matchedName: "needlefan",
+    accountUsername: "needlefan",
+  });
 });

@@ -21,7 +21,7 @@ import { PlayerLink } from "../PlayerLink/PlayerLink";
 import { TournamentPlayerLink } from "../TournamentPlayerLink/TournamentPlayerLink";
 
 const MIN_QUERY_LENGTH = 3;
-const SUGGESTION_DELAY_MS = 150;
+const SUGGESTION_DELAY_MS = 100;
 
 export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
   const navigate = useNavigate();
@@ -92,38 +92,44 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
     setActiveSuggestionIndex(-1);
     setSuggestionsSearched(false);
     setSuggestionsPending(false);
+    setSuggestions([]);
 
-    if (!open || navigationPending || trimmedQuery.length < MIN_QUERY_LENGTH) {
-      setSuggestions([]);
-      return undefined;
-    }
+    if (!open || navigationPending || trimmedQuery.length < MIN_QUERY_LENGTH) return;
+
+    let foundMatches = false;
+    const showResults = (results: UsernameSearchSuggestion[]) => {
+      if (requestId !== requestIdRef.current) return;
+      foundMatches = true;
+      setSuggestions(results);
+      setSuggestionsPending(false);
+      setSuggestionsSearched(true);
+    };
 
     const timeoutId = window.setTimeout(() => {
       setSuggestionsPending(true);
       void import("../../lib/users/usernameSearch")
         .then(({ searchUsernameSuggestions }) =>
-          searchUsernameSuggestions(trimmedQuery, undefined, {
-            excludePyChessAliases: true,
-            includeBannedAliases: true,
-            includeRelatedAliases: true,
-          }),
+          searchUsernameSuggestions(
+            trimmedQuery,
+            undefined,
+            {
+              excludePyChessAliases: true,
+              includeBannedAliases: true,
+              includeRelatedAliases: true,
+            },
+            showResults,
+          ),
         )
-        .then((results) => {
-          if (requestId !== requestIdRef.current) return;
-          setSuggestions(results);
-          setSuggestionsSearched(true);
-        })
+        .then(showResults)
         .catch(() => {
-          if (requestId !== requestIdRef.current) return;
-          setSuggestions([]);
-          setSuggestionsSearched(true);
-        })
-        .finally(() => {
-          if (requestId === requestIdRef.current) setSuggestionsPending(false);
+          if (!foundMatches) showResults([]);
         });
     }, SUGGESTION_DELAY_MS);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (requestIdRef.current === requestId) requestIdRef.current++;
+    };
   }, [navigationPending, open, trimmedQuery]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -135,6 +141,7 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
     if (event.key === "Escape") {
       if (suggestions.length > 0) {
         event.preventDefault();
+        requestIdRef.current++;
         setSuggestions([]);
         setSuggestionsSearched(false);
         setActiveSuggestionIndex(-1);
