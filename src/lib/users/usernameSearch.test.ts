@@ -74,22 +74,26 @@ it("finds banned alternate accounts through their archive identity when enabled"
   ]);
 });
 
-it("expands a match with its main name and closest other aliases in the navigation results", async () => {
-  const results = await searchUsernameSuggestions("needlealt", 6, {
+it("groups related aliases under their closest match without using separate result slots", async () => {
+  const results = await searchUsernameSuggestions("needlealt", 2, {
     excludePyChessAliases: true,
     includeBannedAliases: true,
     includeRelatedAliases: true,
   });
 
-  expect(results.map(({ matchedName }) => matchedName)).toEqual([
-    "needlealt",
-    "needleplayer",
-    "needlealt2",
-    "needlet",
-    "needleside",
-    "needleshared",
-  ]);
-  expect(results[0]).toMatchObject({ username: "needleplayer", banned: true });
+  expect(results.map(({ matchedName }) => matchedName)).toEqual(["needlealt", "needlealtfan"]);
+  expect(results[0]).toMatchObject({
+    username: "needleplayer",
+    banned: true,
+    aliases: [
+      { name: "needleplayer" },
+      { name: "needlealt2" },
+      { name: "needlet" },
+      { name: "needleside" },
+      { name: "needleshared" },
+      { name: "aaa" },
+    ],
+  });
 });
 
 it("publishes profile matches while puzzle dashboard links are still loading", async () => {

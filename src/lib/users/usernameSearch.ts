@@ -18,6 +18,7 @@ export type UsernameSearchSuggestion = {
   banned: boolean;
   accountUsername: string | null;
   hasAtomicTourPoints: boolean;
+  aliases?: { name: string; banned: boolean }[];
 };
 
 type UsernameSearchSuggestionOptions = {
@@ -133,35 +134,33 @@ const orderRelatedSuggestions = (
 
   const matches = suggestions
     .filter(({ rank }) => rank < RELATED_ALIAS_RANK)
-    .sort(
-      (first, second) =>
-        Math.floor(first.rank / 2) - Math.floor(second.rank / 2) ||
-        first.matchedName.length - second.matchedName.length ||
-        first.rank - second.rank ||
-        first.matchedName.localeCompare(second.matchedName),
-    );
+    .sort((first, second) => first.rank - second.rank || compareNames(first, second));
   const ordered: RankedUsernameSearchSuggestion[] = [];
   for (const bestMatch of matches) {
     const group = byUsername.get(bestMatch.username);
     if (!group) continue;
     byUsername.delete(bestMatch.username);
-    ordered.push(bestMatch);
-
-    const canonical = group.find((suggestion) => suggestion.matchType === "username");
-    if (canonical && canonical !== bestMatch) ordered.push(canonical);
     const aliases = group
-      .filter((suggestion) => suggestion.matchType === "alias" && suggestion !== bestMatch)
+      .filter((suggestion) => suggestion !== bestMatch)
       .map((suggestion) => ({
         suggestion,
         distance: editDistance(query, normalizeUsername(suggestion.matchedName)),
       }))
       .sort(
         (first, second) =>
+          Number(first.suggestion.matchType === "alias") -
+            Number(second.suggestion.matchType === "alias") ||
           first.suggestion.rank - second.suggestion.rank ||
           first.distance - second.distance ||
           compareNames(first.suggestion, second.suggestion),
       );
-    ordered.push(...aliases.map(({ suggestion }) => suggestion));
+    ordered.push({
+      ...bestMatch,
+      aliases: aliases.map(({ suggestion: { matchedName, banned } }) => ({
+        name: matchedName,
+        banned,
+      })),
+    });
     if (ordered.length >= limit) break;
   }
   return ordered.slice(0, limit);

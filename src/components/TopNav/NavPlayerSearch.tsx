@@ -156,9 +156,14 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
-      setActiveSuggestionIndex(
-        (current) => (current + direction + suggestions.length) % suggestions.length,
-      );
+      const next =
+        activeSuggestionIndex < 0
+          ? direction > 0
+            ? 0
+            : suggestions.length - 1
+          : (activeSuggestionIndex + direction + suggestions.length) % suggestions.length;
+      setActiveSuggestionIndex(next);
+      document.getElementById(`nav-search-result-${next}`)?.scrollIntoView({ block: "nearest" });
       return;
     }
 
@@ -241,61 +246,72 @@ export const NavPlayerSearch = ({ onNavigate }: { onNavigate: () => void }) => {
               ? suggestions.map((suggestion, index) => (
                   <div
                     className={`navSearchResult ${index === activeSuggestionIndex ? "active" : ""}`}
-                    id={`nav-search-result-${index}`}
                     key={`${suggestion.username}-${suggestion.matchedName}`}
                     role="listitem"
                     onMouseEnter={() => setActiveSuggestionIndex(index)}
                   >
-                    <span className="navSearchResultPrimary">
-                      <span className="navSearchResultName">
-                        {suggestion.matchedName.toLowerCase()}
-                      </span>
-                      {suggestion.banned ? <BannedPlayerIcon /> : null}
-                    </span>
-                    <PlayerLink
-                      className="navSearchResultDefault"
-                      username={suggestion.matchedName}
-                      aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s profile`}
-                      onClick={reset}
-                    />
-                    <div
-                      className="navSearchResultActions"
-                      role="group"
-                      aria-label={`${suggestion.matchedName.toLowerCase()} links`}
-                    >
-                      {suggestion.accountUsername ? (
-                        <Link
-                          className="navSearchResultAction"
-                          to="/@/$username/puzzles"
-                          params={{ username: suggestion.accountUsername }}
-                          aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s puzzle dashboard`}
-                          title="Puzzle dashboard"
-                          onClick={reset}
-                        >
-                          <FontAwesomeIcon icon={faPuzzlePiece} aria-hidden="true" />
-                        </Link>
-                      ) : null}
-                      {suggestion.hasAtomicTourPoints ? (
-                        <TournamentPlayerLink
-                          className="navSearchResultAction"
-                          username={suggestion.matchedName}
-                          aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s tournament history`}
-                          title="Tournament history"
-                          onClick={reset}
-                        >
-                          <FontAwesomeIcon icon={faTrophy} aria-hidden="true" />
-                        </TournamentPlayerLink>
-                      ) : null}
+                    <div className="navSearchResultHeader" id={`nav-search-result-${index}`}>
                       <PlayerLink
-                        className="navSearchResultAction"
+                        className="navSearchResultPrimary"
                         username={suggestion.matchedName}
-                        aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s profile`}
-                        title="Profile"
                         onClick={reset}
                       >
-                        <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+                        <span className="navSearchResultName">
+                          {suggestion.matchedName.toLowerCase()}
+                        </span>
+                        {suggestion.banned ? <BannedPlayerIcon /> : null}
                       </PlayerLink>
+                      <div
+                        className="navSearchResultActions"
+                        role="group"
+                        aria-label={`${suggestion.matchedName.toLowerCase()} links`}
+                      >
+                        {suggestion.accountUsername ? (
+                          <Link
+                            className="navSearchResultAction"
+                            to="/@/$username/puzzles"
+                            params={{ username: suggestion.accountUsername }}
+                            aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s puzzle dashboard`}
+                            title="Puzzle dashboard"
+                            onClick={reset}
+                          >
+                            <FontAwesomeIcon icon={faPuzzlePiece} aria-hidden="true" />
+                          </Link>
+                        ) : null}
+                        {suggestion.hasAtomicTourPoints ? (
+                          <TournamentPlayerLink
+                            className="navSearchResultAction"
+                            username={suggestion.matchedName}
+                            aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s tournament history`}
+                            title="Tournament history"
+                            onClick={reset}
+                          >
+                            <FontAwesomeIcon icon={faTrophy} aria-hidden="true" />
+                          </TournamentPlayerLink>
+                        ) : null}
+                        <PlayerLink
+                          className="navSearchResultAction"
+                          username={suggestion.matchedName}
+                          aria-label={`Open ${suggestion.matchedName.toLowerCase()}'s profile`}
+                          title="Profile"
+                          onClick={reset}
+                        >
+                          <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+                        </PlayerLink>
+                      </div>
                     </div>
+                    {suggestion.aliases?.length ? (
+                      <div className="navSearchAliases">
+                        {suggestion.aliases.map(({ name, banned }) => (
+                          <span className="navSearchAlias" key={name}>
+                            <Link to="/@/$username" params={{ username: name }} onClick={reset}>
+                              {name.toLowerCase()}
+                            </Link>
+                            {banned ? <BannedPlayerIcon /> : null}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ))
               : null}

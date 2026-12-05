@@ -803,18 +803,11 @@
 }
 
 .navSearchResult {
-  position: relative;
-  width: 100%;
-  min-height: 38px;
   padding: 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-ui);
   background: transparent;
   color: var(--color-text);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
   transition:
     background 120ms ease,
     border-color 120ms ease,
@@ -823,10 +816,17 @@
 
 .navSearchResult:hover,
 .navSearchResult.active,
-.navSearchResult:has(.navSearchResultDefault:focus-visible) {
+.navSearchResult:focus-within {
   border-color: color-mix(in srgb, var(--color-primary) 34%, transparent);
   background: color-mix(in srgb, var(--color-panel-strong) 78%, var(--color-primary) 22%);
   color: var(--color-heading);
+}
+
+.navSearchResultHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
 }
 
 .navSearchResultName {
@@ -848,30 +848,42 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
-  pointer-events: none;
   text-align: left;
+  text-decoration: none;
 }
 
-.navSearchResultDefault {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
+.navSearchAliases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: 0 5px var(--space-1);
+  font-size: var(--text-sm);
 }
 
-.navSearchResultDefault:focus-visible {
-  outline: 2px solid var(--color-primary-ring);
-  outline-offset: -2px;
+.navSearchAlias {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.navSearchResultAction:focus-visible {
+.navSearchAlias a {
+  color: var(--color-muted);
+  text-underline-offset: 2px;
+}
+
+.navSearchAlias a:hover,
+.navSearchAlias a:focus-visible {
+  color: var(--color-heading);
+}
+
+:is(.navSearchResultPrimary, .navSearchResultAction, .navSearchAlias a):focus-visible {
   outline: 2px solid var(--color-primary-ring);
   outline-offset: 1px;
 }
 
 .navSearchResultActions {
-  position: relative;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1587,6 +1599,12 @@
 
   .navSearchResultAction {
     width: 44px;
+  }
+
+  .navSearchAlias a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height-touch);
   }
 
   .topNav {
