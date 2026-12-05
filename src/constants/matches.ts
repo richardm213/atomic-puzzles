@@ -76,7 +76,7 @@ export const rankingEligibilityByMode: Record<Mode, RankingEligibility> = {
     maxRd: null,
   },
   rapid: {
-    minGames: 10,
+    minGames: 8,
     maxRd: 90,
   },
   wolfrandom: {
