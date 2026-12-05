@@ -1,4 +1,45 @@
-import type { AliasAccountSource } from "../../lib/archive/aliases";
+import type { AliasAccount, AliasAccountSource } from "../../lib/archive/aliases";
+import { normalizeUsername } from "../../utils/playerNames";
+
+export const getProfileAliasRows = (accounts: AliasAccount[], username: string) => {
+  const canonical = normalizeUsername(username);
+  const isCanonical = (account: AliasAccount) =>
+    normalizeUsername(account.alias) === canonical ||
+    normalizeUsername(account.displayAlias) === canonical;
+  const sourceOrder = (account: AliasAccount) =>
+    account.source === "lichess" ? Number(account.isCounted) : 2;
+  const lichessNames = new Set(
+    accounts
+      .filter(({ source }) => source === "lichess")
+      .map(({ alias }) => normalizeUsername(alias)),
+  );
+  const pairedPyChess = new Map<string, AliasAccount[]>();
+  const primaryAccounts = accounts.filter((account) => {
+    const name = normalizeUsername(account.alias);
+    if (account.source !== "pychess" || !lichessNames.has(name)) return true;
+    const paired = pairedPyChess.get(name) ?? [];
+    paired.push(account);
+    pairedPyChess.set(name, paired);
+    return false;
+  });
+
+  return primaryAccounts
+    .sort(
+      (left, right) =>
+        Number(isCanonical(right)) - Number(isCanonical(left)) ||
+        sourceOrder(left) - sourceOrder(right) ||
+        left.displayAlias.localeCompare(right.displayAlias),
+    )
+    .map((account) => ({
+      account,
+      links: [
+        account,
+        ...(account.source === "lichess"
+          ? (pairedPyChess.get(normalizeUsername(account.alias)) ?? [])
+          : []),
+      ],
+    }));
+};
 
 const lichessProfileUrl = (username: string): string =>
   `https://lichess.org/@/${encodeURIComponent(String(username || "").trim())}`;
