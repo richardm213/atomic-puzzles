@@ -34,6 +34,7 @@ const itemNames = {
   lichess_patron_month: "1 month Lichess Patron",
   next_prize_tournament_format: "Choose tournament format",
   atomicdb_analysis_12h: "12-hour AtomicDB analysis",
+  alt_check: "Alt check",
 } satisfies Record<Exclude<ShopRedemption["itemKey"], keyof typeof SHOP_TEXTURE_LABELS>, string>;
 
 const detailString = (redemption: ShopRedemption, key: string): string => {
@@ -49,6 +50,41 @@ const detailStrings = (redemption: ShopRedemption, key: string): string[] => {
 };
 
 const RedemptionDetails = ({ redemption }: { redemption: ShopRedemption }) => {
+  if (redemption.itemKey === "alt_check") {
+    const group = detailString(redemption, "aliasGroup");
+    const kind = detailString(redemption, "kind");
+    const reasoning = detailString(redemption, "reasoning");
+    return (
+      <dl className="shopRedemptionDetails">
+        <div>
+          <dt>Check</dt>
+          <dd>
+            {kind === "link_alt"
+              ? "Link an alt"
+              : kind === "alias_group"
+                ? "Alias group"
+                : "Alt accounts"}
+          </dd>
+        </div>
+        <div>
+          <dt>Accounts</dt>
+          <dd>{detailStrings(redemption, "accounts").join(", ")}</dd>
+        </div>
+        {group ? (
+          <div>
+            <dt>{kind === "link_alt" ? "Main account" : "Possible alias group"}</dt>
+            <dd>{group}</dd>
+          </div>
+        ) : null}
+        {reasoning ? (
+          <div>
+            <dt>Reasoning</dt>
+            <dd style={{ whiteSpace: "pre-wrap" }}>{reasoning}</dd>
+          </div>
+        ) : null}
+      </dl>
+    );
+  }
   if (redemption.itemKey === "username_change") {
     return (
       <dl className="shopRedemptionDetails">
@@ -137,7 +173,9 @@ export const ShopRedemptionsPage = () => {
     if (
       status === "cancelled" &&
       !window.confirm(
-        `Cancel this redemption and refund ${redemption.cost.toLocaleString()} coins?`,
+        redemption.cost === 0
+          ? "Cancel this request?"
+          : `Cancel this redemption and refund ${redemption.cost.toLocaleString()} coins?`,
       )
     ) {
       return;
@@ -145,7 +183,11 @@ export const ShopRedemptionsPage = () => {
     setUpdatingId(redemption.id);
     setError("");
     try {
-      const updated = await updateShopRedemption(redemption.id, status);
+      const updated = await updateShopRedemption(
+        redemption.id,
+        status,
+        redemption.itemKey === "alt_check" && redemption.cost === 0,
+      );
       setRedemptions((current) =>
         current.map((entry) => (entry.id === updated.id ? updated : entry)),
       );
@@ -212,7 +254,11 @@ export const ShopRedemptionsPage = () => {
                     </div>
                     <RedemptionDetails redemption={redemption} />
                     <div className="shopRedemptionMeta">
-                      <span>{redemption.cost.toLocaleString()} coins</span>
+                      <span>
+                        {redemption.cost === 0
+                          ? "Free"
+                          : `${redemption.cost.toLocaleString()} coins`}
+                      </span>
                       <time dateTime={redemption.createdAt}>
                         {formatLocalDateTime(redemption.createdAt)}
                       </time>
@@ -232,7 +278,7 @@ export const ShopRedemptionsPage = () => {
                           onClick={() => void updateStatus(redemption, "cancelled")}
                         >
                           <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
-                          Cancel &amp; refund
+                          {redemption.cost === 0 ? "Cancel request" : "Cancel & refund"}
                         </button>
                         <button
                           type="button"

@@ -139,6 +139,7 @@ const shopItems: {
 const historicalShopItemNames: Partial<Record<ShopItemKey, string>> = {
   username_change: "Change username",
   atomicdb_analysis_12h: "12-hour AtomicDB opening analysis",
+  alt_check: "Alt check",
   next_prize_tournament_format: "Choose the next 100$+ prize tournament format",
 };
 

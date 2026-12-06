@@ -12,6 +12,7 @@ import {
 } from "../../lib/matches/tournamentQueries";
 import { getTournamentRouteId } from "../../lib/matches/tournaments";
 import { appAssetPath } from "../../utils/appAssetPath";
+import { HomeAltCheck } from "./HomeAltCheck";
 import { HomeDirectory } from "./HomeDirectory";
 import { HomeHeroLead } from "./HomeHeroLead";
 import { HomePlayerOfDay } from "./HomePlayerOfDay";
@@ -58,6 +59,7 @@ export const HomePage = () => {
       </section>
 
       <HomePlayerOfDay />
+      <HomeAltCheck />
       <HomeDirectory tournaments={featuredTournaments} LinkComponent={HomeNavigationLink} />
     </div>
   );

@@ -102,6 +102,7 @@ const shopItemLabels: Record<string, string> = {
   theme_amethyst: "the Amethyst theme",
   username_change: "a username change",
   atomicdb_analysis_12h: "AtomicDB analysis",
+  alt_check: "an alt check",
   game_analysis: "Game analysis",
   discord_nitro_month: "Discord Nitro Basic",
   discord_nitro_year: "Discord Nitro Basic",

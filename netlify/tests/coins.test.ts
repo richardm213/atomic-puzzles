@@ -674,6 +674,71 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
+  it("queues the requested account names under the signed-in buyer", async () => {
+    const rpc = vi.fn(async () => ({
+      data: { balance: 8, redemptionId: 24, status: "pending" },
+      error: null,
+    }));
+    mocks.createClient.mockReturnValue({ rpc });
+    const requestId = "942fdeba-49ab-4acf-af75-c54fb7f4f922";
+    const response = await handler({
+      httpMethod: "POST",
+      headers: requestHeaders("Alt_Check_Buyer"),
+      body: JSON.stringify({
+        action: "requestAltCheck",
+        requestId,
+        kind: "alias_group",
+        accounts: [" First_Player ", "second-player"],
+        aliasGroup: "Primary_Player",
+        username: "another-user",
+        cost: 1,
+      }),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("request_alt_check", {
+      p_username: "alt_check_buyer",
+      p_request_id: requestId,
+      p_kind: "alias_group",
+      p_accounts: ["First_Player", "second-player"],
+      p_alias_group: "Primary_Player",
+      p_reasoning: "",
+    });
+  });
+
+  it("requires a main account and reasoning for a free alt-link request", async () => {
+    const rpc = vi.fn(async () => ({
+      data: { balance: 0, redemptionId: 24, status: "pending" },
+      error: null,
+    }));
+    mocks.createClient.mockReturnValue({ rpc });
+    const details = {
+      action: "requestAltCheck",
+      requestId: "942fdeba-49ab-4acf-af75-c54fb7f4f922",
+      kind: "link_alt",
+      accounts: ["Alt_Player"],
+      aliasGroup: "Main_Player",
+    };
+    const send = (reasoning: string) =>
+      handler({
+        httpMethod: "POST",
+        headers: requestHeaders("Alt_Check_Buyer"),
+        body: JSON.stringify({ ...details, reasoning }),
+      });
+
+    expect((await send(" ")).statusCode).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await send(" Both profiles list the same main account. ")).statusCode).toBe(200);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("request_alt_check", {
+      p_username: "alt_check_buyer",
+      p_request_id: details.requestId,
+      p_kind: "link_alt",
+      p_accounts: ["Alt_Player"],
+      p_alias_group: "Main_Player",
+      p_reasoning: "Both profiles list the same main account.",
+    });
+  });
+
   it("uses the signed administrator identity when resolving a redemption", async () => {
     const rpc = vi.fn(async () => ({
       data: {

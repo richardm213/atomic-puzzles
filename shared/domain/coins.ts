@@ -30,6 +30,7 @@ export const SHOP_ITEM_KEYS = [
   ...SHOP_TEXTURE_KEYS,
   "username_change",
   "atomicdb_analysis_12h",
+  "alt_check",
   "discord_nitro_month",
   "discord_nitro_year",
   "discord_nitro_full_month",
@@ -43,6 +44,7 @@ export type ShopItemKey = (typeof SHOP_ITEM_KEYS)[number];
 
 // The temporary closure expires automatically at midnight UTC on November 3, 2026.
 export const SHOP_REOPENS_AT = "2026-11-03T00:00:00.000Z";
+export const ALT_CHECK_PRICE = 2;
 
 export const SHOP_REDEMPTION_STATUSES = ["pending", "fulfilled", "cancelled"] as const;
 export type ShopRedemptionStatus = (typeof SHOP_REDEMPTION_STATUSES)[number];
@@ -56,6 +58,7 @@ export const SHOP_ITEM_COSTS = {
   theme_amethyst: 100,
   username_change: 100,
   atomicdb_analysis_12h: 200,
+  alt_check: ALT_CHECK_PRICE,
   discord_nitro_month: 400,
   discord_nitro_year: 4_000,
   discord_nitro_full_month: 1_200,

@@ -67,10 +67,11 @@ export const fetchShopRedemptions = async (): Promise<ShopRedemption[]> => {
 export const updateShopRedemption = async (
   id: number,
   status: Exclude<ShopRedemptionStatus, "pending">,
+  freeAltLink = false,
 ): Promise<ShopRedemption> => {
   const response = await postApi(
     "/api/coins",
-    { action: "updateRedemption", id, status },
+    { action: "updateRedemption", id, status, ...(freeAltLink ? { freeAltLink } : {}) },
     {
       schema: updateSchema,
       errorMessage: "Unable to update this redemption.",

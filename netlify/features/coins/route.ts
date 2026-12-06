@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { altCheckRequestSchema } from "../../../shared/domain/altCheck";
 import {
+  ALT_CHECK_PRICE,
   COIN_TRANSACTION_REASONS,
   isShopTextureKey,
   isShopThemeKey,
@@ -69,6 +71,7 @@ const addAmount = (amounts: Map<string, number>, username: string, amount: numbe
 };
 
 const bodySchema = z.discriminatedUnion("action", [
+  altCheckRequestSchema,
   z.object({ action: z.literal("summary") }),
   z.object({ action: z.literal("history") }),
   z.object({ action: z.literal("redCharcoalAccess") }),
@@ -90,6 +93,7 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("updateRedemption"),
     id: z.number().int().positive(),
     status: z.enum(["fulfilled", "cancelled"]),
+    freeAltLink: z.boolean().optional(),
   }),
   z.object({
     action: z.literal("give"),
@@ -284,17 +288,35 @@ export const coinsRoute = async (event: FunctionEvent) => {
       if (error) throw new Error(`Unable to load shop redemptions: ${error.message}`);
       return identityResponse(identity, 200, { redemptions: data });
     }
-    const { data, error } = await supabase.rpc("update_shop_redemption_status", {
-      p_id: input.id,
-      p_status: input.status,
-      p_updated_by: username,
-    });
+    const { data, error } = input.freeAltLink
+      ? await supabase
+          .from("shop_redemptions")
+          .update({
+            status: input.status,
+            fulfilled_by: username,
+            fulfilled_at: new Date().toISOString(),
+          })
+          .eq("id", input.id)
+          .eq("status", "pending")
+          .eq("item_key", "alt_check")
+          .eq("request_details->>kind", "link_alt")
+          .eq("cost", 0)
+          .select(
+            "id,username,item_key,cost,status,created_at,fulfilled_at,fulfilled_by,request_details",
+          )
+          .maybeSingle()
+      : await supabase.rpc("update_shop_redemption_status", {
+          p_id: input.id,
+          p_status: input.status,
+          p_updated_by: username,
+        });
     if (error) {
       if (/pending shop redemption not found/i.test(error.message)) {
         throw new HttpError(409, "This redemption is no longer pending.");
       }
       throw new Error(`Unable to update shop redemption: ${error.message}`);
     }
+    if (!data) throw new HttpError(409, "This redemption is no longer pending.");
     return identityResponse(identity, 200, { redemption: data });
   }
   if (input.action === "history") {
@@ -382,6 +404,16 @@ export const coinsRoute = async (event: FunctionEvent) => {
         p_players: input.players,
       });
     }
+    if (input.action === "requestAltCheck") {
+      return supabase.rpc("request_alt_check", {
+        p_username: username,
+        p_request_id: input.requestId,
+        p_kind: input.kind,
+        p_accounts: input.accounts,
+        p_alias_group: input.kind === "alts" ? "" : input.aliasGroup,
+        p_reasoning: input.kind === "link_alt" ? input.reasoning : "",
+      });
+    }
     return supabase.rpc(
       isShopThemeKey(input.itemKey) || isShopTextureKey(input.itemKey)
         ? "purchase_shop_theme"
@@ -401,6 +433,12 @@ export const coinsRoute = async (event: FunctionEvent) => {
       throw new HttpError(409, "You already claimed today’s bonus.");
     }
     if (/not enough coins/i.test(error.message)) {
+      if (input.action === "requestAltCheck") {
+        throw new HttpError(
+          409,
+          `You need ${ALT_CHECK_PRICE * input.accounts.length} coins for this request.`,
+        );
+      }
       const redemptionCost =
         input.action === "requestAtomicDbAnalysis"
           ? SHOP_ITEM_COSTS.atomicdb_analysis_12h
@@ -415,6 +453,9 @@ export const coinsRoute = async (event: FunctionEvent) => {
             ? "You need 200 coins to request this analysis."
             : `You need ${redemptionCost.toLocaleString()} coins to buy this item.`,
       );
+    }
+    if (/alt check request id already used/i.test(error.message)) {
+      throw new HttpError(409, "This request was already submitted with different account names.");
     }
     if (/recipient must have/i.test(error.message)) {
       throw new HttpError(404, "That player does not have an Atomic Puzzles account.");

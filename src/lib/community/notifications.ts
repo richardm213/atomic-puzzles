@@ -161,6 +161,9 @@ export const notificationCopy = (notification: UserNotification): string => {
     return `${notification.actor_username ?? "Someone"} requested ${notification.coin_amount ?? 0} coins.`;
   }
   if (notification.notification_type === "shop_redemption") {
+    if (notification.shop_item_key === "alt_check") {
+      return `${notification.actor_username ?? "Someone"} requested an alt check.`;
+    }
     if (notification.shop_item_key === "username_change") {
       return `${notification.actor_username ?? "Someone"} requested a username change.`;
     }

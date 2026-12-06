@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { altCheckRequestSchema } from "../../../shared/domain/altCheck";
 import {
   COIN_TRANSACTION_REASONS,
   type CoinTransactionReason,
@@ -215,6 +216,8 @@ export const claimDailyCoins = async (): Promise<CoinSummary> => {
   return result;
 };
 export const redeemShopItem = (itemKey: ShopItemKey) => request({ action: "redeem", itemKey });
+export const requestAltCheck = (details: Omit<z.input<typeof altCheckRequestSchema>, "action">) =>
+  request({ action: "requestAltCheck", ...details });
 export const checkShopThemeAccess = async (
   itemKey: ShopThemeKey,
   signal?: AbortSignal,
