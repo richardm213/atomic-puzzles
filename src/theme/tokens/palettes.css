@@ -513,12 +513,6 @@
 /* Keep custom color stops on the texture canvas, independent of the site's palette. */
 :root {
   --texture-canvas-floor: var(--color-page-bottom);
-  --texture-canvas-fade-color: var(--texture-canvas-floor);
-  --texture-canvas-fade: linear-gradient(
-    180deg,
-    transparent var(--canvas-fade-start),
-    var(--texture-canvas-fade-color) var(--canvas-fade-end)
-  );
   --texture-canvas-base: linear-gradient(
     180deg,
     var(--color-page-top),
@@ -549,33 +543,6 @@
   --texture-color-weight: 27%;
 }
 
-/* Keep a faint layer of the texture visible as interior pages scroll. */
-:root[data-theme]:is(
-    [data-texture="industrial"],
-    [data-texture="canopy"],
-    [data-texture="crystal"],
-    [data-texture="folded_city"],
-    [data-texture^="texture_"],
-    [data-texture="auto"]:is(
-      [data-palette="ruby"],
-      [data-palette="emerald"],
-      [data-palette="amethyst"],
-      [data-palette="inception"]
-    )
-  ):has(.appShell[data-page-canvas]:not([data-page-canvas="home"])) {
-  --page-interior-background: transparent;
-  --canvas-fade-start: 12rem;
-  --canvas-fade-end: clamp(42rem, 110svh, 68rem);
-  --texture-canvas-fade-color: color-mix(in oklab, var(--texture-canvas-floor) 76%, transparent);
-}
-
-:root[data-theme]:is([data-texture="crystal"], [data-texture="auto"][data-palette="amethyst"]):has(
-    .appShell[data-page-canvas]:not([data-page-canvas="home"])
-  ) {
-  --canvas-fade-end: clamp(30rem, 80svh, 46rem);
-  --texture-canvas-fade-color: color-mix(in oklab, var(--texture-canvas-floor) 95%, transparent);
-}
-
 /* Red Charcoal layers a weathered rock face and a muted ore seam into the canvas. */
 :root[data-theme]:is([data-texture="industrial"], [data-texture="auto"][data-palette="ruby"]) {
   --ruby-dust: oklch(
@@ -599,7 +566,11 @@
   );
   --ruby-glow: color-mix(in oklab, var(--ruby-ore) var(--canvas-strength), transparent);
   --page-background:
-    var(--texture-canvas-fade),
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
     repeating-linear-gradient(
       calc(116deg + var(--canvas-tilt)),
       var(--ruby-grain) 0 1px,
@@ -682,7 +653,11 @@
     transparent
   );
   --page-background:
-    var(--texture-canvas-fade),
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
     radial-gradient(
       ellipse 44% 17rem at var(--canvas-focus-x) var(--canvas-focus-y),
       var(--amethyst-reflection),
@@ -762,7 +737,11 @@
   --forest-leaf: color-mix(in oklab, var(--forest-foliage) var(--canvas-strength), transparent);
   --forest-light: color-mix(in oklab, var(--forest-sun) var(--canvas-strength), transparent);
   --page-background:
-    var(--texture-canvas-fade),
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
     radial-gradient(
       ellipse 42% 16rem at var(--canvas-focus-x) var(--canvas-focus-y),
       var(--forest-light),
@@ -843,7 +822,12 @@
   /* Paint once on the full-width shell, through the page wrappers. */
   --page-interior-background: transparent;
   --page-background:
-    var(--texture-canvas-fade), var(--shop-texture-art), var(--texture-canvas-base);
+    linear-gradient(
+      180deg,
+      transparent var(--canvas-fade-start),
+      var(--texture-canvas-floor) var(--canvas-fade-end)
+    ),
+    var(--shop-texture-art), var(--texture-canvas-base);
 }
 
 :root[data-theme="light"]:is([data-texture^="texture_"], [data-texture="folded_city"]) {
