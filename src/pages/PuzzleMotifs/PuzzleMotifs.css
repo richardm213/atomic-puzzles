@@ -2,7 +2,7 @@
   min-height: var(--page-shell-min-height);
   min-height: var(--page-shell-min-height-dynamic);
   padding: var(--page-shell-padding);
-  background: var(--color-page-bottom);
+  background: var(--page-interior-background, var(--color-page-bottom));
 }
 
 .motifsShell {
