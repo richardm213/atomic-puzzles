@@ -92,13 +92,13 @@ const indexLines = (fen: string, lines: string[][], displayOnly = false) => {
         const original = originals.get(nextKey);
         if (original?.node.firstOccurrence) {
           nextOriginal = original.node;
-          // Both move orders are still following the same sequence. Keep the
-          // first jump and leave this branch visible, including any extra moves.
-          if (original.parent !== linkedOriginal) {
-            child.transposition = {
-              ...original.node.firstOccurrence,
-              sharedContinuation: containsContinuation(original.node, child),
-            };
+          const newLink = original.parent !== linkedOriginal;
+          // After showing local alternatives, link the matching tail without
+          // hiding the moves or annotations that made the earlier link partial.
+          if (newLink || (parent.children.size > 1 && child.children.size > 0)) {
+            const sharedContinuation = containsContinuation(original.node, child);
+            if (newLink || sharedContinuation)
+              child.transposition = { ...original.node.firstOccurrence, sharedContinuation };
           }
         } else originals.set(nextKey, { node: child, parent });
       }

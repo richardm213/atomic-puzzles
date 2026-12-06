@@ -117,6 +117,34 @@ describe("puzzle transpositions", () => {
     expect(synchronizeTranspositions(fixture.fen, synchronized)).toEqual(synchronized);
   });
 
+  it("links a shared tail after preserving distinct underpromotion annotations", () => {
+    const fen = "8/4P2k/8/3n4/8/8/2p3R1/7K b - - 0 45";
+    const pgn = `45... Nxe7
+      (45... Nc7 46. e8=Q Nxe8 47. Kh2 Kh6 48. Rg1 c1=Q (48... c1=R) 49. Rg6+ Kh5 50. Rg5+ Kh4)
+      46. Kh2 Kh6 47. Rg1 c1=Q (47... c1=R?) 48. Rg6+ Kh5 49. Rg5+ Kh4`;
+    const tree = buildTranspositionMoveTree(fen, linesFromPgn(fen, pgn));
+    const alternate = tree.children.get("Nc7")?.children.get("e8=Q")?.children.get("Nxe8");
+    expect(alternate?.transposition).toEqual({
+      lineIndex: 0,
+      moveIndex: 0,
+      sharedContinuation: false,
+    });
+
+    const promotion = alternate?.children.get("Kh2")?.children.get("Kh6")?.children.get("Rg1");
+    const original = tree.children
+      .get("Nxe7")
+      ?.children.get("Kh2")
+      ?.children.get("Kh6")
+      ?.children.get("Rg1");
+    expect(original?.children.has("c1=R?")).toBe(true);
+    expect(promotion?.children.has("c1=R")).toBe(true);
+    expect(promotion?.children.get("c1=Q")?.transposition).toEqual({
+      lineIndex: 0,
+      moveIndex: 4,
+      sharedContinuation: true,
+    });
+  });
+
   it("keeps repetitions local to their line, but still links alternate move orders", () => {
     const repeated = ["e4", "e5", "Nf3", "Nc6", "Ng1", "Nb8", "d4"];
     expect(synchronizeTranspositions(INITIAL_FEN, [repeated])).toEqual([repeated]);
