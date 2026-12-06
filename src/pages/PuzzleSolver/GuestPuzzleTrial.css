@@ -132,14 +132,14 @@
 
 .guestPuzzleTrial .guestPuzzleNext {
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
   font-weight: 650;
 }
 
 .guestPuzzleTrial .guestPuzzleNext:hover {
   border-color: var(--color-primary-hover);
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 @media (max-width: 560px) {

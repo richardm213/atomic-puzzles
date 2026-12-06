@@ -197,7 +197,7 @@
   accent-color: var(--color-primary);
 }
 .recentMatchesPanel .analyzeButton:hover:not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 .recentMatchesPanel .analyzeButton:disabled {
   cursor: not-allowed;

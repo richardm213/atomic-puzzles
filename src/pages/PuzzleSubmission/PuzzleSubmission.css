@@ -483,7 +483,7 @@
 
 .queuePrimaryButton {
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: white;
 }
 
@@ -523,7 +523,7 @@
 }
 
 .queuePrimaryButton:hover:not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .queuePrimaryButton:disabled,

@@ -14,7 +14,7 @@ export const HomeHeroLead = ({
   <div className="homeHeroLead">
     <h1 id="home-title">Atomic chess puzzles, rankings, and matches</h1>
     <p className="homePuzzleCount">
-      <strong>2,000+</strong> puzzles available
+      <strong>2,500+</strong> puzzles available
     </p>
     <div className="homeHeroActions">
       <LinkComponent className="homePrimaryCta" href="/solve">

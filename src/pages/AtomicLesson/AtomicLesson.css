@@ -254,7 +254,7 @@
 
 .atomicLessonPrimary {
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
 }
 

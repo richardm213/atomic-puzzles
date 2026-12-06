@@ -912,7 +912,7 @@
 }
 
 .playerProfilePanel .analyzeButton:hover:not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .playerProfilePanel .analyzeButton:disabled {

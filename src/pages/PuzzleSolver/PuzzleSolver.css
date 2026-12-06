@@ -617,7 +617,7 @@ button.puzzleRatingBadge.editable:focus-visible {
 .puzzleRatingEditor button {
   padding: 4px 8px;
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
   cursor: pointer;
 }
@@ -629,7 +629,7 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .puzzleRatingEditor button:hover:not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .puzzleRatingEditor button.secondary:hover:not(:disabled) {
@@ -1211,7 +1211,7 @@ button.puzzleRatingBadge.editable:focus-visible {
 .puzzleIssueSuccess button,
 .puzzleIssueLogin button {
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
 }
 
@@ -1418,12 +1418,12 @@ button.puzzleRatingBadge.editable:focus-visible {
 
 .puzzleExplanationFormActions button[type="submit"] {
   border-color: color-mix(in srgb, var(--color-primary) 68%, var(--color-border));
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
 }
 
 .puzzleExplanationFormActions button[type="submit"]:hover:not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .puzzleExplanationMessage {

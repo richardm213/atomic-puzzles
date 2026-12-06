@@ -93,7 +93,7 @@
 
 .h2hSearchButton:hover:not(:disabled) {
   border-color: var(--color-primary-hover);
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
   color: var(--color-on-primary);
 }
 

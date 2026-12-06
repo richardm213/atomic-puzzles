@@ -127,13 +127,13 @@
 }
 
 .motifRenameActions .motifRenameSave {
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
 }
 
 .motifRenameActions .motifRenameSave:hover:not(:disabled),
 .motifRenameActions .motifRenameSave:active:not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .motifRenameActions button:disabled {

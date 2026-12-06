@@ -142,7 +142,7 @@
   min-height: 46px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
   font: inherit;
   font-weight: 650;
@@ -151,7 +151,7 @@
 
 .coinProfileSubmit:hover:not(:disabled),
 .coinProfileSuccess button:hover {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .coinProfileSubmit:disabled,

@@ -12,7 +12,7 @@ export const TACTICAL_MOTIFS_DESCRIPTION =
   "Explore atomic chess tactics through definitions and replayable puzzle examples.";
 export const HOME_TITLE = "Atomic Chess Puzzles, Analysis & Rankings | Atomic Puzzles";
 export const HOME_DESCRIPTION =
-  "Improve at atomic chess with 2,000+ puzzles, an analysis board, opening practice, player rankings, and Atomic World Championship brackets.";
+  "Improve at atomic chess with 2,500+ puzzles, an analysis board, opening practice, player rankings, and Atomic World Championship brackets.";
 
 export const canonicalUrlForPath = (path: string): string => {
   const pathname = new URL(path, SITE_URL).pathname.replace(/\/+$/, "");

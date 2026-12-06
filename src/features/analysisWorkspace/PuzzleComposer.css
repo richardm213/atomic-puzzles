@@ -126,12 +126,12 @@
 
 .boardPuzzleComposerActions button.boardPuzzleComposerSubmit {
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
 }
 
 .boardPuzzleComposerActions button.boardPuzzleComposerSubmit:is(:hover, :active):not(:disabled) {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 :is(.boardPuzzleComposerActions, .boardPuzzleComposerRetry) button:focus-visible,

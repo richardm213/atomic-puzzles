@@ -12,6 +12,9 @@
   --color-primary-text: var(--color-primary-soft);
   --color-action-fill: var(--color-primary);
   --color-action-fill-hover: var(--color-primary-hover);
+  --background-primary-action: var(--primary-action-texture, none) var(--color-action-fill);
+  --background-primary-action-hover: var(--primary-action-texture, none)
+    var(--color-action-fill-hover);
   --puzzle-level-hue-1: 180;
   --puzzle-level-hue-2: 250;
   --puzzle-level-hue-3: 85;
@@ -228,9 +231,29 @@
   --opa-badge-hue: 83;
   --gem-hue: 295;
   --gem-nav-hue: 295;
-  --gem-action-chroma: 0.115;
+  --gem-action-chroma: 0.16;
   --gem-accent-chroma: 0.14;
-  --gem-nav-chroma: 0.16;
+  --gem-nav-chroma: 0.21;
+  --color-nav-notification-icon: color-mix(
+    in srgb,
+    var(--color-primary-soft) 68%,
+    var(--color-muted)
+  );
+  --primary-action-texture: linear-gradient(
+    135deg,
+    oklch(88% 0.09 315 / 12%) 0 13%,
+    transparent 13% 90%,
+    oklch(28% 0.13 284 / 24%) 90%
+  );
+  --home-primary-action-texture:
+    linear-gradient(
+      133deg,
+      oklch(88% 0.09 310 / 9%) 0 18%,
+      transparent 18% 65%,
+      oklch(27% 0.12 281 / 20%) 65% 81%,
+      transparent 81%
+    ),
+    linear-gradient(167deg, oklch(82% 0.085 297 / 4%), transparent 57%);
   --board-threat-ink: oklch(42% 0.11 74);
 }
 
@@ -353,8 +376,11 @@
   --gem-canvas-chroma: 0.028;
   --gem-surface-chroma: 0.025;
   --gem-wash: 13%;
-  --brand-mark-color: oklch(82% 0.17 310);
-  --brand-mark-tile: oklch(31% 0.15 293);
+  --brand-mark-color: oklch(85% 0.13 319);
+  --brand-mark-tile: oklch(33% 0.16 289);
+  --brand-wordmark-color: oklch(87% 0.1 305);
+  --brand-wordmark-background: linear-gradient(100deg, oklch(94% 0.055 320), oklch(83% 0.12 291));
+  --brand-wordmark-text-fill: transparent;
 }
 
 /* Ruby uses charcoal materials with a faint crimson tint. */
@@ -394,6 +420,12 @@
   --brand-mark-color: var(--color-nav-badge);
   --brand-mark-tile: color-mix(in srgb, var(--color-nav-badge) 2%, var(--color-page-top));
   --page-background: linear-gradient(180deg, var(--color-page-top), var(--color-page-bottom));
+}
+
+:root[data-theme="light"][data-palette="amethyst"] {
+  --brand-mark-color: oklch(48% 0.18 304);
+  --brand-mark-tile: oklch(93% 0.05 292);
+  --brand-wordmark-color: oklch(40% 0.12 306);
 }
 
 /* Ruby Light pairs clear crimson accents with neutral charcoal text. */

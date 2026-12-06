@@ -114,7 +114,7 @@
 
 .puzzleIssueActions button.primary {
   border-color: color-mix(in srgb, var(--color-primary) 60%, var(--color-border));
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
 }
 

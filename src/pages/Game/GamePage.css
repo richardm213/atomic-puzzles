@@ -1230,7 +1230,7 @@
   padding: 0 13px;
   border: 1px solid transparent;
   border-radius: var(--radius-ui);
-  background: var(--color-primary);
+  background: var(--background-primary-action);
   color: var(--color-on-primary);
   font: inherit;
   font-size: 13px;
@@ -1242,7 +1242,7 @@
 }
 
 .gameComputerRequest > button:hover {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .gameComputerRequest > button:active {

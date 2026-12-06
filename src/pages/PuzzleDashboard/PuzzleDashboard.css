@@ -86,7 +86,8 @@
 
 .puzzleDashboardActionLink.primary {
   border-color: color-mix(in srgb, var(--color-primary) 62%, var(--color-border));
-  background: color-mix(in srgb, var(--color-primary) 80%, var(--color-panel-strong));
+  background: var(--primary-action-texture, none)
+    color-mix(in srgb, var(--color-primary) 80%, var(--color-panel-strong));
   color: var(--color-on-primary);
 }
 
@@ -97,7 +98,7 @@
 }
 
 .puzzleDashboardActionLink.primary:hover {
-  background: var(--color-primary-hover);
+  background: var(--background-primary-action-hover);
 }
 
 .puzzleDashboardActionLink:active:not(:disabled) {
