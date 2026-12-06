@@ -39,6 +39,7 @@ const singleColumnGroups = new Set([
   "awc-2026-losers-round-2",
   "awc-2026-losers-round-3",
   "awc-2026-losers-round-4",
+  "awc-2026-losers-round-5",
 ]);
 
 export const BettingMarketBrowser = ({

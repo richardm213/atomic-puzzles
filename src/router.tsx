@@ -547,6 +547,13 @@ const awcLosersRound4PredictionMarketRoute = createRoute({
   component: PredictionMarketPage,
 });
 
+const awcLosersRound5PredictionMarketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/betting/awc-2026-losers-round-5",
+  loader: loadPredictionMarketRoute,
+  component: PredictionMarketPage,
+});
+
 const awcSemifinalsPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-semifinals",
@@ -1101,6 +1108,7 @@ const routeTree = rootRoute.addChildren([
   awcLosersRound2PredictionMarketRoute,
   awcLosersRound3PredictionMarketRoute,
   awcLosersRound4PredictionMarketRoute,
+  awcLosersRound5PredictionMarketRoute,
   awcRoundOf16PredictionMarketRoute,
   tournamentRoute,
   tournamentTabRoute,

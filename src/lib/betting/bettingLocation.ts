@@ -4,6 +4,7 @@ type PredictionMarketCategory = keyof typeof predictionGroupIdByCategory;
 const bettingViews: readonly BettingView[] = ["markets", "mine", "all", "suggestions"];
 const defaultMarketCategory = "AWC Finals";
 export const otherMarketCategories: readonly string[] = [
+  "AWC Losers 4",
   "AWC Semifinals",
   "AWC Losers 3",
   "AWC Losers 2",
@@ -14,6 +15,7 @@ export const otherMarketCategories: readonly string[] = [
 ];
 export const predictionGroupIdByCategory = {
   "AWC Finals": "awc-2026-finals",
+  "AWC Losers 5": "awc-2026-losers-round-5",
   "AWC Semifinals": "awc-2026-semifinals",
   "AWC Losers 4": "awc-2026-losers-round-4",
   "AWC Losers 3": "awc-2026-losers-round-3",
