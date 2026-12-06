@@ -98,6 +98,17 @@
   color: var(--color-heading);
 }
 
+.methodologyIconHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.methodologyIconHeading > svg {
+  flex: none;
+  color: var(--color-warning);
+}
+
 .methodologyIntroCard > p,
 .methodologySection > p,
 .methodologyEligibility li {

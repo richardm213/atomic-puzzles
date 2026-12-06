@@ -50,6 +50,24 @@ const chessComProfileUrl = (username: string): string =>
 export const NON_COUNTED_ALIAS_MESSAGE =
   "This account is marked as a drunk account and is not included in the rating system.";
 
+export const DrunkAccountIcon = () => (
+  <svg
+    width="1em"
+    height="1em"
+    viewBox="0 0 20 20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d="M4.5 8v6.75a2 2 0 0 0 2 2H11a2 2 0 0 0 2-2V8m0 .5h1.5a2.25 2.25 0 0 1 0 4.5H13M8.75 10.5v3.75" />
+    <path d="M4.5 8a1.75 1.75 0 1 1 .5-3.43 2.5 2.5 0 0 1 4.4-.9A2.25 2.25 0 1 1 11 8H4.5Z" />
+  </svg>
+);
+
 export const profileResultToneClass = (playerScore: number, opponentScore: number): string => {
   if (playerScore > opponentScore) return " winner";
   if (playerScore < opponentScore) return " loser";

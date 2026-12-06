@@ -1,7 +1,5 @@
 import "./RankingsMethodology.css";
 
-import { faBeerMugEmpty } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link } from "@tanstack/react-router";
 
 import { Seo } from "../../components/Seo/Seo";
@@ -12,6 +10,7 @@ import {
   yearlyRankingEligibilityByMode,
   yearlyRankingMaxRdByMode,
 } from "../../constants/matches";
+import { DrunkAccountIcon } from "../../features/profile/profilePresentation";
 
 const ratingFaq = [
   {
@@ -116,7 +115,7 @@ export const RankingsMethodologyPage = () => (
 
         <section id="drunk-accounts" className="methodologySection">
           <h2 className="methodologyIconHeading">
-            <FontAwesomeIcon icon={faBeerMugEmpty} aria-hidden="true" />
+            <DrunkAccountIcon />
             <span>How drunk accounts are handled</span>
           </h2>
           <p>

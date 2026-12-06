@@ -2,7 +2,6 @@ import "../../components/MatchHistoryTable/MatchHistoryTable.css";
 import "./PlayerProfile.css";
 
 import {
-  faBeerMugEmpty,
   faChartLine,
   faClockRotateLeft,
   faComment,
@@ -38,6 +37,7 @@ import {
 } from "../../features/profile/profileNavigation";
 import {
   ChessComProfileIcon,
+  DrunkAccountIcon,
   getAliasProfileHref,
   getAliasProfileSourceLabel,
   getProfileAliasRows,
@@ -902,7 +902,7 @@ export const PlayerProfilePage = ({
                                 aria-label={NON_COUNTED_ALIAS_MESSAGE}
                                 tabIndex={0}
                               >
-                                <FontAwesomeIcon icon={faBeerMugEmpty} aria-hidden="true" />
+                                <DrunkAccountIcon />
                                 <span className="profileAliasTooltip" role="tooltip">
                                   {NON_COUNTED_ALIAS_MESSAGE} For more info,
                                   <Link

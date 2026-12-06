@@ -729,25 +729,13 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-warning) 26%, var(--color-border));
-  background: color-mix(in srgb, var(--color-warning-soft-bg) 62%, white 38%);
-  color: color-mix(in srgb, var(--color-warning) 68%, #6b4b12);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--color-warning) 8%, transparent);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--color-warning);
+  background: var(--color-warning-soft-bg);
+  font-size: 18px;
   cursor: default;
-  transition:
-    transform 140ms ease,
-    border-color 140ms ease,
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.profileAliasStatus > svg:first-child {
-  font-size: 14px;
-  line-height: 1;
 }
 
 .profileAliasTooltip {
@@ -791,15 +779,6 @@
   opacity: 1;
   pointer-events: auto;
   transform: translate(-50%, 0);
-}
-
-.profileAliasStatus:hover,
-.profileAliasStatus:focus-within {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--color-warning) 44%, var(--color-border));
-  background: color-mix(in srgb, var(--color-warning-soft-bg) 72%, white 28%);
-  color: color-mix(in srgb, var(--color-warning) 78%, #5b3200);
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--color-warning) 12%, transparent);
 }
 
 .profileAliasTooltipLink {
@@ -920,23 +899,6 @@
 
 .chessComIconHighlight {
   fill: var(--color-chesscom-icon-highlight);
-}
-
-:root:not([data-theme="light"]) .profileAliasStatus {
-  width: 18px;
-  height: 18px;
-  border: 0;
-  background: transparent;
-  color: color-mix(in srgb, #ffd166 80%, white);
-  box-shadow: none;
-}
-
-:root:not([data-theme="light"]) .profileAliasStatus:hover,
-:root:not([data-theme="light"]) .profileAliasStatus:focus-within {
-  border: 0;
-  background: transparent;
-  color: color-mix(in srgb, #ffd166 88%, white);
-  box-shadow: none;
 }
 
 :root:not([data-theme="light"]) .profileAliasPyChessLink {
