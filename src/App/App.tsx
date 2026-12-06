@@ -4,11 +4,10 @@ import { Outlet, useMatches } from "@tanstack/react-router";
 
 import { CoinEarnedToast } from "../components/CoinEarnedToast/CoinEarnedToast";
 import { TopNav } from "../components/TopNav/TopNav";
-import { AppSettingsProvider } from "../context/AppSettings";
 import { AuthProvider } from "../context/AuthContext";
 import { VariantBoardSettingsProvider } from "../context/VariantBoardSettings";
 import { usePreserveScrollOnSelectChange } from "../hooks/usePreserveScrollOnSelectChange";
-import { SiteTextureAppearance } from "./SiteTextureAppearance";
+import { SiteAppearanceProvider } from "./SiteTextureAppearance";
 
 const pageCanvas = (path: string) => {
   if (path === "/") return "home";
@@ -30,8 +29,7 @@ export const App = () => {
 
   return (
     <AuthProvider>
-      <AppSettingsProvider>
-        <SiteTextureAppearance />
+      <SiteAppearanceProvider>
         <VariantBoardSettingsProvider>
           <div className="appShell" data-page-canvas={canvas}>
             <a className="skipLink" href="#main-content">
@@ -44,7 +42,7 @@ export const App = () => {
             </main>
           </div>
         </VariantBoardSettingsProvider>
-      </AppSettingsProvider>
+      </SiteAppearanceProvider>
     </AuthProvider>
   );
 };

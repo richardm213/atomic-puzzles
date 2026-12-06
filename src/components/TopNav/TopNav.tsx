@@ -22,7 +22,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { SHOP_THEME_ITEMS } from "../../../shared/domain/coins";
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
 import {
   CONNECT_FOUR_ANALYSIS_PATH,
@@ -39,7 +38,7 @@ import { useNotificationInbox } from "../../hooks/useNotificationInbox";
 import { isBoardSoundSet, playBoardSound } from "../../lib/boardSounds/boardSounds";
 import { resetVisibleBoardSizes } from "../../lib/chess/boardSize";
 import { formatCoinBalance } from "../../lib/coins/coinDisplay";
-import { coinSummaryQueryOptions, shopThemeAccessQueryOptions } from "../../lib/coins/coinQueries";
+import { coinSummaryQueryOptions } from "../../lib/coins/coinQueries";
 import { appAssetPath } from "../../utils/appAssetPath";
 import { getBrowserStorageItem, setBrowserStorageItem } from "../../utils/browserStorage";
 import { normalizeUsername } from "../../utils/playerNames";
@@ -121,7 +120,6 @@ export const TopNav = () => {
   });
   const {
     theme,
-    setTheme,
     colorMode,
     pieceSet,
     setPieceSet,
@@ -153,10 +151,6 @@ export const TopNav = () => {
   } = useAppSettings();
   const normalizedAuthUsername = normalizeUsername(user?.username);
   const hasAllSiteThemes = isAuthenticated && hasComplimentarySiteThemes(user?.username);
-  const amethystAccess = useQuery({
-    ...shopThemeAccessQueryOptions(normalizedAuthUsername, SHOP_THEME_ITEMS.amethyst),
-    enabled: isAuthenticated && !hasAllSiteThemes && theme === "amethyst",
-  });
   const [profileUsername, setProfileUsername] = useState(() =>
     getStoredProfileUsername(user?.username),
   );
@@ -241,25 +235,6 @@ export const TopNav = () => {
       cancelled = true;
     };
   }, [normalizedAuthUsername, profileMenuOpen]);
-
-  useEffect(() => {
-    if (isLoading || hasAllSiteThemes || theme === "default" || theme === "ruby") return;
-    if (
-      theme === "amethyst" &&
-      isAuthenticated &&
-      (amethystAccess.isPending || amethystAccess.data)
-    )
-      return;
-    setTheme("default");
-  }, [
-    amethystAccess.data,
-    amethystAccess.isPending,
-    hasAllSiteThemes,
-    isAuthenticated,
-    isLoading,
-    setTheme,
-    theme,
-  ]);
 
   const resolvedProfileUsername = profileUsername || normalizedAuthUsername;
 

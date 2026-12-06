@@ -586,14 +586,30 @@ export const getBoardThemeColors = (
   );
 };
 
+export const useStoredSiteAppearance = () =>
+  usePersistedState(STORAGE_KEYS.siteAppearance, siteAppearanceSchema, loadLegacySiteAppearance);
+
 export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
+  const appearance = useStoredSiteAppearance();
+  return (
+    <ResolvedAppSettingsProvider appearance={appearance}>{children}</ResolvedAppSettingsProvider>
+  );
+};
+
+export const ResolvedAppSettingsProvider = ({
+  appearance: [{ theme: savedTheme, colorMode: preferredColorMode }, setSiteAppearance],
+  availableTheme = savedTheme,
+  children,
+}: {
+  appearance: ReturnType<typeof useStoredSiteAppearance>;
+  availableTheme?: Theme;
+  children: ReactNode;
+}) => {
   const [keyboardShortcuts, setKeyboardShortcuts] = usePersistedState(
     "atomic-puzzles.keyboard-shortcuts",
     keyboardShortcutSettingsSchema,
     DEFAULT_KEYBOARD_SHORTCUTS,
   );
-  const [{ theme: savedTheme, colorMode: preferredColorMode }, setSiteAppearance] =
-    usePersistedState(STORAGE_KEYS.siteAppearance, siteAppearanceSchema, loadLegacySiteAppearance);
   const [siteTexture, setSiteTexture] = usePersistedState(
     STORAGE_KEYS.siteTexture,
     siteTextureSchema,
@@ -604,7 +620,7 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
     siteTextureColorsSchema,
     DEFAULT_SITE_TEXTURE_COLORS,
   );
-  const theme = getAvailableSiteTheme(savedTheme);
+  const theme = getAvailableSiteTheme(availableTheme);
   // A dark-only palette changes the rendered mode, not the user's Light/Dark preference.
   const colorMode = isDarkOnlyTheme(theme) ? "dark" : preferredColorMode;
   const setTheme = useCallback(
@@ -615,9 +631,9 @@ export const AppSettingsProvider = ({ children }: { children: ReactNode }) => {
   const setColorMode = useCallback(
     (colorMode: ColorMode) =>
       setSiteAppearance((current) =>
-        isDarkOnlyTheme(getAvailableSiteTheme(current.theme)) ? current : { ...current, colorMode },
+        isDarkOnlyTheme(theme) ? current : { ...current, colorMode },
       ),
-    [setSiteAppearance],
+    [setSiteAppearance, theme],
   );
   const [boardAppearance, { resetBoardAppearance, setters: boardAppearanceSetters }] =
     useBoardAppearance(getBoardProfile(theme, colorMode));

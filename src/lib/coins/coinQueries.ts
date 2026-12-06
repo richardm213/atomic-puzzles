@@ -2,6 +2,12 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import type { ShopThemeKey } from "../../../shared/domain/coins";
 import {
+  getBrowserStorageJson,
+  removeBrowserStorageItem,
+  setBrowserStorageJson,
+} from "../../utils/browserStorage";
+import { normalizeUsername } from "../../utils/playerNames";
+import {
   checkShopThemeAccess,
   type CoinSummary,
   fetchCoinRankings,
@@ -20,13 +26,48 @@ export const coinQueryKeys = {
     ["coins", "theme-access", username, itemKey] as const,
 };
 
-export const shopThemeAccessQueryOptions = (username: string, itemKey: ShopThemeKey) =>
-  queryOptions({
-    queryKey: coinQueryKeys.themeAccess(username, itemKey),
-    queryFn: () => checkShopThemeAccess(itemKey),
-    staleTime: Number.POSITIVE_INFINITY,
+const themeAccessStorageKey = (username: string, itemKey: ShopThemeKey) =>
+  `atomic-puzzles.theme-access.${username}.${itemKey}`;
+
+const storeShopThemeAccess = (username: string, itemKey: ShopThemeKey, owned: boolean): void => {
+  if (!username) return;
+  const key = themeAccessStorageKey(username, itemKey);
+  if (owned) setBrowserStorageJson("local", key, Date.now());
+  else removeBrowserStorageItem("local", key);
+};
+
+export const rememberShopThemePurchase = (
+  client: QueryClient,
+  username: string,
+  itemKey: ShopThemeKey,
+): void => {
+  const account = normalizeUsername(username);
+  const queryKey = coinQueryKeys.themeAccess(account, itemKey);
+  void client.cancelQueries({ queryKey, exact: true });
+  storeShopThemeAccess(account, itemKey, true);
+  client.setQueryData(queryKey, true);
+};
+
+export const shopThemeAccessQueryOptions = (username: string, itemKey: ShopThemeKey) => {
+  const account = normalizeUsername(username);
+  const savedAt = () => getBrowserStorageJson("local", themeAccessStorageKey(account, itemKey), 0);
+  return queryOptions({
+    queryKey: coinQueryKeys.themeAccess(account, itemKey),
+    queryFn: async ({ signal }) => {
+      const owned = await checkShopThemeAccess(itemKey, signal);
+      if (!signal.aborted) storeShopThemeAccess(account, itemKey, owned);
+      return owned;
+    },
+    initialData: () => {
+      const timestamp = savedAt();
+      return Number.isFinite(timestamp) && timestamp > 0 ? true : undefined;
+    },
+    initialDataUpdatedAt: savedAt,
+    staleTime: 24 * 60 * 60 * 1_000,
+    refetchOnWindowFocus: false,
     retry: false,
   });
+};
 
 export const coinRankingsQueryOptions = () =>
   queryOptions({

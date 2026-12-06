@@ -22,7 +22,7 @@ import {
 } from "../lib/auth/lichessAuth";
 import { clearAuthenticatedSiteSession } from "../lib/auth/siteSession";
 
-type AuthStatus = "loading" | "authenticated" | "anonymous";
+type AuthStatus = "loading" | "authenticated" | "anonymous" | "unavailable";
 
 export type AuthContextValue = {
   status: AuthStatus;
@@ -40,8 +40,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<LichessSession | null>(null);
   const sessionRef = useRef<LichessSession | null>(null);
+  const sessionRevision = useRef(0);
 
   const applySession = useCallback((nextSession: LichessSession | null): void => {
+    sessionRevision.current++;
     sessionRef.current = nextSession;
     setSession(nextSession);
     setStatus(nextSession ? "authenticated" : "anonymous");
@@ -49,23 +51,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let cancelled = false;
+    let restoring = false;
+    let retryRevision: number | undefined;
 
     const restoreSession = async (): Promise<void> => {
+      if (restoring) return;
+      restoring = true;
+      const revision = sessionRevision.current;
       try {
         const restoredSession = await restoreLichessSession();
-        if (cancelled) return;
+        if (cancelled || revision !== sessionRevision.current) return;
+        retryRevision = undefined;
         applySession(restoredSession);
       } catch {
-        if (cancelled) return;
+        if (cancelled || revision !== sessionRevision.current) return;
         clearStoredLichessSession();
         applySession(null);
+        setStatus("unavailable");
+        retryRevision = sessionRevision.current;
+      } finally {
+        restoring = false;
+      }
+    };
+
+    const retryRestore = (): void => {
+      if (retryRevision === sessionRevision.current && document.visibilityState === "visible") {
+        void restoreSession();
       }
     };
 
     void restoreSession();
+    document.addEventListener("visibilitychange", retryRestore);
+    window.addEventListener("pageshow", retryRestore);
+    window.addEventListener("online", retryRestore);
 
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", retryRestore);
+      window.removeEventListener("pageshow", retryRestore);
+      window.removeEventListener("online", retryRestore);
     };
   }, [applySession]);
 
@@ -87,6 +111,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const finishLogin = useCallback(
     async (search: string): Promise<string> => {
+      sessionRevision.current++;
       setStatus("loading");
       try {
         const result = await completeLichessLogin(search);

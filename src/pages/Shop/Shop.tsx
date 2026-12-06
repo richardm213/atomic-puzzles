@@ -32,6 +32,7 @@ import {
   coinQueryKeys,
   coinSummaryQueryOptions,
   redemptionHistoryQueryOptions,
+  rememberShopThemePurchase,
 } from "../../lib/coins/coinQueries";
 import {
   claimDailyCoins,
@@ -258,12 +259,7 @@ export const ShopPage = () => {
       }
       const purchasedItem = shopItems.find((item) => item.key === variables);
       if (purchasedItem?.theme && data.status === "fulfilled") {
-        const accessKey = coinQueryKeys.themeAccess(
-          username,
-          SHOP_THEME_ITEMS[purchasedItem.theme],
-        );
-        void queryClient.cancelQueries({ queryKey: accessKey, exact: true });
-        queryClient.setQueryData(accessKey, true);
+        rememberShopThemePurchase(queryClient, username, SHOP_THEME_ITEMS[purchasedItem.theme]);
         setTheme(purchasedItem.theme);
       }
       setPurchaseToast(

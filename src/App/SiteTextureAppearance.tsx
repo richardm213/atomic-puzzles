@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLayoutEffect } from "react";
+import { type ReactNode, useLayoutEffect } from "react";
 
 import { isShopTextureKey, SHOP_THEME_ITEMS } from "../../shared/domain/coins";
 import {
@@ -7,7 +7,9 @@ import {
   getTextureColorPreviews,
   getThemeTexture,
   hasComplimentarySiteThemes,
+  ResolvedAppSettingsProvider,
   useAppSettings,
+  useStoredSiteAppearance,
 } from "../context/AppSettings";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -16,7 +18,36 @@ import {
 } from "../lib/coins/coinQueries";
 import { normalizeUsername } from "../utils/playerNames";
 
-export const SiteTextureAppearance = () => {
+export const SiteAppearanceProvider = ({ children }: { children: ReactNode }) => {
+  const appearance = useStoredSiteAppearance();
+  const { theme } = appearance[0];
+  const { isAuthenticated, status, user } = useAuth();
+  const username = normalizeUsername(user?.username);
+  const hasAllThemes = isAuthenticated && hasComplimentarySiteThemes(username);
+  const checkAmethyst = isAuthenticated && !hasAllThemes && theme === "amethyst";
+  const amethyst = useQuery({
+    ...shopThemeAccessQueryOptions(username, SHOP_THEME_ITEMS.amethyst),
+    enabled: checkAmethyst,
+  });
+  const canDisplayTheme =
+    theme === "default" ||
+    theme === "ruby" ||
+    status === "loading" ||
+    status === "unavailable" ||
+    hasAllThemes ||
+    (checkAmethyst && amethyst.data !== false);
+  return (
+    <ResolvedAppSettingsProvider
+      appearance={appearance}
+      availableTheme={canDisplayTheme ? theme : "default"}
+    >
+      <SiteTextureAppearance />
+      {children}
+    </ResolvedAppSettingsProvider>
+  );
+};
+
+const SiteTextureAppearance = () => {
   const { theme, siteTexture, siteTextureColors } = useAppSettings();
   const { isAuthenticated, user } = useAuth();
   const username = normalizeUsername(user?.username);

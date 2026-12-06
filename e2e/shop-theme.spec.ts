@@ -219,12 +219,21 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
   await expect(
     page.getByLabel("Background texture").getByRole("option", { name: "Industrial" }),
   ).toHaveCount(1);
-  expect(accessChecks).toBe(2);
+  expect(accessChecks).toBe(1);
   expect(purchases).toBe(1);
 });
 
 test("Amethyst costs 100 coins and stays unlocked after reload", async ({ page }) => {
   let owned = false;
+  let accessChecks = 0;
+  let failRestore = false;
+  await page.route("**/api/auth/session", (route) => {
+    if (failRestore) {
+      failRestore = false;
+      return route.fulfill({ status: 503, json: { error: "Temporary session error" } });
+    }
+    return route.fulfill({ json: { user: { username: "e2e-player" } } });
+  });
   await page.route("**/api/coins", (route) => {
     const { action, itemKey } = route.request().postDataJSON();
     switch (action) {
@@ -250,6 +259,7 @@ test("Amethyst costs 100 coins and stays unlocked after reload", async ({ page }
       case "redCharcoalAccess":
         return route.fulfill({ json: { owned: false } });
       case "themeAccess":
+        accessChecks++;
         return route.fulfill({ json: { owned: itemKey === "theme_amethyst" && owned } });
       case "redeem":
         expect(itemKey).toBe("theme_amethyst");
@@ -286,7 +296,21 @@ test("Amethyst costs 100 coins and stays unlocked after reload", async ({ page }
     "50",
   );
 
+  const checksAfterPurchase = accessChecks;
+  await page.setViewportSize({ width: 390, height: 844 });
+  failRestore = true;
   await page.reload();
+  await expect(page.getByRole("button", { name: "Login" }).first()).toBeVisible();
+  await expect(palette).toHaveAttribute("data-palette", "amethyst");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(
+    page.getByRole("button", { name: "Open account menu for e2e-player" }),
+  ).toBeVisible();
+  await expect(palette).toHaveAttribute("data-palette", "amethyst");
+  await expect(palette).toHaveAttribute("data-texture", "auto");
+  expect(accessChecks).toBe(checksAfterPurchase);
+
+  await page.setViewportSize({ width: 1180, height: 850 });
   await openThemeSettings();
   await expect(selectTheme).toHaveValue("amethyst");
   await expect(
