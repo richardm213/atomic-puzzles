@@ -191,7 +191,7 @@ export const createOpeningExplorerService = (repository: OpeningExplorerReposito
       ),
       priorityRef.signal,
     );
-    const { moves, recent } = mergePackedPayloads(
+    const { moves, recent, summary } = mergePackedPayloads(
       payloadRows.map((row) => row.payload),
       username ? 1 : 2,
       username && supportsFilters ? request.playerMinRating : null,
@@ -204,6 +204,7 @@ export const createOpeningExplorerService = (repository: OpeningExplorerReposito
       {
         positionKey: keyHex,
         moves,
+        summary,
         recentGames: hydratePackedRecentGames(recent, gameRows),
       },
       !username,

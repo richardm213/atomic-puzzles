@@ -21,6 +21,7 @@ export type PackedMove = {
   blackWins: number;
   avgOpponentRating: number | null;
 };
+type ResultCounts = Pick<PackedMove, "games" | "whiteWins" | "draws" | "blackWins">;
 
 const asBytes = (value: unknown): Uint8Array => {
   if (value instanceof Uint8Array) return value;
@@ -62,7 +63,7 @@ export const mergePackedPayloads = (
   payloadValues: unknown[],
   ratingDivisor: 1 | 2,
   minimumRating: number | null = null,
-): { moves: PackedMove[]; recent: PackedRecentReference[] } => {
+): { moves: PackedMove[]; recent: PackedRecentReference[]; summary: ResultCounts } => {
   const moves = new Map<number, Aggregate>();
   const recent = new Map<string, PackedRecentReference>();
   const minimumRatingBand = minimumRating === null ? null : Math.floor(minimumRating / 50);
@@ -123,21 +124,32 @@ export const mergePackedPayloads = (
     if (offset !== bytes.length) throw new Error("Opening payload contains trailing bytes");
   }
 
+  const allMoves = [...moves.entries()]
+    .map(([move, value]) => ({
+      uci: decodePackedMove(move),
+      games: value.whiteWins + value.draws + value.blackWins,
+      whiteWins: value.whiteWins,
+      draws: value.draws,
+      blackWins: value.blackWins,
+      avgOpponentRating:
+        value.ratedGames > 0
+          ? Math.round(value.ratingSum / (value.ratedGames * ratingDivisor))
+          : null,
+    }))
+    .sort((left, right) => right.games - left.games || left.uci.localeCompare(right.uci));
+  const summary = allMoves.reduce(
+    (total, move) => ({
+      games: total.games + move.games,
+      whiteWins: total.whiteWins + move.whiteWins,
+      draws: total.draws + move.draws,
+      blackWins: total.blackWins + move.blackWins,
+    }),
+    { games: 0, whiteWins: 0, draws: 0, blackWins: 0 },
+  );
+
   return {
-    moves: [...moves.entries()]
-      .map(([move, value]) => ({
-        uci: decodePackedMove(move),
-        games: value.whiteWins + value.draws + value.blackWins,
-        whiteWins: value.whiteWins,
-        draws: value.draws,
-        blackWins: value.blackWins,
-        avgOpponentRating:
-          value.ratedGames > 0
-            ? Math.round(value.ratingSum / (value.ratedGames * ratingDivisor))
-            : null,
-      }))
-      .sort((left, right) => right.games - left.games || left.uci.localeCompare(right.uci))
-      .slice(0, 12),
+    moves: allMoves.slice(0, 12),
+    summary,
     recent: [...recent.values()]
       .sort(
         (left, right) =>

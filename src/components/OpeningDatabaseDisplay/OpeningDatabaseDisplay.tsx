@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import { inferExternalGameSource } from "../../lib/matches/routes";
 import { formatGameCount } from "../../utils/formatters";
+import type { ExplorerApiResponse } from "../../utils/openingExplorer";
 import { LichessGameLink } from "../LichessGameLink/LichessGameLink";
 
 const WIN_RATE_LABEL_MIN_PERCENT = 14;
@@ -36,6 +37,7 @@ export type OpeningDatabaseGame = {
 type OpeningDatabaseDisplayProps = {
   moves: OpeningDatabaseMove[];
   recentGames: OpeningDatabaseGame[];
+  summary?: ExplorerApiResponse["summary"];
   status: "idle" | "loading" | "ready" | "error";
   error: string;
   emptyMessage: string;
@@ -97,6 +99,7 @@ const WinRateBar = ({
 export const OpeningDatabaseDisplay = ({
   moves,
   recentGames,
+  summary: positionSummary,
   status,
   error,
   emptyMessage,
@@ -108,15 +111,17 @@ export const OpeningDatabaseDisplay = ({
   showInlineError = true,
 }: OpeningDatabaseDisplayProps) => {
   const columnCount = showPerformance ? 4 : 3;
-  const summary = moves.reduce(
-    (total, move) => ({
-      games: total.games + move.games,
-      whiteWins: total.whiteWins + move.whiteWins,
-      draws: total.draws + move.draws,
-      blackWins: total.blackWins + move.blackWins,
-    }),
-    { games: 0, whiteWins: 0, draws: 0, blackWins: 0 },
-  );
+  const summary =
+    positionSummary ??
+    moves.reduce(
+      (total, move) => ({
+        games: total.games + move.games,
+        whiteWins: total.whiteWins + move.whiteWins,
+        draws: total.draws + move.draws,
+        blackWins: total.blackWins + move.blackWins,
+      }),
+      { games: 0, whiteWins: 0, draws: 0, blackWins: 0 },
+    );
   const resultCount = summary.whiteWins + summary.draws + summary.blackWins;
   const summaryWhite = resultCount > 0 ? Math.round((summary.whiteWins / resultCount) * 100) : 0;
   const summaryDraw = resultCount > 0 ? Math.round((summary.draws / resultCount) * 100) : 0;

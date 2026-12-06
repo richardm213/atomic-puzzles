@@ -24,6 +24,7 @@ export type ExplorerApiGame = {
 export type ExplorerApiResponse = {
   moves: ExplorerApiMove[];
   recentGames: ExplorerApiGame[];
+  summary?: Pick<ExplorerApiMove, "games" | "whiteWins" | "draws" | "blackWins">;
 };
 
 export type OpeningExplorerUrlOptions = {
@@ -185,6 +186,19 @@ export const mergeExplorerApiResponses = (
     }
   }
 
+  const summary = responses.reduce<ExplorerApiResponse["summary"]>(
+    (total, { summary }) => {
+      if (!total || !summary) return undefined;
+      return {
+        games: total.games + summary.games,
+        whiteWins: total.whiteWins + summary.whiteWins,
+        draws: total.draws + summary.draws,
+        blackWins: total.blackWins + summary.blackWins,
+      };
+    },
+    { games: 0, whiteWins: 0, draws: 0, blackWins: 0 },
+  );
+
   return {
     moves: Array.from(movesByUci.values())
       .map(({ avgOpponentRatingGames, avgOpponentRatingTotal, ...move }) => ({
@@ -196,5 +210,6 @@ export const mergeExplorerApiResponses = (
       }))
       .sort((a, b) => b.games - a.games),
     recentGames: responses.flatMap((response) => response.recentGames),
+    ...(summary ? { summary } : {}),
   };
 };

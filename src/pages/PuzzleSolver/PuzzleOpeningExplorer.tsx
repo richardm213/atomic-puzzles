@@ -7,6 +7,7 @@ import {
   OpeningExplorerResizeHandle,
 } from "../../features/analysisWorkspace/OpeningExplorerPanel";
 import {
+  ANY_OPPONENT_RATING,
   DEFAULT_EXPLORER_SETTINGS,
   type ExplorerFilters,
   type ExplorerNameTarget,
@@ -66,7 +67,12 @@ export const PuzzleOpeningExplorer = ({
         startDate: playerScope ? settings.playerStartDate : settings.generalStartDate,
         endDate: settings.endDate,
         ...(playerScope
-          ? { username, opponent, color: playerColor, minRating: settings.minRating }
+          ? {
+              username,
+              opponent,
+              color: playerColor,
+              ...(settings.minRating > ANY_OPPONENT_RATING ? { minRating: settings.minRating } : {}),
+            }
           : {}),
       })
     : "";

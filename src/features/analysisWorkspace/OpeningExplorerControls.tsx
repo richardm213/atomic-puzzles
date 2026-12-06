@@ -4,15 +4,14 @@ import { useId } from "react";
 
 import { OpeningExplorerCompactHeader } from "./OpeningExplorerPanel";
 import {
+  ANY_OPPONENT_RATING,
   type ExplorerFilters,
   type ExplorerNameTarget,
   type ExplorerSpeed,
   MAX_EXPLORER_RATING,
-  PLAYER_MIN_RATING,
+  PLAYER_RATING_STEP,
   SPEED_FILTERS,
 } from "./openingExplorerSettings";
-
-const PLAYER_RATING_STEP = 50;
 
 const SpeedFilterIcon = ({ speed }: { speed: ExplorerSpeed }) => {
   if (speed === "bullet") {
@@ -230,13 +229,16 @@ export const OpeningExplorerControls = ({
           {explorerScope === "player" ? (
             <label className="analysisRatingSlider">
               <span>Min opponent rating</span>
-              <output>{playerRatingValue}</output>
+              <output>{playerRatingValue === ANY_OPPONENT_RATING ? "Any" : playerRatingValue}</output>
               <input
                 type="range"
-                min={PLAYER_MIN_RATING}
+                min={ANY_OPPONENT_RATING}
                 max={MAX_EXPLORER_RATING}
                 step={PLAYER_RATING_STEP}
                 value={playerRatingValue}
+                aria-valuetext={
+                  playerRatingValue === ANY_OPPONENT_RATING ? "Any" : String(playerRatingValue)
+                }
                 onChange={(event) =>
                   updateExplorerSettings({ minRating: Number(event.target.value) })
                 }

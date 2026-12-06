@@ -34,14 +34,13 @@ import {
   OpeningExplorerResizeHandle,
 } from "../../features/analysisWorkspace/OpeningExplorerPanel";
 import {
+  ANY_OPPONENT_RATING,
   clampRating,
   DEFAULT_EXPLORER_SETTINGS,
-  DEFAULT_PLAYER_START_DATE,
   type ExplorerNameTarget as UsernamePickerTarget,
   explorerSettingsSchema,
   SPEED_FILTERS,
   type StoredExplorerSettings,
-  validMonthFilter,
 } from "../../features/analysisWorkspace/openingExplorerSettings";
 import {
   PuzzleComposer,
@@ -151,9 +150,6 @@ const isSingleColumnLayout = (): boolean =>
   typeof window !== "undefined" && window.matchMedia(BOARD_STACK_QUERY).matches;
 
 const defaultExplorerOpen = (): boolean => !isSingleColumnLayout();
-
-const getPlayerStartDate = (currentStartDate: string): string =>
-  validMonthFilter(currentStartDate) || DEFAULT_PLAYER_START_DATE;
 
 type EmbeddedAnalysisWorkspace = {
   navigation: SolutionNavigation | null;
@@ -752,13 +748,6 @@ export const AnalysisPage = ({
     return () => window.clearTimeout(timeout);
   }, [boardReady, currentPly, draftSourcePly, gameId, navigation, orientation]);
 
-  const ensurePlayerStartDate = useCallback((): void => {
-    setExplorerSettings((current) => ({
-      ...current,
-      playerStartDate: getPlayerStartDate(current.playerStartDate),
-    }));
-  }, [setExplorerSettings]);
-
   const gamePanelHeightBounds = useCallback((): { min: number; max: number } | null => {
     const panel = rightPanelRef.current;
     const workspace = panel?.closest<HTMLElement>(".gameAnalysisPage");
@@ -845,7 +834,6 @@ export const AnalysisPage = ({
     }
 
     updateExplorerSettings({ explorerScope: "player" });
-    ensurePlayerStartDate();
     setFiltersOpen(false);
     if (!selectedGamePlayerColor) rememberUsername(trimmedUsername);
     closeUsernamePicker();
@@ -880,7 +868,6 @@ export const AnalysisPage = ({
     }
 
     updateExplorerSettings({ explorerScope: "player" });
-    ensurePlayerStartDate();
     if (username.trim()) {
       setFiltersOpen(false);
       return;
@@ -900,7 +887,12 @@ export const AnalysisPage = ({
       startDate: activeStartDate,
       endDate,
       ...(explorerScope === "player"
-        ? { username, opponent, color: playerColor, minRating: playerRatingValue }
+        ? {
+            username,
+            opponent,
+            color: playerColor,
+            ...(playerRatingValue > ANY_OPPONENT_RATING ? { minRating: playerRatingValue } : {}),
+          }
         : {}),
     });
   }, [
@@ -926,6 +918,7 @@ export const AnalysisPage = ({
   const {
     moves: explorerMoves,
     recentGames,
+    response: explorerResponse,
     status: explorerStatus,
     error: explorerError,
   } = useOpeningExplorer({
@@ -996,6 +989,7 @@ export const AnalysisPage = ({
           ? {
               moves: explorerMoves,
               recentGames,
+              summary: explorerResponse?.summary,
               status: explorerStatus,
               error: explorerError,
               emptyMessage:

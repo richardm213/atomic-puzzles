@@ -30,6 +30,8 @@ export const sqlMonthBounds = (value) => {
 
 const monthKeyFromDateKey = (value) => (Number.isInteger(value) ? Math.floor(value / 100) : null);
 
+const GOLDENBUZZER_NAMES = ["goldenbuzzer", "bijiy", "goldenbuzzer1", "thebiggb123"];
+
 const openingNameIdSql = (username) => {
   const name = sqlString(username);
   const aliasPath = sqlString(`$."${username}"`);
@@ -43,11 +45,25 @@ const openingNameIdSql = (username) => {
   )`;
 };
 
+const goldenbuzzerIdsSql = () => GOLDENBUZZER_NAMES.map(openingNameIdSql).join(", ");
+
+const openingNameMatchSql = (column, username) =>
+  GOLDENBUZZER_NAMES.includes(username)
+    ? `${column} in (${goldenbuzzerIdsSql()})`
+    : `${column} = ${openingNameIdSql(username)}`;
+
 export const buildOpeningPlayersSql = () => `
-  select n.name as username
-  from opening_players p
-  join opening_names n on n.name_id = p.player_id
-  order by lower(n.name), n.name;
+  select username from (
+    select n.name as username
+    from opening_players p
+    join opening_names n on n.name_id = p.player_id
+    union
+    select value as username from json_each(${sqlString(JSON.stringify(GOLDENBUZZER_NAMES))})
+    where exists (
+      select 1 from opening_players where player_id in (${goldenbuzzerIdsSql()})
+    )
+  )
+  order by lower(username), username;
 `;
 
 export const buildRandomOpeningPlayerSql = () => `
@@ -95,12 +111,11 @@ export const buildPackedPayloadSql = ({
       order by played_month, speed;`;
   }
 
-  const playerId = openingNameIdSql(username);
-  const opponentId = opponent ? openingNameIdSql(opponent) : null;
-  if (opponentId) {
+  const playerMatch = openingNameMatchSql("player_id", username);
+  if (opponent) {
     return `select payload from player_opponent_month
-      where player_id = ${playerId}
-        and opponent_id = ${opponentId}
+      where ${playerMatch}
+        and ${openingNameMatchSql("opponent_id", opponent)}
         and player_color = ${color}
         and position_key = X'${keyHex}' and speed in (${speedSql})
         ${monthSql}
@@ -109,12 +124,12 @@ export const buildPackedPayloadSql = ({
 
   if (useTotals && !startMonth && !endMonth) {
     return `select payload from player_total
-      where player_id = ${playerId}
+      where ${playerMatch}
         and player_color = ${color}
         and position_key = X'${keyHex}' and speed in (${speedSql})
       union all
       select m.payload from player_month m
-      where m.player_id = ${playerId}
+      where ${openingNameMatchSql("m.player_id", username)}
         and m.player_color = ${color}
         and m.position_key = X'${keyHex}' and m.speed in (${speedSql})
         and not exists (
@@ -125,7 +140,7 @@ export const buildPackedPayloadSql = ({
   }
 
   return `select payload from player_month
-    where player_id = ${playerId}
+    where ${playerMatch}
       and player_color = ${color}
       and position_key = X'${keyHex}' and speed in (${speedSql})
       ${monthSql}

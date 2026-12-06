@@ -351,6 +351,7 @@ export const PracticePage = () => {
   const {
     moves: practiceMoves,
     recentGames,
+    response: explorerResponse,
     status,
     error,
   } = useOpeningExplorer({
@@ -1289,6 +1290,7 @@ export const PracticePage = () => {
           : {
               moves: practiceMoves,
               recentGames,
+              summary: explorerResponse?.summary,
               status,
               error,
               emptyMessage:

@@ -8,17 +8,20 @@ export const SPEED_FILTERS = [
   { key: "bullet", label: "Bullet", value: 0 },
   { key: "blitz", label: "Blitz", value: 1 },
 ] as const;
-export const DEFAULT_PLAYER_START_DATE = "2025-01";
-export const PLAYER_MIN_RATING = 1700;
+const LEGACY_PLAYER_START_DATE = "2025-01";
+const PLAYER_MIN_RATING = 1700;
+const PLAYER_FILTER_VERSION = 1;
+export const PLAYER_RATING_STEP = 50;
+export const ANY_OPPONENT_RATING = PLAYER_MIN_RATING - PLAYER_RATING_STEP;
 export const MAX_EXPLORER_RATING = 2200;
 
 export const DEFAULT_EXPLORER_FILTERS = {
   explorerScope: "general" as ExplorerScope,
   playerColor: "white" as "white" | "black",
   selectedSpeeds: ["bullet", "blitz", "hyperbullet"] as ExplorerSpeed[],
-  minRating: PLAYER_MIN_RATING,
+  minRating: ANY_OPPONENT_RATING,
   generalStartDate: "",
-  playerStartDate: DEFAULT_PLAYER_START_DATE,
+  playerStartDate: "",
   endDate: "",
   username: "",
   opponent: "",
@@ -34,14 +37,15 @@ const EXPLORER_SPEED_FILTER_VERSION = 2;
 export const DEFAULT_EXPLORER_SETTINGS = {
   ...DEFAULT_EXPLORER_FILTERS,
   speedFilterVersion: EXPLORER_SPEED_FILTER_VERSION,
+  playerFilterVersion: PLAYER_FILTER_VERSION,
 };
 
 export type StoredExplorerSettings = typeof DEFAULT_EXPLORER_SETTINGS;
 
 export const clampRating = (rating: number): number =>
   Math.max(
-    PLAYER_MIN_RATING,
-    Math.min(MAX_EXPLORER_RATING, Number.isFinite(rating) ? rating : PLAYER_MIN_RATING),
+    ANY_OPPONENT_RATING,
+    Math.min(MAX_EXPLORER_RATING, Number.isFinite(rating) ? rating : ANY_OPPONENT_RATING),
   );
 
 export const validMonthFilter = (value: unknown): string => {
@@ -80,20 +84,25 @@ export const explorerSettingsSchema = z
       (explorerScope === "general" ? legacyStartDate : "");
     const playerStartDate =
       validMonthFilter(rawSettings.playerStartDate) ||
-      (explorerScope === "player" ? legacyStartDate : "") ||
-      DEFAULT_PLAYER_START_DATE;
+      (explorerScope === "player" ? legacyStartDate : "");
+    const minRating = clampRating(Number(rawSettings.minRating));
+    const legacyPlayerDefaults =
+      rawSettings.playerFilterVersion !== PLAYER_FILTER_VERSION &&
+      (!playerStartDate || playerStartDate === LEGACY_PLAYER_START_DATE) &&
+      minRating <= PLAYER_MIN_RATING;
 
     return {
       speedFilterVersion: EXPLORER_SPEED_FILTER_VERSION,
+      playerFilterVersion: PLAYER_FILTER_VERSION,
       explorerScope,
       playerColor,
       selectedSpeeds: normalizeStoredSpeeds(
         rawSettings.selectedSpeeds,
         rawSettings.speedFilterVersion,
       ),
-      minRating: clampRating(Number(rawSettings.minRating)),
+      minRating: legacyPlayerDefaults ? ANY_OPPONENT_RATING : minRating,
       generalStartDate,
-      playerStartDate,
+      playerStartDate: legacyPlayerDefaults ? "" : playerStartDate,
       endDate: validMonthFilter(rawSettings.endDate),
       username: String(rawSettings.username ?? "").trim(),
       opponent: String(rawSettings.opponent ?? "").trim(),

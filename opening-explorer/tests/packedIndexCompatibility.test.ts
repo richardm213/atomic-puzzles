@@ -105,6 +105,27 @@ const request = (extra: Record<string, string> = {}) => ({
 });
 
 describe("packed opening index compatibility", () => {
+  it("returns position totals that include moves beyond the visible rows", async () => {
+    const { db, service } = setup();
+    try {
+      const groups = Array.from({ length: 13 }, (_, index) => {
+        const from = 8 + (index % 8);
+        const to = from + (index < 8 ? 8 : 16);
+        const move = from | (to << 6);
+        return [move & 255, move >>> 8, 0, 1, 0, 0, 0, 0, 0];
+      });
+      db.prepare("update general_month set payload = ? where speed = 1").run(
+        Uint8Array.from([1, groups.length, ...groups.flat()]),
+      );
+      const response = await service.handle(request({ speeds: "1" }));
+      const body = JSON.parse(response.body);
+      expect(body.moves).toHaveLength(12);
+      expect(body.summary).toEqual({ games: 13, whiteWins: 13, draws: 0, blackWins: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
   it("merges speeds and months, applies the general rating divisor, and hydrates games", async () => {
     const { db, service } = setup();
     try {
@@ -233,6 +254,33 @@ describe("packed opening index compatibility", () => {
         request({ username: "alice", color: "white", speeds: "1", minRating: "1750" }),
       );
       expect(JSON.parse(aboveBoundary.body).moves).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("combines Goldenbuzzer's indexed names for player and opponent lookups", async () => {
+    const { db, service } = setup("lichess-packed-v3");
+    try {
+      const key = positionKeyHex(FEN);
+      db.exec(`
+        update opening_names set name='bijiy' where name_id=1;
+        insert into opening_names values (3,'goldenbuzzer1');
+        update opening_index_meta set value='{"goldenbuzzer":"bijiy","thebiggb123":"bijiy"}'
+          where key='aliases';
+        insert into player_month values (3,0,1,X'${key}',202601,X'${PLAYER_EXACT_RATINGS}');
+        insert into player_opponent_month values
+          (2,1,0,1,X'${key}',202601,X'${PLAYER_EXACT_RATINGS}'),
+          (2,3,0,1,X'${key}',202601,X'${PLAYER_EXACT_RATINGS}');
+      `);
+      for (const username of ["goldenbuzzer", "bijiy", "goldenbuzzer1", "thebiggb123"]) {
+        const response = await service.handle(request({ username, color: "white", speeds: "1" }));
+        expect(JSON.parse(response.body).moves).toMatchObject([{ uci: "e2e4", games: 4 }]);
+      }
+      const opponent = await service.handle(
+        request({ username: "bob", opponent: "goldenbuzzer", color: "white", speeds: "1" }),
+      );
+      expect(JSON.parse(opponent.body).moves).toMatchObject([{ uci: "e2e4", games: 4 }]);
     } finally {
       db.close();
     }
