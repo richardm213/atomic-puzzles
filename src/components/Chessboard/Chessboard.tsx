@@ -526,6 +526,7 @@ const ChessboardComponent = ({
       viewRef.current.line = { source: "history" };
       alternativeContinuationSelectedRef.current = false;
       customVariationsRef.current = createVariationHistory();
+      transpositionHistoryRef.current = null;
       resetTraining({ locked, candidates, solved });
     },
     [resetTraining],

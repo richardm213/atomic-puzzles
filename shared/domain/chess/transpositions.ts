@@ -42,7 +42,8 @@ const play = (position: Atomic, san: string): string => {
 type Edge = { san: string; position: string; key: string };
 type Occurrence = { position: string; children: Map<string, Edge> };
 
-const indexLines = (fen: string, lines: string[][], displayOnly = false) => {
+const indexLines = (fen: string, lines: string[][], mode: "analysis" | "puzzle" | "display") => {
+  const displayOnly = mode === "display";
   const tree: TranspositionMoveNode = buildIndexedSolutionMoveTree(lines);
   const position = createAtomicPosition(fen);
   const rootKey = positionKey(position);
@@ -75,7 +76,7 @@ const indexLines = (fen: string, lines: string[][], displayOnly = false) => {
     for (const child of children) {
       const next = position.clone();
       const san = child.move!;
-      const retry = splitSolutionMove(san).retry;
+      const retry = mode !== "analysis" && splitSolutionMove(san).retry;
       const nextRetryBranch = retryBranch || retry;
       // A retry move and all its replies belong to their own line.
       const pathMove = `${play(next, san)}${retry ? "?" : ""}`;
@@ -118,7 +119,7 @@ export const buildTranspositionMoveTree = (
 ): TranspositionMoveNode => {
   if (lines.length > 1) {
     try {
-      return indexLines(fen, lines, true).tree;
+      return indexLines(fen, lines, "display").tree;
     } catch {
       // Keep notation navigable while a position or move list is being edited or loaded.
     }
@@ -133,10 +134,11 @@ const synchronize = (
   fen: string,
   lines: string[][],
   previousLines: string[][],
-  shareRetries: boolean,
+  mode: "analysis" | "puzzle",
 ): string[][] => {
   if (lines.length < 2) return lines;
-  const { occurrences, rootKey } = indexLines(fen, lines);
+  const puzzle = mode === "puzzle";
+  const { occurrences, rootKey } = indexLines(fen, lines, mode);
   const graph = new Map<string, Map<string, Edge>>();
   const transposed = new Set<string>();
   for (const occurrence of occurrences.values()) {
@@ -144,13 +146,19 @@ const synchronize = (
     if (edges) transposed.add(occurrence.position);
     else graph.set(occurrence.position, (edges = new Map()));
     for (const [pathMove, edge] of occurrence.children) {
-      if ((shareRetries || !pathMove.endsWith("?")) && !edges.has(pathMove))
+      const existing = edges.get(pathMove);
+      // An imported question mark belongs to the move in this position. An
+      // explicit edit can still replace or clear it in the next pass.
+      if (
+        !existing ||
+        (!puzzle && splitSolutionMove(edge.san).retry && !splitSolutionMove(existing.san).retry)
+      )
         edges.set(pathMove, edge);
     }
   }
   if (graph.size === occurrences.size && !previousLines.length) return lines;
   const previous = previousLines.length
-    ? indexLines(fen, previousLines).occurrences
+    ? indexLines(fen, previousLines, mode).occurrences
     : new Map<string, Occurrence>();
   const reclassified = new Set<string>();
   // Boards may report the newly played branch first. Preserve the established
@@ -176,27 +184,24 @@ const synchronize = (
     if (!old) continue;
     const edges = graph.get(occurrence.position)!;
     for (const uci of old.children.keys()) {
-      const retry = uci.endsWith("?");
-      const alternate = retry ? uci.slice(0, -1) : `${uci}?`;
-      if (!occurrence.children.has(uci) && !occurrence.children.has(alternate)) {
-        edges.delete(uci);
-      }
+      if (occurrence.children.has(uci)) continue;
+      const alternate = uci.endsWith("?") ? uci.slice(0, -1) : `${uci}?`;
+      if (!puzzle || !occurrence.children.has(alternate)) edges.delete(uci);
     }
     for (const [pathMove, edge] of occurrence.children) {
-      const retry = pathMove.endsWith("?");
-      if ((shareRetries || !retry) && old.children.get(pathMove)?.san !== edge.san) {
-        if (shareRetries && transposed.has(occurrence.position)) {
-          // An explicit annotation change governs the move in all copies of this position.
-          if (retry && old.children.has(pathMove.slice(0, -1))) {
-            reclassified.add(occurrence.position);
-          }
-          edges.delete(retry ? pathMove.slice(0, -1) : `${pathMove}?`);
+      if (old.children.get(pathMove)?.san === edge.san) continue;
+      if (puzzle && transposed.has(occurrence.position)) {
+        const retry = pathMove.endsWith("?");
+        const alternate = retry ? pathMove.slice(0, -1) : `${pathMove}?`;
+        if (retry && old.children.has(alternate)) {
+          reclassified.add(occurrence.position);
         }
-        edges.set(pathMove, edge);
+        edges.delete(alternate);
       }
+      edges.set(pathMove, edge);
     }
   }
-  if (shareRetries) {
+  if (puzzle) {
     for (const position of transposed) {
       const edges = graph.get(position)!;
       // Preserve accepted solutions in legacy PGN if both classifications already existed.
@@ -221,30 +226,19 @@ const synchronize = (
     // sharing if the line subsequently reaches a new position.
     const repeated = ancestors.has(key);
     const explicit = occurrences.get(path)?.children;
-    let edges = explicit;
-    if (!repeated) {
-      edges = new Map(graph.get(position));
-      for (const [pathMove, edge] of explicit ?? []) {
-        if (!pathMove.endsWith("?")) continue;
-        if (shareRetries) {
-          // Keep this branch's explanatory replies. Inherited retries are leaves.
-          if (edges.has(pathMove)) edges.set(pathMove, edge);
-          continue;
-        }
-        // An explicit retry shadows the inherited accepted move on this line.
-        const acceptedMove = pathMove.slice(0, -1);
-        if (!explicit?.has(acceptedMove)) edges.delete(acceptedMove);
-        edges.set(pathMove, edge);
-      }
-    }
+    const edges = repeated ? explicit : graph.get(position);
     if (!edges?.size) {
       if (moves.length) result.push([...moves]);
       return;
     }
     if (!repeated) ancestors.add(key);
-    for (const [uci, edge] of edges) {
+    for (const [uci, sharedEdge] of edges) {
+      const retry = puzzle && uci.endsWith("?");
+      // Puzzle retries only keep explanatory replies at their original occurrence.
+      const localRetry = retry ? explicit?.get(uci) : undefined;
+      const edge = localRetry ?? sharedEdge;
       moves.push(edge.san);
-      if (shareRetries && uci.endsWith("?") && !explicit?.has(uci)) {
+      if (retry && !localRetry) {
         result.push([...moves]);
       } else {
         visit(edge.position, edge.key, `${path} ${uci}`);
@@ -254,7 +248,7 @@ const synchronize = (
     if (!repeated) ancestors.delete(key);
   };
   visit(rootKey, rootKey, "");
-  if (shareRetries && !previousLines.length && result.length === lines.length) {
+  if (puzzle && !previousLines.length && result.length === lines.length) {
     const branches = new Set(result.map((line) => line.join(" ")));
     if (lines.every((line) => branches.has(line.join(" ")))) return lines;
   }
@@ -265,10 +259,10 @@ export const synchronizeTranspositions = (
   fen: string,
   lines: string[][],
   previousLines: string[][] = [],
-): string[][] => synchronize(fen, lines, previousLines, false);
+): string[][] => synchronize(fen, lines, previousLines, "analysis");
 
 export const synchronizePuzzleTranspositions = (
   fen: string,
   lines: string[][],
   previousLines: string[][] = [],
-): string[][] => synchronize(fen, lines, previousLines, true);
+): string[][] => synchronize(fen, lines, previousLines, "puzzle");
