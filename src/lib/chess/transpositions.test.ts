@@ -111,11 +111,20 @@ describe("puzzle transpositions", () => {
       (45... Nc7 46. e8=Q Nxe8 47. Kh2 Kh6 48. Rg1 c1=Q (48... c1=R) 49. Rg6+ Kh5 50. Rg5+ Kh4)
       46. Kh2 Kh6 47. Rg1 c1=Q (47... c1=R?) 48. Rg6+ Kh5 49. Rg5+ Kh4`;
     const lines = synchronizeTranspositions(fen, linesFromPgn(fen, pgn));
-    const underpromotions = lines.filter((line) => line.at(-1)?.startsWith("c1=R"));
-    expect(underpromotions.map((line) => [line[0], line.at(-1)])).toEqual([
-      ["Nxe7", "c1=R?"],
+    const underpromotions = (branches: string[][]) =>
+      branches
+        .filter((line) => line.at(-1)?.startsWith("c1=R"))
+        .map((line) => [line[0], line.at(-1)])
+        .sort();
+    const expected = [
       ["Nc7", "c1=R?"],
-    ]);
+      ["Nxe7", "c1=R?"],
+    ];
+    expect(underpromotions(lines)).toEqual(expected);
+    const saved = validatePuzzleSubmission({ fen, solution: pgn, explanation: "", event: "" });
+    const savedLines = linesFromPgn(fen, saved.solution);
+    expect(underpromotions(savedLines)).toEqual(expected);
+    expect(savedLines[0]).toEqual(lines[0]);
     const tree = buildTranspositionMoveTree(fen, lines);
     const alternate = tree.children.get("Nc7")?.children.get("e8=Q")?.children.get("Nxe8");
     expect(alternate?.transposition).toEqual({

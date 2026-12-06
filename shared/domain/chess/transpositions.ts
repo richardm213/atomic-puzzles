@@ -204,14 +204,14 @@ const synchronize = (
   if (puzzle) {
     for (const position of transposed) {
       const edges = graph.get(position)!;
-      // Preserve accepted solutions in legacy PGN if both classifications already existed.
-      let hasAccepted = false;
-      for (const move of edges.keys()) {
-        if (move.endsWith("?")) continue;
-        hasAccepted = true;
-        edges.delete(`${move}?`);
+      const accepted = [...edges.keys()].filter((move) => !move.endsWith("?"));
+      const hasClearSolution = accepted.some((move) => !edges.has(`${move}?`));
+      // A mixed import keeps the annotation when another solution is available.
+      // Retain an accepted move if the old PGN would otherwise be unsolvable.
+      for (const move of accepted) {
+        if (edges.has(`${move}?`)) edges.delete(hasClearSolution ? move : `${move}?`);
       }
-      if (!hasAccepted && reclassified.has(position)) {
+      if (!accepted.length && reclassified.has(position)) {
         throw new Error("Add an accepted move before marking the last shared move as a retry.");
       }
     }
