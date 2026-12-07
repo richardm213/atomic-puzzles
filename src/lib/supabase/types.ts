@@ -213,9 +213,19 @@ export type PredictionMarketUpdateRow = {
   updated_at: string;
 };
 
+export type AtomicOpeningRow = {
+  id: string;
+  name: string;
+  fen: string;
+  moves: string[];
+  san: string[];
+  games: number;
+};
+
 export type Database = {
   public: {
     Tables: {
+      atomic_opening_catalog: TableDef<AtomicOpeningRow, never, never>;
       lichess_atomic_arenas: TableDef<AtomicArenaRow, never, never>;
       tournament_archives: TableDef<TournamentArchiveRow, never, never>;
       prediction_market_updates: TableDef<PredictionMarketUpdateRow, never, never>;

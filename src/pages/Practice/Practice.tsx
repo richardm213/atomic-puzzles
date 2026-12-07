@@ -38,6 +38,7 @@ import {
   OpeningExplorerPanel,
   OpeningExplorerResizeHandle,
 } from "../../features/analysisWorkspace/OpeningExplorerPanel";
+import { OpeningSearch } from "../../features/analysisWorkspace/OpeningSearch";
 import {
   PuzzleComposer,
   PuzzleComposerButton,
@@ -64,6 +65,8 @@ import { useUsernamePicker } from "../../hooks/useUsernamePicker";
 import { useWorkspaceShortcuts } from "../../hooks/useWorkspaceShortcuts";
 import { buildBoardLoadNavigation, loadPuzzleDraftPgn } from "../../lib/analysis/boardLoading";
 import { boardVariationNavigation, getBoardMoveState } from "../../lib/analysis/boardState";
+import { readAnalysisHandoff } from "../../lib/analysis/handoff";
+import { openOpeningInNewTab, openingBoardDocument } from "../../lib/analysis/openingBoard";
 import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import { choosePracticeEngineMove } from "../../lib/practice/engineSelection";
 import {
@@ -79,6 +82,7 @@ import {
 } from "../../lib/practice/moveSource";
 import type { BoardPuzzleDraft, PuzzleCreationResult } from "../../lib/puzzles/puzzleSubmission";
 import { serializeSanLinesToPgn, startingPlyFromFen } from "../../lib/puzzles/solutionPgn";
+import type { AtomicOpeningRow } from "../../lib/supabase/types";
 import {
   boardPly,
   type ChessboardState,
@@ -87,7 +91,7 @@ import {
 } from "../../types/chessboard";
 import { ATOMIC_DB_HOME_URL, atomicDbPositionUrl } from "../../utils/atomicDb";
 import { chooseDatabaseMove } from "../../utils/boardMoveSelection";
-import { setBrowserStorageJson } from "../../utils/browserStorage";
+import { getBrowserStorageJson, setBrowserStorageJson } from "../../utils/browserStorage";
 import { getErrorMessage } from "../../utils/errors";
 import { formatGameCount } from "../../utils/formatters";
 import { lichessAtomicAnalysisUrl } from "../../utils/lichess";
@@ -187,9 +191,24 @@ export const PracticePage = () => {
   const lastAutoFenRef = useRef("");
   const alternateMoveRequestedRef = useRef(false);
   const triedMoveUcisByFenRef = useRef<Map<string, Set<string>>>(new Map());
-  const [restoredBoard] = useState(() =>
-    readPersistedState(PRACTICE_BOARD_STORAGE_KEY, practiceBoardSchema),
-  );
+  const [{ restoredBoard, boardStorage }] = useState(() => {
+    const search = typeof window === "undefined" ? "" : window.location.search;
+    const boardStorage = new URLSearchParams(search).has("handoff") ? "session" : "local";
+    if (boardStorage === "local") {
+      return {
+        boardStorage,
+        restoredBoard: readPersistedState(PRACTICE_BOARD_STORAGE_KEY, practiceBoardSchema),
+      };
+    }
+    const saved = practiceBoardSchema.safeParse(
+      getBrowserStorageJson("session", PRACTICE_BOARD_STORAGE_KEY, null),
+    );
+    const opening = readAnalysisHandoff(search);
+    return {
+      boardStorage,
+      restoredBoard: saved.success ? saved.data : opening && { ...opening, engineHandoff: null },
+    };
+  });
   const [boardState, setBoardState] = useState<ChessboardState | null>(null);
   const [practiceRootFen, setPracticeRootFen] = useState(restoredBoard?.fen ?? STARTING_FEN);
   const [navigation, setNavigation] = useState<SolutionNavigation | null>(() =>
@@ -461,7 +480,7 @@ export const PracticePage = () => {
 
   useEffect(() => {
     if (!boardState || navigation || boardState.status === "Invalid PGN") return;
-    setBrowserStorageJson("local", PRACTICE_BOARD_STORAGE_KEY, {
+    setBrowserStorageJson(boardStorage, PRACTICE_BOARD_STORAGE_KEY, {
       fen: practiceRootFen,
       pgn: practiceMoveText,
       line: activeLineIndex,
@@ -471,6 +490,7 @@ export const PracticePage = () => {
   }, [
     activeLineIndex,
     boardState,
+    boardStorage,
     currentPly,
     navigation,
     practiceMoveText,
@@ -935,6 +955,21 @@ export const PracticePage = () => {
     setSessionStarted(false);
     boardDocument.resetDrafts(practiceRootFen, buildPracticePgn(practiceRootFen));
     queueNavigation(buildBoardLoadNavigation({ fen: practiceRootFen }));
+  };
+
+  const selectOpening = (opening: AtomicOpeningRow): void => {
+    const document = openingBoardDocument(practiceRootFen, analysisLines, opening);
+    if (!document) {
+      openOpeningInNewTab(opening, side, window.location.pathname);
+      return;
+    }
+    resetOpponentMoveChoices();
+    setHoveredMoveUci(null);
+    resetPracticeClock();
+    setSessionStarted(false);
+    setEngineHandoff(null);
+    setPracticeRootFen(document.fen);
+    queueNavigation(buildBoardLoadNavigation(document));
   };
 
   const draftDocument = useBoardDocument({
@@ -1444,12 +1479,15 @@ export const PracticePage = () => {
           engine={
             <AtomicDbAnalysisBlock
               beforeSettings={
-                auth.isAuthenticated ? (
-                  <PuzzleComposerButton
-                    disabled={Boolean(puzzleDraft || navigation) || !boardState || gameFinished}
-                    onClick={startPuzzle}
-                  />
-                ) : null
+                <>
+                  <OpeningSearch onSelect={selectOpening} disabled={Boolean(puzzleDraft)} />
+                  {auth.isAuthenticated ? (
+                    <PuzzleComposerButton
+                      disabled={Boolean(puzzleDraft || navigation) || !boardState || gameFinished}
+                      onClick={startPuzzle}
+                    />
+                  ) : null}
+                </>
               }
               {...analysisPanelProps}
               notationInline={notationLayout === "inline"}

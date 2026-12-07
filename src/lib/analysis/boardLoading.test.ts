@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { buildBoardLoadNavigation, gamePlyFromHash, puzzlePrefillPgn } from "./boardLoading";
+import { fenAfterAtomicMove, parseSolutionUciLines } from "../chess/pgn";
+import { openingBoardDocument } from "./openingBoard";
 
 const STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -48,6 +50,25 @@ describe("analysis board loading", () => {
     expect(gamePlyFromHash("#0", 20, 6)).toBe(0);
     expect(gamePlyFromHash("#2", 20, 6)).toBe(2);
     expect(gamePlyFromHash("#ply-3", 20, 6)).toBeNull();
+  });
+
+  it("adds the catalog route to the PGN and selects it without dropping an annotated line", () => {
+    const opening = {
+      id: "2n",
+      name: "Two Knights",
+      fen: STARTING_FEN,
+      moves: ["g1f3", "f7f6", "b1c3"],
+      san: ["Nf3", "f6", "Nc3"],
+      games: 1,
+    };
+    const document = openingBoardDocument(STARTING_FEN, [["e4 {keep this}", "e5"]], opening);
+    expect(document?.pgn).toContain("{keep this}");
+    expect(document?.ply).toBe(3);
+    const lines = parseSolutionUciLines(STARTING_FEN, document?.pgn ?? "");
+    expect(lines[document?.line ?? -1]?.map(({ uci }) => uci)).toEqual(opening.moves);
+    expect(lines.some((line) => line.map(({ uci }) => uci).join(" ") === "e2e4 e7e5")).toBe(true);
+    const afterNf3 = fenAfterAtomicMove(STARTING_FEN, "g1f3")!;
+    expect(openingBoardDocument(afterNf3, [["d5"]], opening)?.pgn).toContain("Nf3 d5");
   });
 });
 
