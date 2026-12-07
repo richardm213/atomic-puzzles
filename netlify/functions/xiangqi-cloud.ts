@@ -2,7 +2,6 @@ import { fetchXiangqiCloud } from "../../shared/xiangqiCloud";
 import { defineFunction } from "../platform/defineFunction";
 
 export const handler = defineFunction(
-  { methods: ["GET"], fallbackMessage: "ChessDB unavailable" },
   async (event) => {
     const { fen, action } = event.queryStringParameters ?? {};
     const response = await fetchXiangqiCloud(fen, action);
@@ -12,4 +11,5 @@ export const handler = defineFunction(
       body: await response.text(),
     };
   },
+  { methods: ["GET"], fallbackMessage: "ChessDB unavailable" },
 );
