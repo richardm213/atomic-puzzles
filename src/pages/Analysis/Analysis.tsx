@@ -29,6 +29,7 @@ import {
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { AtomicDbAnalysisBlock } from "../../features/analysisWorkspace/AtomicDbAnalysisBlock";
 import { OpeningExplorerControls } from "../../features/analysisWorkspace/OpeningExplorerControls";
+import { OpeningSearch } from "../../features/analysisWorkspace/OpeningSearch";
 import {
   OpeningExplorerPanel,
   OpeningExplorerResizeHandle,
@@ -75,6 +76,7 @@ import {
 } from "../../lib/analysis/boardLoading";
 import { boardVariationNavigation, getBoardMoveState } from "../../lib/analysis/boardState";
 import { readAnalysisHandoff } from "../../lib/analysis/handoff";
+import { openOpeningInNewTab, openingBoardDocument } from "../../lib/analysis/openingBoard";
 import { gameClockAtPly } from "../../lib/archive/gameClock";
 import { type ArchiveGame, decodeGameResult } from "../../lib/archive/games";
 import { isAtomicTablebasePosition } from "../../lib/atomicTablebase/material";
@@ -88,6 +90,7 @@ import {
   fetchRandomPracticePlayer,
 } from "../../lib/practice/moveSource";
 import type { BoardPuzzleDraft, PuzzleCreationResult } from "../../lib/puzzles/puzzleSubmission";
+import type { AtomicOpeningRow } from "../../lib/supabase/types";
 import {
   boardPly,
   type ChessboardState,
@@ -547,6 +550,17 @@ export const AnalysisPage = ({
   }, [currentPly, game?.game_id]);
 
   const variationPgn = serializeSanLinesToPgn(rootFen, analysisLines);
+  const selectOpening = (opening: AtomicOpeningRow) => {
+    const document = openingBoardDocument(rootFen, analysisLines, opening);
+    if (!document) {
+      openOpeningInNewTab(opening, orientation);
+      return;
+    }
+    setRootFen(document.fen);
+    setHoveredExplorerMoveUci(null);
+    setThreatMode(false);
+    setNavigation(buildBoardLoadNavigation(document));
+  };
   const pgnText = variationPgn ? `${variationPgn} *` : "";
   const boardDocument = useBoardDocument({
     fen: currentFen,
@@ -1166,6 +1180,9 @@ export const AnalysisPage = ({
                             (!currentMoves.length && boardState?.turn === workspace.orientation)
                           }
                         />
+                      ) : null}
+                      {!game && !workspace ? (
+                        <OpeningSearch onSelect={selectOpening} disabled={Boolean(puzzleDraft)} />
                       ) : null}
                       {auth.isAuthenticated && (!game || game.external_match_id) ? (
                         <PuzzleComposerButton
