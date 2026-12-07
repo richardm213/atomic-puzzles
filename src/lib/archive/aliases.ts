@@ -25,6 +25,7 @@ export type AliasAccount = {
   banned: boolean;
   bot: boolean;
   closed?: true;
+  atomic960Games?: number;
 };
 
 export type AliasIdentityRow = {
@@ -159,6 +160,7 @@ const mergeAliasAccounts = (accounts: AliasAccount[] = []): AliasAccount[] => {
       banned: Boolean(account.banned),
       bot: Boolean(account.bot),
       ...(account.closed && { closed: true }),
+      ...(account.atomic960Games !== undefined && { atomic960Games: account.atomic960Games }),
     });
   });
 
@@ -264,6 +266,10 @@ const normalizeAliasAccountRow = (
       Boolean(row?.banned),
       row?.bot === true || row?.bot === 1,
     ).map((account) => {
+      if (account.source === "pychess") {
+        const atomic960Games = row?.atomic960_games;
+        return atomic960Games == null ? account : { ...account, atomic960Games };
+      }
       const status =
         countGames === "o" && account.source === "chesscom"
           ? row?.chesscom_account_status

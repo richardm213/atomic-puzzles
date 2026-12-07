@@ -519,16 +519,18 @@ const queryAliases = async (params: URLSearchParams): Promise<JsonRow[]> => {
     exists(select 1 from sqlite_schema where name='alias_account_statuses' and type='table')
       as account_statuses`);
   const botSelection = schema.rows[0]?.bot ? "a.bot" : "0 as bot";
-  const statusSelection =
-    requested && schema.rows[0]?.account_statuses
-      ? `, (select s.status from alias_account_statuses s
-          where s.platform=case a.count_games when 'c' then 'chesscom' when 'p' then 'pychess'
-            else 'lichess' end
-          and s.alias_key=case when a.count_games='p' then a.alias else lower(a.alias) end)
-          as account_status,
+  const includeAccountStatuses = requested && schema.rows[0]?.account_statuses;
+  const statusJoin = includeAccountStatuses
+    ? `left join alias_account_statuses status on
+        status.platform=case a.count_games when 'c' then 'chesscom' when 'p' then 'pychess'
+          else 'lichess' end
+        and status.alias_key=case when a.count_games='p' then a.alias else lower(a.alias) end`
+    : "";
+  const statusSelection = includeAccountStatuses
+    ? `,status.status as account_status,status.atomic960_games,
         case when a.count_games='o' then (select s.status from alias_account_statuses s
           where s.platform='chesscom' and s.alias_key=lower(a.alias)) end as chesscom_account_status`
-      : "";
+    : "";
   const prefixPattern = `${escapeLikePattern(search)}%`;
   const searchPattern = `%${prefixPattern}`;
   const result = await archive.execute(
@@ -550,7 +552,8 @@ const queryAliases = async (params: URLSearchParams): Promise<JsonRow[]> => {
         }
       : {
           sql: `select a.alias,p.username,a.banned,${botSelection},a.count_games,a.openings${statusSelection}
-            from aliases a join players p on p.id=a.player_id ${canonical ? "where p.username=?" : ""}
+            from aliases a join players p on p.id=a.player_id ${statusJoin}
+            ${canonical ? "where p.username=?" : ""}
             order by p.username,a.alias limit ?`,
           args: canonical ? [canonical, limit] : [limit],
         },

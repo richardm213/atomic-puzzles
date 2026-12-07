@@ -1,6 +1,8 @@
 import type { AliasAccount, AliasAccountSource } from "../../lib/archive/aliases";
 import { normalizeUsername } from "../../utils/playerNames";
 
+const MIN_PYCHESS_LINK_GAMES = 20;
+
 export const getProfileAliasRows = (accounts: AliasAccount[], username: string) => {
   const canonical = normalizeUsername(username);
   const isCanonical = (account: AliasAccount) =>
@@ -37,7 +39,9 @@ export const getProfileAliasRows = (accounts: AliasAccount[], username: string) 
         ...(account.source === "lichess"
           ? (pairedPyChess.get(normalizeUsername(account.alias)) ?? [])
           : []),
-      ],
+      ].filter(
+        (link) => link.source !== "pychess" || (link.atomic960Games ?? 0) >= MIN_PYCHESS_LINK_GAMES,
+      ),
     }));
 };
 
