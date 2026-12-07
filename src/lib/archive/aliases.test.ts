@@ -17,6 +17,8 @@ describe("buildAliasIdentityRowsFromArchiveRows", () => {
         username: "wolfram_ep",
         banned: false,
         count_games: "o",
+        account_status: "dead",
+        chesscom_account_status: "open",
         openings: '{"nh3 d4","Nf3 E4"}',
       },
       {
@@ -59,6 +61,7 @@ describe("buildAliasIdentityRowsFromArchiveRows", () => {
         isCounted: true,
         banned: false,
         bot: false,
+        closed: true,
       },
       {
         alias: "wolfram_ep",

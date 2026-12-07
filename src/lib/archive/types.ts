@@ -76,6 +76,8 @@ export type AliasRow = {
   username: string;
   banned: boolean;
   bot?: boolean | 0 | 1;
+  account_status?: "open" | "dead" | "unknown" | null;
+  chesscom_account_status?: AliasRow["account_status"];
   count_games: "y" | "n" | "c" | "o" | "p";
   openings: string;
 };
