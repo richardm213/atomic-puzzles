@@ -198,7 +198,7 @@ export const PracticePage = () => {
       return {
         boardStorage,
         restoredBoard: readPersistedState(PRACTICE_BOARD_STORAGE_KEY, practiceBoardSchema),
-      };
+      } as const;
     }
     const saved = practiceBoardSchema.safeParse(
       getBrowserStorageJson("session", PRACTICE_BOARD_STORAGE_KEY, null),
@@ -207,7 +207,7 @@ export const PracticePage = () => {
     return {
       boardStorage,
       restoredBoard: saved.success ? saved.data : opening && { ...opening, engineHandoff: null },
-    };
+    } as const;
   });
   const [boardState, setBoardState] = useState<ChessboardState | null>(null);
   const [practiceRootFen, setPracticeRootFen] = useState(restoredBoard?.fen ?? STARTING_FEN);
