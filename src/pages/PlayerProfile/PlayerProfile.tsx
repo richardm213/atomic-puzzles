@@ -918,11 +918,13 @@ export const PlayerProfilePage = ({
                             ) : null}
                           </span>
                           <div className="profileAliasLinks">
-                            {links.map(({ source, alias, displayAlias }) => {
+                            {links.map(({ source, alias, displayAlias, closed }) => {
                               const platform = getAliasProfileSourceLabel(source);
                               const externalAlias =
                                 source === "pychess" ? alias : displayAlias || alias;
-                              const label = `Open ${aliasLabel} on ${platform}`;
+                              const label = closed
+                                ? `${aliasLabel} on ${platform} (closed account)`
+                                : `Open ${aliasLabel} on ${platform}`;
                               return (
                                 <a
                                   key={`${source}-${alias}`}
@@ -932,7 +934,7 @@ export const PlayerProfilePage = ({
                                       : source === "pychess"
                                         ? "profileAliasPyChessLink"
                                         : "profileAliasLichessLink"
-                                  }`}
+                                  }${closed ? " profileAliasAccountClosed" : ""}`}
                                   href={getAliasProfileHref(source, externalAlias)}
                                   target="_blank"
                                   rel="noreferrer"

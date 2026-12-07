@@ -24,6 +24,7 @@ export type AliasAccount = {
   isCounted: boolean;
   banned: boolean;
   bot: boolean;
+  closed?: true;
 };
 
 export type AliasIdentityRow = {
@@ -157,6 +158,7 @@ const mergeAliasAccounts = (accounts: AliasAccount[] = []): AliasAccount[] => {
       isCounted: Boolean(account.isCounted),
       banned: Boolean(account.banned),
       bot: Boolean(account.bot),
+      ...(account.closed && { closed: true }),
     });
   });
 
@@ -261,7 +263,13 @@ const normalizeAliasAccountRow = (
       countGames,
       Boolean(row?.banned),
       row?.bot === true || row?.bot === 1,
-    ),
+    ).map((account) => {
+      const status =
+        countGames === "o" && account.source === "chesscom"
+          ? row?.chesscom_account_status
+          : row?.account_status;
+      return status === "dead" ? { ...account, closed: true } : account;
+    }),
   };
 };
 

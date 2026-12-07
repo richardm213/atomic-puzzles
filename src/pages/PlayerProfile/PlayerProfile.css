@@ -911,6 +911,16 @@
   box-shadow: none;
 }
 
+.profileAliasAccountLink.profileAliasAccountClosed,
+.profileAliasAccountLink.profileAliasAccountClosed:hover,
+.profileAliasAccountLink.profileAliasAccountClosed:focus-visible {
+  color: var(--color-text-muted);
+  background: transparent;
+  border-color: color-mix(in srgb, currentColor 42%, transparent);
+  box-shadow: none;
+  filter: grayscale(1);
+}
+
 .playerProfilePanel .analyzeButton:hover:not(:disabled) {
   background: var(--background-primary-action-hover);
 }
