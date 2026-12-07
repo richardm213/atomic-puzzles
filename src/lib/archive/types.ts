@@ -78,6 +78,7 @@ export type AliasRow = {
   bot?: boolean | 0 | 1;
   account_status?: "open" | "dead" | "unknown" | null;
   chesscom_account_status?: AliasRow["account_status"];
+  atomic960_games?: number | null;
   count_games: "y" | "n" | "c" | "o" | "p";
   openings: string;
 };
