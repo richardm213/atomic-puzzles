@@ -1,3 +1,10 @@
+import { SquareSet } from "chessops/squareSet";
+
+import {
+  atomicLegalMoveUcis,
+  canonicalAtomicCapturePromotionUci,
+  createAtomicPosition,
+} from "../../../shared/domain/chess/pgn";
 import { acquireAtomicStockfishLease } from "./atomicStockfishLease";
 import { type LocalAnalysisEngine, readLocalAnalysisEngine } from "./localAnalysisEngine";
 
@@ -66,6 +73,30 @@ const MAX_CANDIDATE_SCORE_GAP_CP = 150;
 const MULTIPV_COUNT = 5;
 const MAX_CANDIDATE_LINES = 64;
 const CANDIDATE_WEIGHTS = [0.4, 0.25, 0.15, 0.12, 0.08] as const;
+
+export const atomicEngineRootMoves = (fen: string, requested: readonly string[] = []): string[] => {
+  try {
+    const position = createAtomicPosition(fen);
+    if (requested.length) {
+      return [
+        ...new Set(
+          requested.map((uci) => canonicalAtomicCapturePromotionUci(position, uci) ?? uci),
+        ),
+      ];
+    }
+    const white = position.turn === "white";
+    const pawns = position.board
+      .pieces(position.turn, "pawn")
+      .intersect(SquareSet.fromRank(white ? 6 : 1));
+    const captures = position.board.occupied.intersect(SquareSet.fromRank(white ? 7 : 0));
+    for (const from of pawns) {
+      if (position.dests(from).intersects(captures)) return atomicLegalMoveUcis(position);
+    }
+  } catch {
+    // Let the engine handle a FEN the board parser cannot read.
+  }
+  return [...new Set(requested)];
+};
 
 // MultiPV width is part of the request. Keeping it in the key prevents a deep one-line result
 // from satisfying a later request for several independent lines.
@@ -720,7 +751,7 @@ export const analyzeFairyStockfishPosition = async (
   } = {},
 ): Promise<EngineCandidate[]> => {
   const engine = engineOverride ?? readLocalAnalysisEngine();
-  const rootMoves = [...new Set(options.searchMoves)].sort();
+  const rootMoves = atomicEngineRootMoves(fen, options.searchMoves).sort();
   const searchMoves = rootMoves.join(" ");
   const requestedLineCount = Math.min(
     options.candidateLimit ?? MULTIPV_COUNT,
@@ -783,7 +814,8 @@ export const findFairyStockfishMove = (
     MULTIPV_COUNT,
     Math.max(PRACTICE_MULTIPV_COUNT, excludedMoves.size + 1),
   );
-  const cachedSearch = readCachedEvaluation(engine, fen, requestedLineCount);
+  const searchMoves = atomicEngineRootMoves(fen).sort().join(" ");
+  const cachedSearch = readCachedEvaluation(engine, fen, requestedLineCount, searchMoves);
   if (cachedSearch) {
     return Promise.resolve(
       chooseEngineCandidate(cachedSearch.candidates, Math.random, excludedMoves)?.move ?? null,
@@ -794,6 +826,7 @@ export const findFairyStockfishMove = (
     const result = await searchFairyStockfish(engine, fen, requestSignal, {
       thinkTimeMs: PRACTICE_THINK_TIME_MS,
       multiPvCount: requestedLineCount,
+      searchMoves,
     });
     return (
       chooseEngineCandidate(result.candidates, Math.random, excludedMoves)?.move ?? result.bestMove

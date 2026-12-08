@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { numberedSanLineFromUci, sanLineFromUci, threatFenFromFen } from "./chessNotation";
+import {
+  numberedSanLineFromUci,
+  sanFromUci,
+  sanLineFromUci,
+  threatFenFromFen,
+} from "./chessNotation";
 
 const STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -17,6 +22,12 @@ describe("chess notation", () => {
 
   it("stops before an invalid continuation instead of showing a false line", () => {
     expect(sanLineFromUci(STARTING_FEN, ["g1f3", "g1h3", "e2e3"])).toEqual(["Nf3"]);
+  });
+
+  it("only shows a promotion piece for a non-capturing promotion", () => {
+    const fen = "7r/6P1/k7/8/8/8/8/K7 w - - 0 1";
+    expect(sanLineFromUci(fen, ["g7h8n", "a6a5"])).toEqual(["gxh8", "Ka5"]);
+    expect(sanFromUci(fen, "g7g8n")).toBe("g8=N");
   });
 
   it("numbers a five-ply line from White's current fullmove", () => {
@@ -40,9 +51,9 @@ describe("chess notation", () => {
     expect(threatFenFromFen(STARTING_FEN)).toBe(
       "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 1 1",
     );
-    expect(
-      threatFenFromFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 12"),
-    ).toBe("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 13");
+    expect(threatFenFromFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 12")).toBe(
+      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 13",
+    );
   });
 
   it("does not offer a null move while the side to move is in check", () => {

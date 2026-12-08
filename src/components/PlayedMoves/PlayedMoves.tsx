@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatSolutionMove, splitSolutionMove } from "../../lib/chess/pgn";
 import type { GameMoveAssessment } from "../../lib/gameAnalysis/gameAnalysis";
+import { displayAtomicSan } from "../../utils/chessNotation";
 import {
   type AnnotationMenuPosition,
   annotationMenuPosition,
@@ -92,7 +93,7 @@ export const PlayedMoves = ({
                 }
                 title={onAnnotate || onDelete ? "Right-click to edit move" : undefined}
               >
-                <span>{formatSolutionMove(pair.white)}</span>
+                <span>{displayAtomicSan(formatSolutionMove(pair.white))}</span>
                 {visibleAssessment(pair.whitePly) ? (
                   <b aria-label={visibleAssessment(pair.whitePly)!.classification}>
                     {visibleAssessment(pair.whitePly)!.symbol}
@@ -125,7 +126,7 @@ export const PlayedMoves = ({
                 }
                 title={onAnnotate || onDelete ? "Right-click to edit move" : undefined}
               >
-                <span>{formatSolutionMove(pair.black)}</span>
+                <span>{displayAtomicSan(formatSolutionMove(pair.black))}</span>
                 {visibleAssessment(pair.blackPly) ? (
                   <b aria-label={visibleAssessment(pair.blackPly)!.classification}>
                     {visibleAssessment(pair.blackPly)!.symbol}

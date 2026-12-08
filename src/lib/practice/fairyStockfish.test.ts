@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  atomicEngineRootMoves,
   chooseEngineCandidate,
   disableFirefoxAtomicsWaitAsync,
   type EngineCandidate,
@@ -16,6 +17,19 @@ const candidate = (
   score: number,
   scoreType: "cp" | "mate" = "cp",
 ): EngineCandidate => ({ move: `move${multipv}`, multipv, score, scoreType });
+
+it("restricts the engine to one capture promotion while keeping every quiet promotion", () => {
+  const fen = "7r/6P1/k7/8/8/8/8/K7 w - - 0 1";
+  const roots = atomicEngineRootMoves(fen);
+  expect(roots.filter((uci) => uci.startsWith("g7h8"))).toEqual(["g7h8q"]);
+  expect(roots.filter((uci) => uci.startsWith("g7g8"))).toEqual([
+    "g7g8q",
+    "g7g8n",
+    "g7g8r",
+    "g7g8b",
+  ]);
+  expect(atomicEngineRootMoves(fen, ["g7h8n", "g7h8r", "g7g8n"])).toEqual(["g7h8q", "g7g8n"]);
+});
 
 describe("chooseEngineCandidate", () => {
   it("always chooses the best move when it sees a forced mate", () => {

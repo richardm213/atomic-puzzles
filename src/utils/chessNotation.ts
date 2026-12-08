@@ -4,6 +4,9 @@ import { createAtomicPosition, moveFromUci } from "../lib/puzzles/solutionPgn";
 
 export { fenAfterAtomicMove as fenAfterUciMove } from "../../shared/domain/puzzles/solutionPgn";
 
+export const displayAtomicSan = (san: string): string =>
+  san.replace(/^([a-h]x[a-h][18])=[QRBN](?=[+#?!]*$)/, "$1");
+
 export const orientationFromFen = (fen: string | null | undefined): "white" | "black" =>
   fen?.trim().split(/\s+/)[1] === "b" ? "black" : "white";
 
@@ -37,7 +40,7 @@ export const sanFromUci = (fen: string, uci: string): string => {
   try {
     const position = createAtomicPosition(fen);
     const move = moveFromUci(position, uci);
-    return move ? makeSan(position, move) : uci;
+    return move ? displayAtomicSan(makeSan(position, move)) : uci;
   } catch {
     return uci;
   }
@@ -50,7 +53,7 @@ export const sanLineFromUci = (fen: string, moves: string[]): string[] => {
     for (const uci of moves) {
       const move = moveFromUci(position, uci);
       if (!move) break;
-      sanMoves.push(makeSan(position, move));
+      sanMoves.push(displayAtomicSan(makeSan(position, move)));
       position.play(move);
     }
     return sanMoves;

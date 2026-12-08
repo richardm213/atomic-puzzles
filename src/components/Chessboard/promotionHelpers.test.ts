@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseSquare } from "chessops/util";
 
 import { createAtomicPosition } from "../../lib/puzzles/solutionPgn";
 import {
@@ -36,10 +37,7 @@ describe("getPromotionChoices", () => {
     ).toEqual([]);
   });
 
-  it("returns the legal promotion roles when on the back rank", () => {
-    // We reuse PROMOTION_FEN: white pawn on e7 capturing into e8 doesn't apply
-    // because the king is on e8; instead promote a pawn cleanly on h8 by
-    // setting up a separate position.
+  it("keeps the four promotion choices when a pawn advances without capturing", () => {
     const fen = "8/4P3/8/8/8/8/8/4K2k w - - 0 1";
     const position = createAtomicPosition(fen);
     const piece = position.board.get(52) ?? undefined; // e7
@@ -49,11 +47,16 @@ describe("getPromotionChoices", () => {
       to: 60,
       piece,
     });
-    // Atomic chess promotion is identical to standard except the king
-    // detonation rules; the role list should be queen/knight/rook/bishop in
-    // some subset.
-    expect(choices.length).toBeGreaterThan(0);
-    expect(choices).toEqual(expect.arrayContaining(["queen"]));
+    expect(choices).toEqual(["queen", "knight", "rook", "bishop"]);
+  });
+
+  it("selects only the queen encoding for an exploding black pawn capture", () => {
+    const position = createAtomicPosition("K7/8/8/8/8/k7/6p1/7R b - - 0 1");
+    const from = parseSquare("g2")!;
+    const to = parseSquare("h1")!;
+    expect(getPromotionChoices({ position, from, to, piece: position.board.get(from) })).toEqual([
+      "queen",
+    ]);
   });
 });
 

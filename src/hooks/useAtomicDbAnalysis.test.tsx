@@ -308,6 +308,36 @@ describe("useAtomicDbAnalysis", () => {
     expect(result.current.principalVariations.e2e4).toEqual(["e2e4", "e7e5"]);
   });
 
+  it("shows a single queen-encoded line for equivalent pawn capture promotions", async () => {
+    const fen = "7r/6P1/k7/8/8/8/8/K7 w - - 0 1";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        bundleResponse(
+          {
+            status: "UNKNOWN",
+            score: 100,
+            best_move: "g7h8n",
+            moves: [
+              { uci: "g7h8n", score: 100 },
+              { uci: "g7h8r", score: 100 },
+              { uci: "g7g8n", score: 40 },
+            ],
+          },
+          { g7h8r: ["g7h8r", "a6a5"] },
+        ),
+      ),
+    );
+    const { result } = renderHook(() =>
+      useAtomicDbAnalysis(fen, { debounceMs: 0, fallbackToEngine: false, lineCount: 3 }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const position = result.current.result?.position;
+    expect(position?.bestMove).toBe("g7h8q");
+    expect(position?.moves.map(({ uci }) => uci)).toEqual(["g7h8q", "g7g8n"]);
+    expect(result.current.principalVariations.g7h8q).toEqual(["g7h8q", "a6a5"]);
+  });
+
   it("merges both encodings of castling into one row and keeps its engine continuation", async () => {
     const fen = "r3k2r/pp6/8/8/8/8/PP6/R3K2R w KQkq - 0 1";
     vi.stubGlobal(

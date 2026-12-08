@@ -4,10 +4,10 @@ import { chessgroundMove } from "chessops/compat";
 import { makeFen, parseFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import { isNormal, type NormalMove, type SquareName } from "chessops/types";
-import { kingCastlesTo, makeSquare, makeUci, parseUci } from "chessops/util";
+import { kingCastlesTo, makeSquare, makeUci } from "chessops/util";
 import { Atomic } from "chessops/variant";
 
-import { parseAtomicMove } from "../../../shared/domain/chess/pgn";
+import { moveFromUci, parseAtomicMove } from "../../../shared/domain/chess/pgn";
 import type { LessonDefinition } from "./atomicLessons";
 
 export type LessonFrame = {
@@ -24,7 +24,7 @@ export const readLessonMove = (position: Atomic, value: string): NormalMove | un
   const text = value.trim().replace(/^0-0(-0)?/, (castle) => castle.replaceAll("0", "O"));
   const coordinate = text.toLowerCase().replace(/[-\s]/g, "");
   const move =
-    parseUci(coordinate) ??
+    moveFromUci(position, coordinate) ??
     parseAtomicMove(position, text) ??
     parseAtomicMove(
       position,

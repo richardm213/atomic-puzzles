@@ -25,6 +25,7 @@ import { playBoardMoveSound } from "../../lib/boardSounds/boardSounds";
 import {
   convertUciLineToSan,
   formatSolutionMove,
+  isAtomicCapturePromotion,
   moveFromUci,
   movePrefix,
   parseSolutionUciLines,
@@ -872,7 +873,8 @@ const ChessboardComponent = ({
       const to = parseSquare(dest);
       if (from === undefined || to === undefined) return;
 
-      const move = promotion ? { from, to, promotion } : { from, to };
+      const role = isAtomicCapturePromotion(position, from, to) ? ("queen" as const) : promotion;
+      const move = role ? { from, to, promotion: role } : { from, to };
 
       if (!position.isLegal(move)) {
         syncBoard(position, keyPair(orig, dest));

@@ -1,16 +1,11 @@
-import type { Color, Piece, Role, Square } from "chessops";
+import type { Color, Piece, Square } from "chessops";
 import { parseSquare } from "chessops/util";
 import type { Atomic } from "chessops/variant";
 import type { CSSProperties } from "react";
 
+import { atomicPromotionRoles } from "../../lib/chess/pgn";
+
 export type PromotionRole = "queen" | "knight" | "rook" | "bishop";
-
-const promotionOptions: PromotionRole[] = ["queen", "knight", "rook", "bishop"];
-
-const isBackRank = (square: Square): boolean => {
-  const rank = Math.floor(square / 8);
-  return rank === 0 || rank === 7;
-};
 
 export type PendingPromotion = {
   orig: string;
@@ -34,9 +29,10 @@ export const getPromotionChoices = ({
   piece,
 }: GetPromotionChoicesArgs): PromotionRole[] => {
   if (piece?.role !== "pawn") return [];
-  if (!isBackRank(to)) return [];
 
-  return promotionOptions.filter((role) => position.isLegal({ from, to, promotion: role as Role }));
+  return atomicPromotionRoles(position, from, to).filter((promotion) =>
+    position.isLegal({ from, to, promotion }),
+  );
 };
 
 export const createPendingPromotion = ({

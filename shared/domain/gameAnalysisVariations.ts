@@ -1,7 +1,11 @@
 import { makeFen } from "chessops/fen";
-import { makeUci } from "chessops/util";
-
-import { canonicalAtomicMoveUci, createAtomicPosition, moveFromUci } from "./chess/pgn";
+import {
+  atomicLegalMoveUcis,
+  canonicalAtomicCapturePromotionUci,
+  canonicalAtomicMoveUci,
+  createAtomicPosition,
+  moveFromUci,
+} from "./chess/pgn";
 import {
   GAME_ANALYSIS_VARIATION_SIZE as SIZE,
   type StoredAtomicDbCandidate,
@@ -21,29 +25,14 @@ export type SearchSupplementalEngine = (
 ) => Promise<SupplementalEngineLine[]>;
 
 type Board = ReturnType<typeof createAtomicPosition>;
-const legalUci = (board: Board): string[] => {
-  const moves: string[] = [];
-  for (const [from, destinations] of board.allDests()) {
-    for (const to of destinations) {
-      if (board.board.getRole(from) === "pawn" && (to < 8 || to >= 56)) {
-        for (const promotion of ["queen", "rook", "bishop", "knight"] as const) {
-          moves.push(makeUci({ from, to, promotion }));
-        }
-      } else {
-        moves.push(makeUci({ from, to }));
-      }
-    }
-  }
-  return moves;
-};
 const trace = (board: Board, uci: readonly string[], limit = SIZE) => {
   const pv: string[] = [];
   for (const token of uci.slice(0, limit)) {
     if (board.outcome()) break;
     const move = moveFromUci(board, token);
     if (!move) break;
+    pv.push(canonicalAtomicCapturePromotionUci(board, token) ?? token);
     board.play(move);
-    pv.push(token);
   }
   return pv;
 };
@@ -60,7 +49,7 @@ const usableCandidates = (board: Board, entries: readonly StoredAtomicDbCandidat
       if (!root || seen.has(root) || candidate.pv[0] !== candidate.move) return [];
       seen.add(root);
       const pv = trace(board.clone(), candidate.pv);
-      return [{ ...candidate, pv }];
+      return [{ ...candidate, move: pv[0] ?? candidate.move, pv }];
     })
     .slice(0, SIZE);
 };
@@ -79,7 +68,7 @@ export const gameAnalysisVariationGaps = (position: StoredAtomicDbPosition): boo
   if (!board) return false;
   const candidates = usableCandidates(board, position.candidates ?? []);
   return (
-    candidates.length !== Math.min(SIZE, legalUci(board).length) ||
+    candidates.length !== Math.min(SIZE, atomicLegalMoveUcis(board).length) ||
     candidates.some((line) => needsContinuation(board, line))
   );
 };
@@ -130,7 +119,9 @@ export const completeGameAnalysisVariations = async (
   if (!root || !gameAnalysisVariationGaps(position)) return position;
   const candidates = usableCandidates(root, position.candidates ?? []);
   const used = new Set(candidates.map(({ move }) => canonicalAtomicMoveUci(root, move)));
-  const available = legalUci(root).filter((move) => !used.has(canonicalAtomicMoveUci(root, move)));
+  const available = atomicLegalMoveUcis(root).filter(
+    (move) => !used.has(canonicalAtomicMoveUci(root, move)),
+  );
   const missing = Math.min(SIZE - candidates.length, available.length);
   const addEngineLine = ({ pv, cp, mate, depth }: SupplementalEngineLine) => {
     const move = pv[0];
@@ -139,7 +130,7 @@ export const completeGameAnalysisVariations = async (
     if (!key || used.has(key)) return;
     used.add(key);
     candidates.push({
-      move,
+      move: canonicalAtomicCapturePromotionUci(root, move) ?? move,
       status: "UNKNOWN",
       closure: null,
       score: cp,

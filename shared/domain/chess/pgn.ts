@@ -1,4 +1,4 @@
-import type { Move, NormalMove } from "chessops";
+import type { Move, NormalMove, Square } from "chessops";
 import { castlingSide, normalizeMove } from "chessops/chess";
 import { makeFen, parseFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
@@ -8,6 +8,44 @@ import { Atomic } from "chessops/variant";
 type Position = Atomic;
 
 const isNormalMove = (move: Move): move is NormalMove => "from" in move;
+
+const isPawnPromotion = (position: Position, from: Square, to: Square): boolean =>
+  (to < 8 || to >= 56) && position.board.pawn.has(from);
+
+// A capturing pawn explodes, so its promotion role cannot affect the result.
+export const isAtomicCapturePromotion = (position: Position, from: Square, to: Square): boolean =>
+  isPawnPromotion(position, from, to) && position.board.occupied.has(to);
+
+export const atomicPromotionRoles = (position: Position, from: Square, to: Square) =>
+  !isPawnPromotion(position, from, to)
+    ? []
+    : isAtomicCapturePromotion(position, from, to)
+      ? (["queen"] as const)
+      : (["queen", "knight", "rook", "bishop"] as const);
+
+export const canonicalAtomicCapturePromotionUci = (
+  position: Position,
+  uci: string,
+): string | null => {
+  const move = parseUci(uci);
+  return move && isNormalMove(move) && isAtomicCapturePromotion(position, move.from, move.to)
+    ? makeUci({ ...move, promotion: "queen" })
+    : null;
+};
+
+export const atomicLegalMoveUcis = (position: Position): string[] => {
+  const moves: string[] = [];
+  for (const [from, destinations] of position.allDests()) {
+    for (const to of destinations) {
+      const roles = atomicPromotionRoles(position, from, to);
+      if (!roles.length) moves.push(makeUci({ from, to }));
+      else {
+        for (const promotion of roles) moves.push(makeUci({ from, to, promotion }));
+      }
+    }
+  }
+  return moves;
+};
 
 export type UciSolutionEntry = {
   uci: string;
@@ -72,7 +110,10 @@ export const moveFromUci = (position: Position, uci: string): Move | null => {
   const move = parseUci(uci);
   if (!move || !isNormalMove(move)) return null;
   const { from, to } = move;
-  if (!move.promotion && (to < 8 || to >= 56) && position.board.pawn.has(from)) {
+  if (
+    isAtomicCapturePromotion(position, from, to) ||
+    (!move.promotion && isPawnPromotion(position, from, to))
+  ) {
     move.promotion = "queen";
   }
   if (normalizeMove(position, move).to !== to) return castleFromKingDestination(position, move);
@@ -84,11 +125,19 @@ export const canonicalAtomicMoveUci = (position: Position, uci: string): string 
   return move ? makeUci(normalizeMove(position, move)) : null;
 };
 
-export const parseAtomicMove = (position: Position, notation: string): Move | undefined =>
-  parseSan(position, notation.endsWith("+#") ? notation.slice(0, -2) + "#" : notation) ??
-  (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(notation)
-    ? (moveFromUci(position, notation.toLowerCase()) ?? undefined)
-    : undefined);
+export const parseAtomicMove = (position: Position, notation: string): Move | undefined => {
+  const san = notation.endsWith("+#") ? notation.slice(0, -2) + "#" : notation;
+  const move = parseSan(position, san.replace(/^([a-h]x[a-h][18])([+#]?)$/, "$1=Q$2"));
+  if (move && isNormalMove(move) && isAtomicCapturePromotion(position, move.from, move.to)) {
+    return { ...move, promotion: "queen" };
+  }
+  return (
+    move ??
+    (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(notation)
+      ? (moveFromUci(position, notation.toLowerCase()) ?? undefined)
+      : undefined)
+  );
+};
 
 export const fenAfterAtomicMove = (fen: string, uci: string): string | null => {
   try {
@@ -117,6 +166,9 @@ export const toComparableUci = (position: Position, uci: string, move?: Move | n
   const normalized = uci.toLowerCase();
   const activeMove = move ?? moveFromUci(position, normalized);
   if (!activeMove || !isNormalMove(activeMove)) return normalized;
+  if (isAtomicCapturePromotion(position, activeMove.from, activeMove.to)) {
+    return makeUci({ ...activeMove, promotion: "queen" });
+  }
   const side = castlingSide(position, activeMove);
   if (!side) return normalized;
   const castle = makeUci(normalizeMove(position, activeMove));

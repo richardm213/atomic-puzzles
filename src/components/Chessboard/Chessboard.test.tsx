@@ -314,6 +314,44 @@ describe("Chessboard orchestration", () => {
     expect(states.at(-1)?.lineMoves).toEqual(["e4"]);
   });
 
+  it("solves puzzle 3242 without prompting for a promotion on cxb8", () => {
+    vi.useFakeTimers();
+    try {
+      const onAttemptResolved = vi.fn();
+      const states = renderBoard({
+        puzzleId: "3242",
+        fen: "1r2k1r1/1PP5/2R1pp2/3p1n2/Nb4p1/B3PP1P/3P4/6K1 w - - 4 30",
+        solution: "30. Rc4 Nd6 31. h4 Bxa3 32. cxb8=Q gxf3+ 33. Rg4 Nxb7",
+        analysisMode: false,
+        onAttemptResolved,
+      });
+
+      for (const [from, to] of [
+        ["c6", "c4"],
+        ["h3", "h4"],
+      ] as const) {
+        play(from, to);
+        act(() => vi.advanceTimersByTime(250));
+      }
+      expect(states.at(-1)?.lineMoves).toEqual(["Rc4", "Nd6", "h4", "Bxa3"]);
+      play("c7", "b8");
+      expect(
+        screen.queryByRole("group", { name: "Choose a promotion piece" }),
+      ).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(250));
+      expect(states.at(-1)?.lineMoves?.slice(4)).toEqual(["cxb8=Q", "gxf3+"]);
+
+      play("c4", "g4");
+      act(() => vi.advanceTimersByTime(250));
+      expect(onAttemptResolved).toHaveBeenCalledWith(
+        expect.objectContaining({ puzzleCorrect: true }),
+      );
+      expect(states.at(-1)?.solved).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("plays board sounds only after the muted-by-default preference is enabled", () => {
     renderBoard();
     play("e2", "e4");

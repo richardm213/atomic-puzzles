@@ -1,5 +1,6 @@
 import {
   atomicCastleFromKingDestination,
+  canonicalAtomicCapturePromotionUci,
   canonicalAtomicMoveUci,
   createAtomicPosition,
   moveFromUci,
@@ -192,8 +193,11 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
   const engineCandidatesByMove = (candidates: EngineCandidate[]): Map<string, EngineCandidate> => {
     const moves = new Map<string, EngineCandidate>();
     for (const candidate of candidates) {
-      const key = rootMoveKey(candidate.move);
-      if (!moves.has(key)) moves.set(key, candidate);
+      const uci =
+        (board && canonicalAtomicCapturePromotionUci(board, candidate.move)) ?? candidate.move;
+      const key = rootMoveKey(uci);
+      if (!moves.has(key))
+        moves.set(key, uci === candidate.move ? candidate : { ...candidate, move: uci });
     }
     return moves;
   };
@@ -256,6 +260,9 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
     const aliases = new Map<string, string>();
     const moves = new Map<string, AtomicDbPosition["moves"][number]>();
     for (const move of position.moves) {
+      const capturePromotion = canonicalAtomicCapturePromotionUci(board, move.uci);
+      if (capturePromotion && capturePromotion !== move.uci)
+        aliases.set(move.uci, capturePromotion);
       // A Chess960 landing square can also be a genuine king move. Only treat it as an
       // alternate castling encoding when the continuation supports that interpretation.
       const castle = atomicCastleFromKingDestination(board, move.uci);
@@ -285,14 +292,18 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
       }
     }
     const normalizedLines: AnalysisLines = { ...lines };
-    for (const [alias, castle] of aliases) {
-      const line = lines[alias]!;
-      if (line.length > (normalizedLines[castle]?.length ?? 0)) {
-        normalizedLines[castle] = [castle, ...line.slice(1)];
+    for (const [alias, uci] of aliases) {
+      const line = lines[alias];
+      if (line && line.length > (normalizedLines[uci]?.length ?? 0)) {
+        normalizedLines[uci] = [uci, ...line.slice(1)];
       }
       delete normalizedLines[alias];
     }
-    const bestMove = position.bestMove && (aliases.get(position.bestMove) ?? position.bestMove);
+    const bestMove =
+      position.bestMove &&
+      (aliases.get(position.bestMove) ??
+        canonicalAtomicCapturePromotionUci(board, position.bestMove) ??
+        position.bestMove);
     return {
       position: withMoves({ ...position, bestMove }, rankAtomicDbMoves(fen, [...moves.values()])),
       lines: normalizedLines,
