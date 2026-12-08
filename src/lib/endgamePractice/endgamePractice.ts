@@ -442,19 +442,17 @@ export const defenderReplyFens = (fen: string): string[] => {
   });
 };
 
-const findPieceSquare = (position: Atomic, color: "white" | "black", role: "king" | "pawn") => {
-  for (let index = 0; index < 64; index += 1) {
-    const piece = position.board.get(index);
-    if (piece?.color === color && piece.role === role) return index;
-  }
-  return null;
-};
-
 const indexDistance = (left: number, right: number): number =>
   Math.max(
     Math.abs((left % 8) - (right % 8)),
     Math.abs(Math.floor(left / 8) - Math.floor(right / 8)),
   );
+
+const kingsTouch = (position: Atomic): boolean => {
+  const white = position.board.kingOf("white");
+  const black = position.board.kingOf("black");
+  return white !== undefined && black !== undefined && indexDistance(white, black) === 1;
+};
 
 export const chooseDefenderMove = (
   fen: string,
@@ -467,21 +465,15 @@ export const chooseDefenderMove = (
   const candidates = legalMoves(position)
     .filter((move) => !allowedUcis || allowedUcis.has(makeUci(move)))
     .map((move) => {
-      const next = createPosition(fen);
-      if (!next) return { move, score: -Infinity };
+      const next = position.clone();
       next.play(move);
       const outcome = next.outcome();
-      const whiteKing = findPieceSquare(next, "white", "king");
-      const blackKing = findPieceSquare(next, "black", "king");
-      const blackPawn = findPieceSquare(next, "black", "pawn");
-      const connected =
-        whiteKing !== null && blackKing !== null && indexDistance(whiteKing, blackKing) <= 1;
       const allowsMateInOne = !outcome && hasImmediateWhiteWin(next);
       const score =
         (outcome?.winner === "black" ? 10_000 : 0) +
         (allowsMateInOne ? -5_000 : 0) +
-        (connected ? 120 : 0) +
-        (blackPawn === null ? -1_000 : 0) +
+        (kingsTouch(next) ? 120 : 0) +
+        (next.board.pieces("black", "pawn").isEmpty() ? -1_000 : 0) +
         random();
       return { move, score };
     });
@@ -490,32 +482,23 @@ export const chooseDefenderMove = (
   return best ? makeUci(best.move) : null;
 };
 
-export const connectedDefenderMoveUcis = (
-  fen: string,
-  allowedUcis: ReadonlySet<string>,
-): Set<string> => {
+export const queenContactDefenseUcis = (fen: string): Set<string> => {
   const position = createPosition(fen);
-  if (!position || position.turn !== "black") return new Set();
+  if (!position || position.turn !== "black" || position.board.pieces("white", "queen").isEmpty())
+    return new Set();
 
   return new Set(
     legalMoves(position).flatMap((move) => {
-      const uci = makeUci(move);
-      if (!allowedUcis.has(uci)) return [];
-      const next = createPosition(fen);
-      if (!next) return [];
+      const next = position.clone();
       next.play(move);
-      const whiteKing = findPieceSquare(next, "white", "king");
-      const blackKing = findPieceSquare(next, "black", "king");
-      return whiteKing !== null && blackKing !== null && indexDistance(whiteKing, blackKing) <= 1
-        ? [uci]
-        : [];
+      return kingsTouch(next) ? [makeUci(move)] : [];
     }),
   );
 };
 
 export const hasBlackPawn = (fen: string): boolean => {
   const position = createPosition(fen);
-  return Boolean(position && findPieceSquare(position, "black", "pawn") !== null);
+  return Boolean(position?.board.pieces("black", "pawn").nonEmpty());
 };
 
 export const categoryLabel = (category: EndgameCategory): string => {

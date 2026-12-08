@@ -18,6 +18,7 @@ import { CommunityDiscussion } from "../../components/PuzzleCommunity/PuzzleComm
 import { Seo } from "../../components/Seo/Seo";
 import { useAuth } from "../../context/AuthContext";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
+import { selectEndgameDefense } from "../../lib/endgamePractice/endgameDefense";
 import {
   type EndgameLeaderboardEntry,
   updateEndgameLeaderboard,
@@ -26,7 +27,6 @@ import { endgameModes } from "../../lib/endgamePractice/endgameModes";
 import {
   buildEndgamePgn,
   categoryLabel,
-  chooseDefenderMove,
   defenderReplyFens,
   type EndgameCategory,
   type EndgameMode,
@@ -41,16 +41,12 @@ import {
   engineStartIsLongerThanMateInFive,
 } from "../../lib/endgamePractice/fairyStockfishEndgame";
 import {
-  chooseEqualTablebaseDefense,
   classifyTablebaseEvaluation,
   classifyTablebaseStart,
   probeAtomicTablebase,
   probeEndgameTablebase,
 } from "../../lib/endgamePractice/tablebaseDefense";
-import {
-  analyzeFairyStockfishPosition,
-  findFairyStockfishMove,
-} from "../../lib/practice/fairyStockfish";
+import { analyzeFairyStockfishPosition } from "../../lib/practice/fairyStockfish";
 import type { ChessboardState, SolutionNavigation } from "../../types/chessboard";
 import { formatLocalDateTime } from "../../utils/formatters";
 
@@ -485,37 +481,13 @@ export const EndgamePracticePage = () => {
     let active = true;
     const requestTimeout = window.setTimeout(() => controller.abort(), 5_000);
     const minimumDelay = new Promise<void>((resolve) => window.setTimeout(resolve, 220));
-    const engineFallback = async (): Promise<string | null> => {
-      try {
-        return (
-          (await findFairyStockfishMove(
-            currentFen,
-            controller.signal,
-            undefined,
-            "atomic-stockfish",
-          )) ?? chooseDefenderMove(currentFen)
-        );
-      } catch {
-        return chooseDefenderMove(currentFen);
-      }
-    };
-
-    void probeEndgameTablebase(currentFen, controller.signal)
-      .then(async (result) => {
-        const move =
-          (result ? chooseEqualTablebaseDefense(result) : null) ?? (await engineFallback());
-        await minimumDelay;
+    void Promise.all([selectEndgameDefense(currentFen, controller.signal), minimumDelay]).then(
+      ([move]) => {
         if (!active) return;
         if (move) queueNavigation({ type: "play", uci: move });
         else setStatus("failed");
-      })
-      .catch(async () => {
-        const fallbackMove = await engineFallback();
-        await minimumDelay;
-        if (!active) return;
-        if (fallbackMove) queueNavigation({ type: "play", uci: fallbackMove });
-        else setStatus("failed");
-      });
+      },
+    );
 
     return () => {
       active = false;

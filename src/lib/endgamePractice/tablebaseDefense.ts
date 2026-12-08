@@ -6,10 +6,16 @@ import { isAtomicTablebasePosition } from "../atomicTablebase/material";
 
 export { probeAtomicTablebase };
 
-export const equalBestTablebaseDefenseUcis = (response: AtomicTablebaseResponse): string[] => {
-  const bestMove = response.moves[0];
+export const equalBestTablebaseDefenseUcis = (
+  response: AtomicTablebaseResponse,
+  allowedUcis?: ReadonlySet<string>,
+): string[] => {
+  const moves = allowedUcis
+    ? response.moves.filter(({ uci }) => allowedUcis.has(uci))
+    : response.moves;
+  const bestMove = moves[0];
   if (!bestMove) return [];
-  return response.moves
+  return moves
     .filter(
       (candidate) =>
         candidate.category === bestMove.category &&
@@ -23,8 +29,9 @@ export const equalBestTablebaseDefenseUcis = (response: AtomicTablebaseResponse)
 export const chooseEqualTablebaseDefense = (
   response: AtomicTablebaseResponse,
   random: () => number = Math.random,
+  allowedUcis?: ReadonlySet<string>,
 ): string | null => {
-  const equalMoves = equalBestTablebaseDefenseUcis(response);
+  const equalMoves = equalBestTablebaseDefenseUcis(response, allowedUcis);
   if (!equalMoves.length) return null;
   return (
     equalMoves[Math.min(equalMoves.length - 1, Math.floor(random() * equalMoves.length))] ?? null

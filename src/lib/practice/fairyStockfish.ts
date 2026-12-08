@@ -808,13 +808,14 @@ export const findFairyStockfishMove = (
   signal?: AbortSignal,
   excludedMoves: ReadonlySet<string> = new Set(),
   engineOverride?: LocalAnalysisEngine,
+  allowedMoves?: readonly string[],
 ): Promise<string | null> => {
   const engine = engineOverride ?? readLocalAnalysisEngine();
   const requestedLineCount = Math.min(
     MULTIPV_COUNT,
     Math.max(PRACTICE_MULTIPV_COUNT, excludedMoves.size + 1),
   );
-  const searchMoves = atomicEngineRootMoves(fen).sort().join(" ");
+  const searchMoves = atomicEngineRootMoves(fen, allowedMoves).sort().join(" ");
   const cachedSearch = readCachedEvaluation(engine, fen, requestedLineCount, searchMoves);
   if (cachedSearch) {
     return Promise.resolve(

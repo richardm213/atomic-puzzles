@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AtomicTablebaseResponse } from "../atomicTablebase/lichessAtomicTablebase";
+import * as engine from "../practice/fairyStockfish";
+import { selectEndgameDefense } from "./endgameDefense";
+import { queenContactDefenseUcis } from "./endgamePractice";
 import {
   chooseEqualTablebaseDefense,
   classifyTablebaseEvaluation,
@@ -48,6 +51,16 @@ describe("tablebase endgame defense", () => {
     expect(chooseEqualTablebaseDefense(response, () => 0)).toBe("d6e6");
     expect(chooseEqualTablebaseDefense(response, () => 0.99)).toBe("d6c6");
   });
+
+  it("ranks contact defenses before a separating move with a better tablebase distance", () => {
+    const contact = queenContactDefenseUcis("8/8/8/2pk4/2PK4/8/Q7/8 b - - 0 1");
+    const position = {
+      ...response,
+      moves: [move("d5e6", "win", 8), move("d5e5", "win", 6)],
+    };
+    expect(chooseEqualTablebaseDefense(position, () => 0, contact)).toBe("d5e5");
+    expect(chooseEqualTablebaseDefense(position, () => 0)).toBe("d5e6");
+  });
 });
 
 describe("tablebase start validation", () => {
@@ -86,7 +99,23 @@ describe("bounded tablebase access", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
+  it("keeps the engine and local fallback within queen contact moves", async () => {
+    const fen = "8/8/8/2pk4/2PK4/8/Q7/8 b - - 0 1";
+    const contact = queenContactDefenseUcis(fen);
+    const signal = new AbortController().signal;
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Tablebase unavailable")));
+    const engineMove = vi.spyOn(engine, "findFairyStockfishMove").mockResolvedValue("d5e6");
+
+    const reply = await selectEndgameDefense(fen, signal);
+
+    expect(engineMove).toHaveBeenCalledWith(fen, signal, undefined, "atomic-stockfish", [
+      ...contact,
+    ]);
+    expect(contact.has(reply ?? "")).toBe(true);
+  });
+
   it("probes supported material and skips positions above the supported piece count", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(response)));
     vi.stubGlobal("fetch", fetchMock);

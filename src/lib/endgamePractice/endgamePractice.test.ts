@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEndgamePgn,
   chooseDefenderMove,
-  connectedDefenderMoveUcis,
+  queenContactDefenseUcis,
   defenderReplyFens,
   generateEndgamePosition,
   hasBlackPawn,
@@ -50,10 +50,12 @@ describe("endgame practice positions", () => {
 
   it("identifies defender moves that keep the kings connected", () => {
     const fen = "8/8/8/2pk4/2PK4/8/Q7/8 b - - 0 1";
-    const connected = connectedDefenderMoveUcis(fen, new Set(["d5e5", "d5e6"]));
+    const connected = queenContactDefenseUcis(fen);
 
     expect(connected.has("d5e5")).toBe(true);
     expect(connected.has("d5e6")).toBe(false);
+    expect(queenContactDefenseUcis(fen.replace("Q7", "R7")).size).toBe(0);
+    expect(queenContactDefenseUcis("7k/8/8/8/8/8/Q7/K7 b - - 0 1").size).toBe(0);
   });
 
   it("generates playable positions for both endgame modes", () => {
