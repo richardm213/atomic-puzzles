@@ -11,6 +11,7 @@ export type PuzzleLeadIn = { beforeFen: string; moves: string[] };
 export const MAX_BLIND_PUZZLE_PLIES = 50;
 
 type ReplayMatch = {
+  fen: string;
   moves: string[];
   intro: PuzzleIntro | null;
   leadIn: PuzzleLeadIn | null;
@@ -34,7 +35,13 @@ export const matchPuzzleGameHistory = (
     const startingFen = beforeFen;
     const matchesTarget = (afterFen: string) => startingFenKey(afterFen) === startingFenKey(target);
     if (matchesTarget(beforeFen) && (!exactEnd || !moves.length)) {
-      matches.push({ moves: [], intro: null, leadIn: null, exact: beforeFen === target });
+      matches.push({
+        fen: beforeFen,
+        moves: [],
+        intro: null,
+        leadIn: null,
+        exact: beforeFen === target,
+      });
     }
 
     for (const raw of moves) {
@@ -51,6 +58,7 @@ export const matchPuzzleGameHistory = (
       const afterFen = makeFen(position.toSetup());
       if (matchesTarget(afterFen) && (!exactEnd || played.length === moves.length)) {
         matches.push({
+          fen: afterFen,
           moves: [...played],
           intro: { beforeFen, san, uci: makeUci(move) },
           leadIn: { beforeFen: startingFen, moves: [...played] },
@@ -62,7 +70,9 @@ export const matchPuzzleGameHistory = (
 
     const exact = matches.filter((match) => match.exact);
     const match = exact.length === 1 ? exact[0] : matches.length === 1 ? matches[0] : null;
-    return match ? { moves: match.moves, intro: match.intro, leadIn: match.leadIn } : null;
+    return match
+      ? { fen: match.fen, moves: match.moves, intro: match.intro, leadIn: match.leadIn }
+      : null;
   } catch {
     return null;
   }

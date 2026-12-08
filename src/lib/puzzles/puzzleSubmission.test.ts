@@ -46,6 +46,17 @@ describe("validatePuzzleSubmission", () => {
     });
   });
 
+  it("numbers each variation from the FEN without changing comments or retry moves", () => {
+    const fen = STARTING_FEN.replace(/1$/, "14");
+    const submission = validatePuzzleSubmission({
+      fen,
+      solution: "1. e4 e5 (1... c5 2. Nf3 (2. d4?) {see 2.}) 2. Nc3",
+      event: "",
+      explanation: "",
+    });
+    expect(submission.solution).toBe("14. e4 e5 (14... c5 15. Nf3 (15. d4?) {see 2.}) 15. Nc3");
+  });
+
   it("accepts a legal submission without an explanation", () => {
     expect(
       validatePuzzleSubmission({

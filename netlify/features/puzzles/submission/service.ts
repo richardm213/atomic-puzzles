@@ -1,6 +1,7 @@
 import { INITIAL_FEN } from "chessops/fen";
 
 import { archivedGameInitialFen } from "../../../../shared/domain/chess/initialFen";
+import { startingPlyFromFen } from "../../../../shared/domain/chess/pgn";
 import { isApprovedPuzzleCreator } from "../../../../shared/domain/puzzles/approvedPuzzleCreators";
 import { matchPuzzleGameHistory } from "../../../../shared/domain/puzzles/gameHistory";
 import { PUZZLE_ADMIN_USERNAME } from "../../../../shared/domain/puzzles/puzzleAdmin";
@@ -33,18 +34,25 @@ export class PuzzleSubmissionService {
   private normalize(
     username: string,
     input: PuzzleSubmissionInput,
-    fallbackInitialFen: string | null = INITIAL_FEN,
+    source?: { initialFen: string | null; moves?: readonly string[] | null | undefined },
   ) {
     const parsedPgn = parsePuzzlePgnInput(input.solution, input.fen);
-    const fen = parsedPgn.fen;
-    const solution = validateParsedPuzzleSubmission(input, {
-      ...parsedPgn,
-      solution: compactPuzzleSolution(parsedPgn.solution),
-    }).solution;
-    const initialFen = input.positionInitialFen ?? fallbackInitialFen;
+    if (source && parsedPgn.fen !== input.fen) {
+      throw new HttpError(400, "The solution must start from the selected position.");
+    }
+    const initialFen = input.positionInitialFen ?? (source ? source.initialFen : INITIAL_FEN);
+    const moves =
+      input.positionInitialFen === undefined
+        ? (input.positionMoves ?? source?.moves)
+        : input.positionMoves;
     const history =
-      input.positionMoves && initialFen
-        ? matchPuzzleGameHistory(fen, input.positionMoves, initialFen, true)
+      moves && initialFen
+        ? matchPuzzleGameHistory(
+            parsedPgn.fen,
+            moves,
+            initialFen,
+            input.positionMoves !== undefined,
+          )
         : null;
     if ((input.positionMoves !== undefined || input.positionInitialFen !== undefined) && !history) {
       throw new HttpError(
@@ -52,6 +60,15 @@ export class PuzzleSubmissionService {
         "The moves leading up to the puzzle do not reach its starting position.",
       );
     }
+    const fen =
+      history && startingPlyFromFen(history.fen) !== startingPlyFromFen(parsedPgn.fen)
+        ? history.fen
+        : parsedPgn.fen;
+    const solution = validateParsedPuzzleSubmission(input, {
+      ...parsedPgn,
+      fen,
+      solution: compactPuzzleSolution(parsedPgn.solution),
+    }).solution;
     const whitePlayer = input.whitePlayer?.trim() ?? "";
     const blackPlayer = input.blackPlayer?.trim() ?? "";
     const normalizedUsername = username.trim().toLowerCase();
@@ -122,17 +139,8 @@ export class PuzzleSubmissionService {
       const puzzle = this.normalize(
         username,
         { ...input, whitePlayer: context.whitePlayer, blackPlayer: context.blackPlayer },
-        initialFen,
+        { initialFen, moves: context.sourceGame.moves },
       );
-      if (puzzle.fen !== input.fen) {
-        throw new HttpError(400, "The solution must start from the selected position.");
-      }
-      // Older clients do not send the selected branch. Match those requests
-      // against the archived main line only when no board history was supplied.
-      const archiveHistory =
-        input.positionMoves === undefined && initialFen && context.sourceGame.moves
-          ? matchPuzzleGameHistory(puzzle.fen, context.sourceGame.moves, initialFen)
-          : null;
       const publish = isApprovedPuzzleCreator(username);
       return await this.repository.saveMatchPuzzle({
         username,
@@ -142,9 +150,6 @@ export class PuzzleSubmissionService {
           eventName: setName,
           tournamentMatch: context.tournamentMatch,
           eventDate: context.eventDate,
-          ...(archiveHistory && initialFen
-            ? { positionMoves: archiveHistory.moves, gameInitialFen: initialFen }
-            : {}),
         },
         gameId: input.gameId,
         matchId: context.matchId,

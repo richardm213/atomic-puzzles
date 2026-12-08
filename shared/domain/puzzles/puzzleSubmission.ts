@@ -2,6 +2,7 @@ import {
   convertUciLineToSan,
   createAtomicPosition,
   parseSolutionUciLines,
+  renumberPgnMoves,
   serializeSanLinesToPgn,
   serializeUciLinesToPgn,
   stripRetiredMoveAnnotations,
@@ -131,7 +132,7 @@ export const validateParsedPuzzleSubmission = (
     JSON.stringify(synchronized) !== JSON.stringify(sanLines)
       ? serializeSanLinesToPgn(fen, synchronized)
       : /[()]/.test(solution)
-        ? solution.trim()
+        ? renumberPgnMoves(fen, solution.trim())
         : serializeUciLinesToPgn(fen, solutionLines) || solution.trim();
   return {
     fen,

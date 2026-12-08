@@ -465,7 +465,7 @@ describe("puzzle-submit function", () => {
   );
 
   it.each(["submitter", "wolfram_ep"])(
-    "preserves a standalone board's custom root and lead-up moves for %s",
+    "restores the move number from a standalone board's custom root and lead-up for %s",
     async (username) => {
       const positionInitialFen = "4k1n1/8/8/8/8/8/8/4K1N1 w - - 0 15";
       const queue = username === "submitter";
@@ -482,8 +482,8 @@ describe("puzzle-submit function", () => {
         httpMethod: "POST",
         headers: authHeaders(username),
         body: JSON.stringify({
-          fen: "4k3/8/5n2/8/8/5N2/8/4K3 w - - 2 16",
-          solution: "16. Ng5",
+          fen: "4k3/8/5n2/8/8/5N2/8/4K3 w - - 0 1",
+          solution: "1. Ng5",
           explanation: "",
           positionInitialFen,
           positionMoves: ["g1f3", "Nf6"],
@@ -493,6 +493,8 @@ describe("puzzle-submit function", () => {
       expect(response.statusCode).toBe(201);
       expect(JSON.parse(response.body).destination).toBe(queue ? "review" : "published");
       const saved = expect.objectContaining({
+        fen: "4k3/8/5n2/8/8/5N2/8/4K3 w - - 2 16",
+        solution: "16. Ng5",
         positionMoves: ["Nf3", "Nf6"],
         gameInitialFen: positionInitialFen,
         players: [],

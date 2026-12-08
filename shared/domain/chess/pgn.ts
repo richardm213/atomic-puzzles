@@ -267,6 +267,28 @@ export const startingPlyFromFen = (fen: string): number => {
   return turn === "b" ? basePly + 1 : basePly;
 };
 
+// Keep comments, annotations and branch order while correcting the numbered moves.
+export const renumberPgnMoves = (fen: string, pgn: string): string => {
+  let ply = startingPlyFromFen(fen);
+  const variationEnds: number[] = [];
+  return pgn.replace(
+    /\[[^\]]*\]|\{[^}]*\}|;[^\r\n]*|\$\d+|[()]|\d+\.{1,3}|\.{3}|\b[NBRQK][ \t]+(?=[a-h1-8])[^\s(){};[$]+|[^\s(){};[$]+/g,
+    (token) => {
+      if (token === "(") {
+        variationEnds.push(ply);
+        ply -= 1;
+      } else if (token === ")") {
+        ply = variationEnds.pop() ?? ply;
+      } else if (/^(?:\d+\.{1,3}|\.{3})$/.test(token)) {
+        return movePrefix(ply, true).trimEnd();
+      } else if (!/^[\[{;$]/.test(token) && !NON_MOVE_TOKENS.has(token)) {
+        ply += 1;
+      }
+      return token;
+    },
+  );
+};
+
 export const compareMoves = (moveA = "", moveB = "", fallbackA = 0, fallbackB = 0): number => {
   const retryDiff = Number(splitSolutionMove(moveA).retry) - Number(splitSolutionMove(moveB).retry);
   if (retryDiff !== 0) return retryDiff;
