@@ -2,8 +2,9 @@ export type BettingView = "markets" | "mine" | "all" | "suggestions";
 export type WinnerPosition = "yes" | "no";
 type PredictionMarketCategory = keyof typeof predictionGroupIdByCategory;
 const bettingViews: readonly BettingView[] = ["markets", "mine", "all", "suggestions"];
-const defaultMarketCategory = "AWC Finals";
+const defaultMarketCategory = "AWC Losers 5";
 export const otherMarketCategories: readonly string[] = [
+  "AWC Finals",
   "AWC Losers 4",
   "AWC Semifinals",
   "AWC Losers 3",
@@ -11,21 +12,20 @@ export const otherMarketCategories: readonly string[] = [
   "AWC Quarterfinals",
   "AWC Round of 16",
   "AWC Losers 1",
-  "AWC 2027",
 ];
 export const predictionGroupIdByCategory = {
-  "AWC Finals": "awc-2026-finals",
   "AWC Losers 5": "awc-2026-losers-round-5",
+  "2026 AWC Champion": "awc-2026-champion",
+  "AWC 2027": "awc-2027-champion",
+  Ban: "ban-2026",
+  "AWC Finals": "awc-2026-finals",
   "AWC Semifinals": "awc-2026-semifinals",
   "AWC Losers 4": "awc-2026-losers-round-4",
   "AWC Losers 3": "awc-2026-losers-round-3",
   "AWC Losers 2": "awc-2026-losers-round-2",
   "AWC Quarterfinals": "awc-2026-quarterfinals",
-  "2026 AWC Champion": "awc-2026-champion",
-  Ban: "ban-2026",
   "AWC Round of 16": "awc-2026-round-of-16",
   "AWC Losers 1": "awc-2026-losers-round-1",
-  "AWC 2027": "awc-2027-champion",
 };
 export const predictionMarketCategories = Object.keys(
   predictionGroupIdByCategory,
