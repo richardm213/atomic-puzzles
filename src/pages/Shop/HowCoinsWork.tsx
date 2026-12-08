@@ -101,7 +101,9 @@ export const HowCoinsWorkPage = () => (
 
       <section className="coinGuideSection" aria-labelledby="retry-rewards-heading">
         <h2 id="retry-rewards-heading">Wrong? You can still earn coins.</h2>
-        <p>Keep trying without revealing the solution. Each miss halves the reward left.</p>
+        <p>
+          Keep trying without revealing the solution. The first three misses each halve the reward.
+        </p>
         <figure className="coinRetryChart">
           <figcaption>Misses before solving → reward</figcaption>
           <ol>
@@ -119,8 +121,8 @@ export const HowCoinsWorkPage = () => (
           </ol>
         </figure>
         <p>
-          Miss costs: <strong>full → ½ → ¼ → …</strong> Each deduction stays. After 4 misses,
-          there’s no solve reward; further misses still cost coins.
+          Miss costs: <strong>full → ½ → ¼ → ⅛</strong>. After 4 misses, you can keep trying for
+          free and solving earns 0 coins.
         </p>
         <figure className="coinRetryExample">
           <figcaption>V3 example: wrong once, then solve</figcaption>

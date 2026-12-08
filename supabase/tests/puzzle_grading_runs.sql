@@ -138,7 +138,7 @@ begin
     raise exception 'Retry reward or baseline color wrong';
   end if;
 end $$;
--- Exercise the complete reward cutoff, including a fifth miss that still incurs a debit.
+-- Exercise the shared reward and penalty cutoff, including a free fifth miss.
 do $$
 declare
   pid text := (select puzzle_id from grading_test_fixture);
@@ -148,6 +148,7 @@ declare
   response jsonb;
   active_run uuid;
   reward numeric;
+  penalty numeric;
   penalties numeric;
   first_time timestamptz;
   expected_color text;
@@ -162,9 +163,10 @@ begin
       response := public.submit_puzzle_run_attempt(gen_random_uuid(),solver,pid,'incorrect',
         '1. e4 *',active_run,30000,case when miss=1 then '1. e4' else '1. d4' end,null);
       active_run := (response->'grading'->>'runId')::uuid;
-      penalties := penalties + 1.5*power(0.5::numeric,miss-1);
+      penalty := case when miss<=4 then 1.5*power(0.5::numeric,miss-1) else 0 end;
+      penalties := penalties + penalty;
       perform pg_temp.assert_grading(
-        (response->>'coinDelta')::numeric = -1.5*power(0.5::numeric,miss-1)
+        (response->>'coinDelta')::numeric = -penalty
         and (response->>'rated')::boolean = (miss=1),
         format('Wrong retry debit/rating for %s, miss %s',solver,miss));
       perform pg_temp.assert_grading(response->'grading'->>'color'=
