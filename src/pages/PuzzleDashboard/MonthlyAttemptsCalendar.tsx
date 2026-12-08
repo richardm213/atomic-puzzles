@@ -2,11 +2,22 @@ import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useState } from "react";
 
+import { performanceFromScore } from "../../utils/performanceRating";
+
 type CalendarAttempt = {
   firstAttemptAt: string;
   firstAttemptDurationMs: number | null;
   puzzleCorrect: boolean;
+  performancePuzzleRating?: number | null;
   rated?: boolean;
+};
+
+type DayAttempts = {
+  correct: number;
+  durations: number[];
+  total: number;
+  puzzleRatingSum: number;
+  knownRatings: number;
 };
 
 type CalendarDay = {
@@ -60,21 +71,14 @@ const fullDateFormatter = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
 });
 const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
-const performanceLegend = [
-  { className: "performance1", label: "Very poor" },
-  { className: "performance2", label: "Poor" },
-  { className: "performance3", label: "Fair" },
-  { className: "performance4", label: "Good" },
-  { className: "performance5", label: "Perfect" },
+const accuracyBands = [
+  { tone: "low", max: 49 },
+  { tone: "mid", max: 74 },
+  { tone: "high", max: 100 },
 ] as const;
 
-const performanceClass = (accuracy: number): string => {
-  if (accuracy === 100) return "performance5";
-  if (accuracy >= 75) return "performance4";
-  if (accuracy >= 50) return "performance3";
-  if (accuracy >= 25) return "performance2";
-  return "performance1";
-};
+const accuracyPercent = (correct: number, total: number): number =>
+  total === 0 ? 0 : correct === total ? 100 : Math.min(99, Math.round((correct / total) * 100));
 
 const median = (values: number[]): number | null => {
   if (values.length === 0) return null;
@@ -113,7 +117,7 @@ export const MonthlyAttemptsCalendar = ({ attempts }: { attempts: CalendarAttemp
     [],
   );
   const attemptsByDay = useMemo(() => {
-    const counts = new Map<string, { correct: number; durations: number[]; total: number }>();
+    const counts = new Map<string, DayAttempts>();
 
     attempts.forEach((attempt) => {
       if (attempt.rated === false) return;
@@ -122,9 +126,20 @@ export const MonthlyAttemptsCalendar = ({ attempts }: { attempts: CalendarAttemp
       if (Number.isNaN(attemptedAt.getTime()) || !isSameMonth(attemptedAt, visibleMonth)) return;
 
       const key = utcDateKey(attemptedAt);
-      const count = counts.get(key) ?? { correct: 0, durations: [], total: 0 };
+      const count = counts.get(key) ?? {
+        correct: 0,
+        durations: [],
+        total: 0,
+        puzzleRatingSum: 0,
+        knownRatings: 0,
+      };
       count.total += 1;
       if (attempt.puzzleCorrect) count.correct += 1;
+      const rating = attempt.performancePuzzleRating;
+      if (typeof rating === "number" && Number.isFinite(rating)) {
+        count.puzzleRatingSum += rating;
+        count.knownRatings += 1;
+      }
       if (
         typeof attempt.firstAttemptDurationMs === "number" &&
         Number.isFinite(attempt.firstAttemptDurationMs) &&
@@ -148,8 +163,7 @@ export const MonthlyAttemptsCalendar = ({ attempts }: { attempts: CalendarAttemp
       ),
     [attemptsByDay],
   );
-  const monthAccuracy =
-    monthSummary.total > 0 ? Math.round((monthSummary.correct / monthSummary.total) * 100) : 0;
+  const monthAccuracy = accuracyPercent(monthSummary.correct, monthSummary.total);
   const isCurrentMonth = isSameMonth(visibleMonth, today);
   const moveMonth = (offset: number): void => {
     setVisibleMonth(
@@ -192,13 +206,15 @@ export const MonthlyAttemptsCalendar = ({ attempts }: { attempts: CalendarAttemp
         </div>
       </div>
 
-      <div className="dashboardCalendarLegend" aria-label="Performance color scale">
-        <span>Performance</span>
+      <div className="dashboardCalendarLegend" aria-label="Accuracy color scale">
+        <span>Correct</span>
         <ol>
-          {performanceLegend.map((item) => (
-            <li key={item.className}>
-              <i className={item.className} aria-hidden="true" />
-              <span>{item.label}</span>
+          {accuracyBands.map((band, index) => (
+            <li key={band.tone}>
+              <i data-accuracy-band={band.tone} aria-hidden="true" />
+              <span>
+                {(accuracyBands[index - 1]?.max ?? -1) + 1}–{band.max}%
+              </span>
             </li>
           ))}
         </ol>
@@ -223,23 +239,39 @@ export const MonthlyAttemptsCalendar = ({ attempts }: { attempts: CalendarAttemp
               <tr key={weekIndex}>
                 {days.slice(weekIndex * 7, weekIndex * 7 + 7).map((day) => {
                   const count = attemptsByDay.get(day.dateKey);
-                  const accuracy = count ? Math.round((count.correct / count.total) * 100) : 0;
+                  const accuracy = count ? accuracyPercent(count.correct, count.total) : undefined;
+                  const band =
+                    accuracy === undefined
+                      ? undefined
+                      : accuracyBands.find(({ max }) => accuracy <= max)?.tone;
                   const medianDuration = count ? median(count.durations) : null;
                   const medianDurationLabel =
                     medianDuration === null ? null : formatDuration(medianDuration);
-                  const resultClass = count?.total ? ` ${performanceClass(accuracy)}` : "";
-
+                  const performance =
+                    count && count.knownRatings === count.total
+                      ? performanceFromScore(
+                          count.puzzleRatingSum / count.total,
+                          count.correct,
+                          count.total,
+                        )
+                      : null;
+                  const performanceLabel = performance === null ? "" : `Perf ${performance}`;
+                  const hoverDetails =
+                    accuracy !== undefined
+                      ? [
+                          `${accuracy}% correct`,
+                          medianDurationLabel ? `Median ${medianDurationLabel}` : "",
+                          performanceLabel,
+                        ]
+                          .filter(Boolean)
+                          .join("\n")
+                      : undefined;
                   return (
                     <td
                       key={day.dateKey}
-                      className={`${day.isInMonth ? "" : "outsideMonth"}${resultClass}`}
-                      title={
-                        count
-                          ? `${count.correct} correct out of ${count.total} attempts${
-                              medianDurationLabel ? ` · Median time ${medianDurationLabel}` : ""
-                            }`
-                          : undefined
-                      }
+                      className={day.isInMonth ? undefined : "outsideMonth"}
+                      data-accuracy-band={band}
+                      title={hoverDetails}
                     >
                       {day.isInMonth ? (
                         <>
@@ -255,6 +287,7 @@ export const MonthlyAttemptsCalendar = ({ attempts }: { attempts: CalendarAttemp
                           <span className="dashboardCalendarDateLabel">
                             {fullDateFormatter.format(day.date)}
                             {medianDurationLabel ? `, median time ${medianDurationLabel}` : ""}
+                            {performance === null ? "" : `, estimated performance ${performance}`}
                           </span>
                         </>
                       ) : null}

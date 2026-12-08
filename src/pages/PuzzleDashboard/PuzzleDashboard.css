@@ -22,37 +22,36 @@
 
 .dashboardHero {
   display: grid;
-  gap: 18px;
-  padding: var(--dashboard-panel-padding);
 }
 
 .dashboardHeroTop {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
+  gap: var(--space-2);
   align-items: start;
+  padding: var(--dashboard-panel-padding);
 }
 
-.dashboardHeroCopy {
-  display: grid;
-  gap: 8px;
+.dashboardHeroHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.dashboardHeroHeading > h1 {
   min-width: 0;
-}
-
-.dashboardHeroCopy > h1 {
   margin: 0;
   color: var(--color-heading);
-  font-size: clamp(28px, 3.8vw, 38px);
-  line-height: 1.04;
+  font-size: clamp(24px, 3.3vw, 32px);
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .dashboardHeroLinks {
   display: flex;
-  justify-content: flex-start;
-  gap: 10px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  max-width: none;
 }
 
 .puzzleDashboardActionLink {
@@ -71,10 +70,15 @@
   transition: var(--dashboard-transition);
 }
 
-.dashboardHeroLinks .coinProfileTriggers button {
-  min-height: 40px;
-  padding: 0 14px;
+.dashboardHeroLinks :is(.puzzleDashboardActionLink, .coinProfileTriggers button) {
+  min-height: 34px;
+  padding: 0 10px;
   border-radius: var(--radius-ui);
+  font-size: 13px;
+}
+
+.dashboardHeroLinks .puzzleDashboardActionLink {
+  color: var(--color-muted);
 }
 
 .puzzleDashboardActionButton {
@@ -130,16 +134,24 @@
 
 .dashboardOverview {
   display: grid;
+  min-width: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.dashboardGraph {
+  min-width: 0;
+  padding: var(--dashboard-panel-padding);
+  border-top: 1px solid var(--color-border);
+}
+
+.dashboardStats {
+  display: grid;
   grid-template-columns: minmax(135px, 0.75fr) minmax(250px, 1.55fr) minmax(110px, 0.55fr);
   gap: clamp(18px, 2.6vw, 28px);
   padding: clamp(18px, 2.8vw, 26px);
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--radius-ui) + 4px);
-  background: var(--color-panel);
-  box-shadow: var(--shadow-panel);
 }
 
-.dashboardOverview > article {
+.dashboardStats > article {
   min-width: 0;
 }
 
@@ -253,6 +265,28 @@
 
 .dashboardPerformanceBreakdown .incorrect dd {
   color: var(--color-danger);
+}
+
+.dashboardOverview .ratingGraphToolbar {
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.dashboardOverview .ratingGraphPlot {
+  margin-top: 0;
+}
+
+.dashboardChartStatus {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.dashboardChartStatus[role="status"] {
+  min-height: 280px;
+}
+
+.dashboardChartStatus .puzzleDashboardActionButton {
+  margin-left: 0;
 }
 
 .dashboardTabs {
@@ -600,13 +634,6 @@
 }
 
 .dashboardCalendar {
-  --calendar-performance-1: oklch(33% 0.045 245deg);
-  --calendar-performance-2: oklch(38% 0.065 245deg);
-  --calendar-performance-3: oklch(44% 0.085 245deg);
-  --calendar-performance-4: oklch(52% 0.11 245deg);
-  --calendar-performance-5: oklch(68% 0.14 235deg);
-  --calendar-performance-text: oklch(97% 0.012 245deg);
-  --calendar-performance-strong-text: oklch(18% 0.035 245deg);
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-ui);
@@ -719,7 +746,7 @@
   display: block;
   width: 12px;
   height: 12px;
-  border: 1px solid color-mix(in srgb, var(--color-heading) 20%, transparent);
+  border: 1px solid var(--calendar-accent);
   border-radius: 3px;
 }
 
@@ -780,32 +807,24 @@
   background: color-mix(in srgb, var(--color-surface-inset) 50%, transparent);
 }
 
-.dashboardCalendar .performance1 {
-  background: var(--calendar-performance-1);
+.dashboardCalendar [data-accuracy-band="low"] {
+  --calendar-accent: var(--color-puzzle-feedback-incorrect);
 }
 
-.dashboardCalendar .performance2 {
-  background: var(--calendar-performance-2);
+.dashboardCalendar [data-accuracy-band="mid"] {
+  --calendar-accent: var(--color-puzzle-feedback-retry);
 }
 
-.dashboardCalendar .performance3 {
-  background: var(--calendar-performance-3);
+.dashboardCalendar [data-accuracy-band="high"] {
+  --calendar-accent: var(--color-puzzle-feedback-correct);
 }
 
-.dashboardCalendar .performance4 {
-  background: var(--calendar-performance-4);
-}
-
-.dashboardCalendar .performance5 {
-  background: var(--calendar-performance-5);
-}
-
-.dashboardCalendarTable td:is(.performance1, .performance2, .performance3, .performance4) {
-  --calendar-cell-text: var(--calendar-performance-text);
-}
-
-.dashboardCalendarTable td.performance5 {
-  --calendar-cell-text: var(--calendar-performance-strong-text);
+.dashboardCalendar [data-accuracy-band] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--calendar-accent) 39%, var(--color-panel-strong)),
+    color-mix(in oklab, var(--calendar-accent) 21%, var(--color-panel-strong))
+  );
 }
 
 .dashboardCalendarTable time {
@@ -841,20 +860,8 @@
   line-height: 1.15;
 }
 
-.dashboardCalendarTable td[class*="performance"] time,
-.dashboardCalendarTable td[class*="performance"] .dashboardCalendarDayScore strong,
-.dashboardCalendarTable td[class*="performance"] .dashboardCalendarDayScore small {
-  color: var(--calendar-cell-text);
-}
-
-:root[data-theme="light"] .dashboardCalendar {
-  --calendar-performance-1: oklch(95% 0.035 65deg);
-  --calendar-performance-2: oklch(90% 0.07 65deg);
-  --calendar-performance-3: oklch(83% 0.105 65deg);
-  --calendar-performance-4: oklch(74% 0.135 65deg);
-  --calendar-performance-5: oklch(62% 0.16 55deg);
-  --calendar-performance-text: oklch(22% 0.045 55deg);
-  --calendar-performance-strong-text: oklch(18% 0.045 55deg);
+.dashboardCalendarTable td[data-accuracy-band] .dashboardCalendarDayScore small {
+  color: color-mix(in oklab, var(--color-heading) 86%, var(--calendar-accent));
 }
 
 .dashboardAttemptsPager {
@@ -1155,16 +1162,7 @@
 }
 
 @media (max-width: 720px) {
-  .dashboardHeroTop {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
-
-  .dashboardHeroLinks {
-    justify-content: flex-start;
-  }
-
-  .dashboardOverview {
+  .dashboardStats {
     grid-template-areas:
       "rating created"
       "performance performance";
@@ -1186,6 +1184,10 @@
 
   .dashboardCreatedSummary {
     grid-area: created;
+  }
+
+  .dashboardHeroLinks {
+    justify-content: flex-start;
   }
 
   .dashboardAttemptsFooter {
@@ -1317,7 +1319,7 @@
     min-height: 44px;
   }
 
-  .dashboardHeroLinks .coinProfileTriggers button {
+  .dashboardHeroLinks :is(.puzzleDashboardActionLink, .coinProfileTriggers button) {
     min-height: 44px;
   }
 
@@ -1325,9 +1327,17 @@
     margin-left: 0;
   }
 
-  .dashboardHeroLinks,
   .puzzleDashboardPage .paginationRow {
     display: grid;
+  }
+
+  :is(.dashboardHeroHeading, .dashboardHeroLinks) > .puzzleDashboardActionLink {
+    width: auto;
+  }
+
+  .dashboardOverview .puzzleRatingAxes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: auto;
   }
 
   .dashboardCreatedGrid {
@@ -1358,7 +1368,7 @@
     display: none;
   }
 
-  .dashboardOverview {
+  .dashboardStats {
     grid-template-areas:
       "rating"
       "performance"
@@ -1367,19 +1377,19 @@
     gap: 0;
   }
 
-  .dashboardOverview > article {
+  .dashboardStats > article {
     padding: 18px 0;
   }
 
-  .dashboardOverview > article:first-child {
+  .dashboardStats > article:first-child {
     padding-top: 0;
   }
 
-  .dashboardOverview > article:last-child {
+  .dashboardStats > article:last-child {
     padding-bottom: 0;
   }
 
-  .dashboardOverview > article + article {
+  .dashboardStats > article + article {
     border-top: 1px solid var(--color-border);
     border-left: 0;
   }

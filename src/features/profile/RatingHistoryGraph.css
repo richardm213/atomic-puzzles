@@ -98,6 +98,9 @@
 .ratingSeries.atomic960 {
   --series-color: var(--color-rating-graph-atomic960);
 }
+.ratingSeries.puzzle {
+  --series-color: var(--color-primary-soft);
+}
 .ratingGraphLegend button {
   display: inline-flex;
   align-items: center;

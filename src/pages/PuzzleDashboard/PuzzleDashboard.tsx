@@ -32,6 +32,7 @@ import {
 } from "../../lib/puzzles/puzzleQueries";
 import { puzzleRatingFromRow, refreshPuzzleRatings } from "../../lib/puzzles/puzzleRating";
 import { getPuzzleSetDisplayName } from "../../lib/puzzles/puzzleSets";
+import type { PuzzleProgressRow } from "../../lib/supabase/puzzleProgress";
 import { clearPuzzleRatingCaches } from "../../lib/supabase/puzzles";
 import type { PuzzleRatingEvent } from "../../lib/supabase/puzzleUserRatings";
 import { siteUserRegistrationQueryOptions } from "../../lib/users/userQueries";
@@ -40,6 +41,7 @@ import { getErrorMessage } from "../../utils/errors";
 import { formatSignedDecimal } from "../../utils/formatters";
 import { normalizeUsername } from "../../utils/playerNames";
 import { MonthlyAttemptsCalendar } from "./MonthlyAttemptsCalendar";
+import { PuzzleDashboardOverview } from "./PuzzleDashboardOverview";
 
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
@@ -49,7 +51,7 @@ const PAGE_SIZE_STORAGE_KEY = "atomic-puzzles.puzzle-dashboard-page-size";
 const CREATED_PAGE_SIZE_STORAGE_KEY = "atomic-puzzles.puzzle-dashboard-created-page-size";
 const FILTERS_STORAGE_KEY = "atomic-puzzles.puzzle-dashboard-filters.v1";
 const UNKNOWN_EVENT_LABEL = "Unknown event";
-const emptyPuzzleProgressRows: import("../../lib/supabase/puzzleProgress").PuzzleProgressRow[] = [];
+const emptyPuzzleProgressRows: PuzzleProgressRow[] = [];
 type DashboardResultFilter = "all" | "correct" | "incorrect";
 type DashboardTab = "attempts" | "created";
 type RatingRefreshStatus = AsyncActionStatus<"refreshing", "success", { message: string }>;
@@ -111,7 +113,7 @@ const formatAttemptDuration = (milliseconds: number | null): string => {
 };
 
 const buildDashboardEntries = (
-  progressRows: import("../../lib/supabase/puzzleProgress").PuzzleProgressRow[],
+  progressRows: PuzzleProgressRow[],
   puzzlesById: Map<string, import("../../lib/puzzles/puzzleLibrary").Puzzle>,
   ratingEventsByPuzzleId: Map<string, PuzzleRatingEvent>,
 ): Array<{
@@ -125,6 +127,7 @@ const buildDashboardEntries = (
   firstAttemptDurationMs: number | null;
   level: string;
   rating: number;
+  performancePuzzleRating: number | null;
   userRatingAfter: number | null;
   userRatingChange: number | null;
   userRatingBefore: number | null;
@@ -149,6 +152,8 @@ const buildDashboardEntries = (
         typeof row?.first_attempt_duration_ms === "number" ? row.first_attempt_duration_ms : null,
       level: puzzleLevelLabel(puzzleRating.level),
       rating: puzzleRating.rating,
+      performancePuzzleRating:
+        ratingEvent?.puzzleRatingBefore ?? (puzzle ? puzzleRating.rating : null),
       userRatingAfter: ratingEvent?.userRatingAfter ?? null,
       userRatingChange: ratingEvent?.userRatingChange ?? null,
       userRatingBefore: ratingEvent?.userRatingBefore ?? null,
@@ -266,7 +271,6 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
     puzzleCatalogQuery.error ??
     progressQuery.error ??
     userRatingQuery.error ??
-    ratingEventsQuery.error ??
     customSetsQuery.error ??
     customSetAttemptsQuery.error;
   const error = queryError
@@ -361,25 +365,16 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
     sinceDate,
     untilDate,
   ]);
-  const dashboardSummary = useMemo(() => {
-    const ratedEntries = filteredDashboardEntries.filter((entry) => entry.rated);
-    const correct = ratedEntries.filter((entry) => entry.puzzleCorrect).length;
-    return {
-      total: ratedEntries.length,
-      correct,
-      incorrect: ratedEntries.length - correct,
-    };
-  }, [filteredDashboardEntries]);
+  const filteredRatedCount = useMemo(
+    () => filteredDashboardEntries.filter((entry) => entry.rated).length,
+    [filteredDashboardEntries],
+  );
   const totalProgressRows = filteredDashboardEntries.length;
   const attemptTotalPages = Math.max(1, Math.ceil(totalProgressRows / pageSize));
   const dashboardEntries = useMemo(
     () => filteredDashboardEntries.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [currentPage, filteredDashboardEntries, pageSize],
   );
-  const accuracy =
-    dashboardSummary.total > 0
-      ? Math.round((dashboardSummary.correct / dashboardSummary.total) * 100)
-      : 0;
   const createdPuzzles = useMemo(
     () =>
       [...puzzlesById.values()]
@@ -399,7 +394,6 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
     [createdPageSize, createdPuzzles, currentPage],
   );
   const isPageLoading = isDashboardLoading || arePuzzlesLoading;
-  const areStatsLoading = isDashboardLoading || arePuzzlesLoading;
   const firstRowNumber = totalProgressRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const seoTitle = viewingOwnDashboard
     ? "Puzzle Dashboard"
@@ -420,14 +414,13 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
   const needsLoginForOwnDashboard = viewingOwnDashboard && !isLoading && !isAuthenticated;
   const isCheckingAccess = isLoading || isAccessCheckLoading;
   const isRegisteredViewer = Boolean(targetUsername) && canViewDashboard;
+  const showOverview = !needsLoginForOwnDashboard && isRegisteredViewer;
   const shouldHideDashboard =
     !needsLoginForOwnDashboard && !error && !isCheckingAccess && !isRegisteredViewer;
   const unavailableMessage = viewingOwnDashboard
     ? "The puzzle dashboard is only available for registered site users."
     : `${targetUsername} does not have a registered site account yet, so the puzzle dashboard is hidden.`;
-  const heroTitle = viewingOwnDashboard
-    ? "My Puzzle Dashboard"
-    : `${targetUsername}'s Puzzle Dashboard`;
+  const heroTitle = viewingOwnDashboard ? "My puzzles" : targetUsername;
   const canRefreshRatings =
     viewingOwnDashboard && normalizeUsername(user?.username) === "seaside_tiramisu";
   const handleRefreshRatings = async (): Promise<void> => {
@@ -478,7 +471,7 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
       params: { dashboardSetId: set.id, puzzleId: String(firstPuzzleId) },
     });
   };
-  if (isCheckingAccess || (isRegisteredViewer && isPageLoading && dashboardEntries.length === 0)) {
+  if (isCheckingAccess) {
     return <RouteLoadingFallback />;
   }
 
@@ -488,14 +481,14 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
       <div className="puzzleDashboardShell">
         <header className="dashboardHero">
           <div className="dashboardHeroTop">
-            <div className="dashboardHeroCopy">
+            <div className="dashboardHeroHeading">
               <h1>{heroTitle}</h1>
-            </div>
-            <div className="dashboardHeroLinks" aria-label="Puzzle dashboard links">
               <Link className="puzzleDashboardActionLink primary" to="/solve">
                 <FontAwesomeIcon icon={faClockRotateLeft} aria-hidden="true" />
                 <span>Solve puzzles</span>
               </Link>
+            </div>
+            <div className="dashboardHeroLinks" aria-label="Puzzle dashboard links">
               <Link className="puzzleDashboardActionLink" to="/solve/custom-sets">
                 <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
                 <span>Custom sets</span>
@@ -539,6 +532,15 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
               </p>
             ) : null}
           </div>
+          {showOverview ? (
+            <PuzzleDashboardOverview
+              username={targetUsername}
+              createdCount={puzzleCatalogQuery.isPending ? null : puzzlesCreated}
+              progress={progressQuery}
+              rating={userRatingQuery}
+              history={ratingEventsQuery}
+            />
+          ) : null}
         </header>
 
         {needsLoginForOwnDashboard ? (
@@ -563,65 +565,8 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
           </div>
         ) : null}
 
-        {!needsLoginForOwnDashboard && !error && !isCheckingAccess && isRegisteredViewer ? (
+        {showOverview && !error ? (
           <>
-            <section className="dashboardOverview" aria-label="Puzzle dashboard summary">
-              <article
-                className="dashboardRatingSummary"
-                title={
-                  userRatingQuery.data
-                    ? `Rating deviation ${userRatingQuery.data.ratingDeviation} · ${userRatingQuery.data.attempts} rated attempts`
-                    : "No rated attempts yet"
-                }
-              >
-                <span className="dashboardOverviewLabel">Rating</span>
-                <div className="dashboardRatingReading">
-                  <strong>{areStatsLoading ? "…" : (userRatingQuery.data?.rating ?? 2000)}</strong>
-                  <span>
-                    {areStatsLoading
-                      ? "Calculating"
-                      : `RD ${userRatingQuery.data?.ratingDeviation ?? 350}`}
-                  </span>
-                </div>
-              </article>
-
-              <article className="dashboardPerformanceSummary">
-                <div className="dashboardPerformanceHeading">
-                  <span className="dashboardOverviewLabel">Accuracy</span>
-                  <strong>{areStatsLoading ? "…" : `${accuracy}%`}</strong>
-                </div>
-                <div
-                  className="dashboardAccuracyTrack"
-                  role="progressbar"
-                  aria-label="Puzzle accuracy"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={areStatsLoading ? undefined : accuracy}
-                >
-                  <span style={{ width: areStatsLoading ? "0%" : `${accuracy}%` }} />
-                </div>
-                <dl className="dashboardPerformanceBreakdown">
-                  <div>
-                    <dt>Attempts</dt>
-                    <dd>{areStatsLoading ? "…" : dashboardSummary.total}</dd>
-                  </div>
-                  <div className="correct">
-                    <dt>Correct</dt>
-                    <dd>{areStatsLoading ? "…" : dashboardSummary.correct}</dd>
-                  </div>
-                  <div className="incorrect">
-                    <dt>Missed</dt>
-                    <dd>{areStatsLoading ? "…" : dashboardSummary.incorrect}</dd>
-                  </div>
-                </dl>
-              </article>
-
-              <article className="dashboardCreatedSummary">
-                <span className="dashboardOverviewLabel">Created</span>
-                <strong>{areStatsLoading ? "…" : puzzlesCreated}</strong>
-              </article>
-            </section>
-
             <div className="dashboardTabs" role="tablist" aria-label="Puzzle dashboard views">
               <button
                 id="dashboard-attempts-tab"
@@ -633,7 +578,7 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
                 onClick={() => setActiveTab("attempts")}
               >
                 <span>History</span>
-                <small>{areStatsLoading ? "…" : dashboardSummary.total}</small>
+                <small>{isDashboardLoading ? "…" : filteredRatedCount}</small>
               </button>
               <button
                 id="dashboard-created-tab"
@@ -645,7 +590,7 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
                 onClick={() => setActiveTab("created")}
               >
                 <span>Created</span>
-                <small>{areStatsLoading ? "…" : puzzlesCreated}</small>
+                <small>{arePuzzlesLoading ? "…" : puzzlesCreated}</small>
               </button>
             </div>
 
@@ -904,6 +849,8 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
                     ))}
                   </div>
                 </div>
+              ) : isPageLoading ? (
+                <p role="status">Loading puzzle attempts…</p>
               ) : (
                 <div className="dashboardStateCard">
                   <p>{hasActiveFilters ? "No puzzle attempts match these filters." : emptyText}</p>
@@ -1003,6 +950,8 @@ export const PuzzleDashboardPage = ({ username = "" }: { username?: string | und
                     </li>
                   ))}
                 </ol>
+              ) : arePuzzlesLoading ? (
+                <p role="status">Loading created puzzles…</p>
               ) : (
                 <div className="dashboardStateCard">
                   <p>No puzzles created yet.</p>

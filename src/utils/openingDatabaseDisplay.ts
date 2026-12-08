@@ -4,18 +4,7 @@ import type {
 } from "../components/OpeningDatabaseDisplay/OpeningDatabaseDisplay";
 import { sanFromUci } from "./chessNotation";
 import type { ExplorerApiGame, ExplorerApiMove } from "./openingExplorer";
-
-export const performanceFromScore = (
-  avgOpponentRating: number | null,
-  score: number,
-  games: number,
-): number | null => {
-  if (!avgOpponentRating || games <= 0) return null;
-
-  const scoreRate = Math.min(0.99, Math.max(0.01, score / games));
-  const ratingDiff = -400 * Math.log10(1 / scoreRate - 1);
-  return Math.round(avgOpponentRating + ratingDiff);
-};
+import { performanceFromScore } from "./performanceRating";
 
 export const toOpeningDatabaseMove = (
   row: ExplorerApiMove,

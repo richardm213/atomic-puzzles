@@ -7,10 +7,21 @@ type Props = {
   to: number;
   formatMonth: (month: number) => string;
   onChange: (month: number, edge: 0 | 1) => void;
+  label?: string | undefined;
+  step?: number | undefined;
 };
 
 // Keep the track anchored to the full history while the chart zooms into the selection.
-export const RatingRangeSlider = ({ min, max, from, to, formatMonth, onChange }: Props) => {
+export const RatingRangeSlider = ({
+  min,
+  max,
+  from,
+  to,
+  formatMonth,
+  onChange,
+  label = "Rating history date range",
+  step = 1,
+}: Props) => {
   const track = useRef<HTMLDivElement>(null);
   const handles = useRef<(HTMLButtonElement | null)[]>([]);
   const dragging = useRef<0 | 1 | null>(null);
@@ -34,7 +45,7 @@ export const RatingRangeSlider = ({ min, max, from, to, formatMonth, onChange }:
     <div
       className="ratingRange"
       role="group"
-      aria-label="Rating history date range"
+      aria-label={label}
       onPointerDown={(event) => {
         if (min === max || event.button !== 0) return;
         event.preventDefault();
@@ -88,12 +99,12 @@ export const RatingRangeSlider = ({ min, max, from, to, formatMonth, onChange }:
             onKeyDown={(event) => {
               const value = edge === 0 ? from : to;
               const next = {
-                ArrowLeft: value - 1,
-                ArrowDown: value - 1,
-                ArrowRight: value + 1,
-                ArrowUp: value + 1,
-                PageDown: value - 12,
-                PageUp: value + 12,
+                ArrowLeft: value - step,
+                ArrowDown: value - step,
+                ArrowRight: value + step,
+                ArrowUp: value + step,
+                PageDown: value - 12 * step,
+                PageUp: value + 12 * step,
                 Home: edge === 0 ? min : from,
                 End: edge === 0 ? to : max,
               }[event.key];

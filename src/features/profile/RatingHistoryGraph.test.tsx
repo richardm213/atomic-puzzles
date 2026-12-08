@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppSettingsProvider, useAppSettings } from "../../context/AppSettings";
 import type { MonthRank } from "../../hooks/usePlayerProfileData";
+import { PuzzleRatingGraph } from "../../pages/PuzzleDashboard/PuzzleRatingGraph";
 import {
   RatingChart,
   ratingGraphRows,
@@ -95,6 +96,31 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("defaults puzzle ratings to attempt number and can switch to time", () => {
+  const { container } = render(
+    <PuzzleRatingGraph
+      events={[
+        { attemptedAt: "2026-10-02T12:00:00Z", puzzleId: "12", userRatingAfter: 1820 },
+        { attemptedAt: "2026-10-02T08:00:00Z", puzzleId: "11", userRatingAfter: 1800 },
+      ]}
+    />,
+  );
+
+  expect(screen.getByRole("button", { name: "Attempts" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("slider", { name: "Range end" })).toHaveAttribute("aria-valuenow", "2");
+  fireEvent.focus(screen.getByRole("img", { name: /Puzzle ratings by attempt/ }));
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Attempt 2");
+  expect(screen.getByRole("tooltip")).toHaveTextContent("1,820");
+
+  fireEvent.click(screen.getByRole("button", { name: "Time" }));
+  const timePlot = screen.getByRole("img", { name: /Puzzle ratings over time/ });
+  expect(container.querySelector(".ratingSeries.puzzle .ratingLine")).toBeInTheDocument();
+  fireEvent.focus(timePlot);
+  expect(screen.getByRole("tooltip")).toHaveTextContent("1,820");
+  fireEvent.keyDown(timePlot, { key: "ArrowLeft" });
+  expect(screen.getByRole("tooltip")).toHaveTextContent("1,800");
 });
 
 describe("monthly rating graph", () => {
