@@ -160,6 +160,7 @@ const transactionDescription = (transaction: CoinTransaction) => {
   }
   if (transaction.reason === "shop_redemption") {
     const itemKey = metadataString(transaction, "itemKey");
+    if (itemKey === "discord_coins") return "Sent coins to Discord";
     const itemLabel = isShopTextureKey(itemKey)
       ? `the ${SHOP_TEXTURE_LABELS[itemKey]} texture`
       : (shopItemLabels[itemKey] ?? "a shop item");
@@ -389,7 +390,13 @@ export const CoinRankingsPage = () => {
                           direction={sortDirection}
                           label={label}
                           onSort={() => changeSort(key)}
-                          title={key === "realizedPnl" ? pnlExplanation : undefined}
+                          title={
+                            key === "realizedPnl"
+                              ? pnlExplanation
+                              : key === "netWorth"
+                                ? "Site balance, coins in bets, and Discord game coins."
+                                : undefined
+                          }
                         />
                       ))}
                     </tr>
@@ -409,7 +416,14 @@ export const CoinRankingsPage = () => {
                           </Link>
                         </td>
                         <td className="coinAmount coinNetWorth" data-label="Net Worth">
-                          {formatCoinBalance(entry.netWorth)}
+                          <span>
+                            {formatCoinBalance(entry.netWorth)}
+                            {entry.discordBalance > 0 && (
+                              <small className="coinDiscordBalance">
+                                {formatCoinBalance(entry.discordBalance)} Discord
+                              </small>
+                            )}
+                          </span>
                         </td>
                         <td className="coinAmount" data-label="Balance">
                           {formatCoinBalance(entry.balance)}

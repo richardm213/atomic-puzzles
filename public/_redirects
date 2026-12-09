@@ -16,6 +16,7 @@
 /api/auth/session    /.netlify/functions/auth-session    200
 /api/notifications    /.netlify/functions/notifications    200
 /api/coins    /.netlify/functions/coins    200
+/api/discord-coins    /.netlify/functions/discord-coins    200
 /api/openings    /.netlify/functions/openings    200
 /api/betting    /.netlify/functions/betting    200
 /api/markets/admin    /.netlify/functions/market-admin    200

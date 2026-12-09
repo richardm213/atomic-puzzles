@@ -605,3 +605,10 @@
     transition-duration: 0.01ms;
   }
 }
+
+.coinDiscordBalance {
+  display: block;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--color-muted);
+}

@@ -194,13 +194,14 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
-  it("returns public coin rankings ordered by net worth", async () => {
+  it("ranks by net worth with Discord coins while keeping the site balance separate", async () => {
     const rows: Record<string, unknown[]> = {
       coin_accounts: [
         { username: "admin", balance: 10000 },
         { username: "saver", balance: 1200 },
         { username: "bettor", balance: 850 },
       ],
+      discord_coin_links: [{ username: "bettor", balance: 300 }],
       prediction_markets: [
         { id: "market-1", status: "open", resolved_at: null, outcome: null },
         {
@@ -311,8 +312,22 @@ describe("coins function", () => {
     });
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body).result).toEqual([
-      { username: "saver", netWorth: 1200, balance: 1200, inBets: 0, realizedPnl: 0 },
-      { username: "bettor", netWorth: 927.25, balance: 850, inBets: 77.25, realizedPnl: 0.25 },
+      {
+        username: "bettor",
+        netWorth: 1227.25,
+        balance: 850,
+        discordBalance: 300,
+        inBets: 77.25,
+        realizedPnl: 0.25,
+      },
+      {
+        username: "saver",
+        netWorth: 1200,
+        balance: 1200,
+        discordBalance: 0,
+        inBets: 0,
+        realizedPnl: 0,
+      },
     ]);
     rows.prediction_positions = [];
     const inconsistent = await handler({

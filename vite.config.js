@@ -138,6 +138,7 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
     ["/api/puzzle-sets", "/netlify/functions/puzzle-sets.ts"],
     ["/api/notifications", "/netlify/functions/notifications.ts"],
     ["/api/coins", "/netlify/functions/coins.ts"],
+    ["/api/discord-coins", "/netlify/functions/discord-coins.ts"],
     ["/api/openings", "/netlify/functions/openings.ts"],
     ["/api/betting", "/netlify/functions/betting.ts"],
     ["/api/markets/admin", "/netlify/functions/market-admin.ts"],
@@ -226,6 +227,7 @@ export default defineConfig(({ mode }) => {
   setRuntimeEnv("SUPABASE_URL", env.SUPABASE_URL, env.VITE_SUPABASE_URL);
   setRuntimeEnv("SUPABASE_SERVICE_ROLE_KEY", env.SUPABASE_SERVICE_ROLE_KEY);
   setRuntimeEnv("SITE_SESSION_SECRET", env.SITE_SESSION_SECRET);
+  setRuntimeEnv("DISCORD_COIN_SYNC_TOKEN", env.DISCORD_COIN_SYNC_TOKEN);
   setRuntimeEnv("SITE_SESSION_PREVIOUS_SECRETS", env.SITE_SESSION_PREVIOUS_SECRETS);
   setRuntimeEnv("TURSO_DATABASE_URL", env.TURSO_DATABASE_URL);
   setRuntimeEnv("TURSO_AUTH_TOKEN", env.TURSO_AUTH_TOKEN);

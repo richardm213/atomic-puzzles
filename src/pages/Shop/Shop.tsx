@@ -46,6 +46,7 @@ import { appAssetPath } from "../../utils/appAssetPath";
 import { getErrorMessage } from "../../utils/errors";
 import { normalizeUsername } from "../../utils/playerNames";
 import { OpeningCatalog } from "../Openings/OpeningCatalog";
+import { DiscordCoinTransfer } from "./DiscordCoinTransfer";
 
 const COIN_PRICE_IMAGE = "/images/coins/gold-coin-stack-v2.png";
 const BAG_PRICE_IMAGE = "/images/coins/gold-coin-sack.png";
@@ -519,6 +520,14 @@ export const ShopPage = () => {
             </div>
             <div className="shopItems">
               {category === "all" || category === "openings" ? <OpeningCatalog /> : null}
+              {(category === "all" || category === "discord") && (
+                <DiscordCoinTransfer
+                  key={username}
+                  username={username}
+                  balance={balance}
+                  disabled={shopClosed || summary.isPending || busy}
+                />
+              )}
               {shopItems
                 .filter(
                   (item) =>

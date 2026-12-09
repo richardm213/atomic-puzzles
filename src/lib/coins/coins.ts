@@ -31,6 +31,7 @@ export type CoinSummary = {
 export type CoinRanking = {
   username: string;
   netWorth: number;
+  discordBalance: number;
   balance: number;
   inBets: number;
   realizedPnl: number;
@@ -108,6 +109,7 @@ const coinRankingsSchema = z.object({
       .object({
         username: z.string(),
         netWorth: z.number(),
+        discordBalance: z.number().default(0),
         balance: z.number(),
         inBets: z.number(),
         realizedPnl: z.number().default(0),
@@ -115,6 +117,7 @@ const coinRankingsSchema = z.object({
       .transform((entry) => ({
         username: entry.username,
         netWorth: entry.netWorth,
+        discordBalance: entry.discordBalance,
         balance: entry.balance,
         inBets: entry.inBets,
         realizedPnl: entry.realizedPnl,
