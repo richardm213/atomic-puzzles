@@ -49,8 +49,14 @@ export const getPuzzleSetDisplayName = (puzzle: Puzzle, setId?: number): string 
 export const isEndgamePuzzleEvent = (value: unknown): boolean =>
   normalizePuzzleEventName(value).toLocaleLowerCase().includes("endgame");
 
-const sortSetPuzzles = (left: Puzzle, right: Puzzle) =>
-  Number(Boolean(right.opening_intro_set_id)) - Number(Boolean(left.opening_intro_set_id)) ||
+const membershipPosition = (puzzle: Puzzle, setId: string): number =>
+  puzzle.puzzle_set_memberships?.find((membership) => String(membership.puzzle_set_id) === setId)
+    ?.position ?? Number.MAX_SAFE_INTEGER;
+
+const sortSetPuzzles = (left: Puzzle, right: Puzzle, setId: string) =>
+  Number(String(right.opening_intro_set_id) === setId) -
+    Number(String(left.opening_intro_set_id) === setId) ||
+  membershipPosition(left, setId) - membershipPosition(right, setId) ||
   left.puzzleId - right.puzzleId;
 
 export const getOrderedPuzzleIndexesForEvent = (
@@ -77,7 +83,7 @@ export const getOrderedPuzzleIndexesForEvent = (
             (puzzleSet) => String(puzzleSet["id"] ?? "") === requestedSetId,
           ),
     )
-    .sort(({ puzzle: left }, { puzzle: right }) => sortSetPuzzles(left, right))
+    .sort(({ puzzle: left }, { puzzle: right }) => sortSetPuzzles(left, right, requestedSetId))
     .map(({ index }) => index);
 };
 
@@ -124,6 +130,7 @@ export const groupPuzzlesByEvent = (puzzles: Puzzle[] = []): PuzzleEventGroup[] 
     puzzleSetRelationsFromRow(puzzle).forEach((relation) => {
       const setId = Number.parseInt(String(relation["id"] ?? ""), 10);
       if (!Number.isSafeInteger(setId) || setId <= 0) return;
+      if (puzzle.opening_intro_set_id && puzzle.opening_intro_set_id !== setId) return;
 
       const metadata = puzzleSetMetadataFromRow(puzzle, setId);
       const eventName = normalizePuzzleEventName(metadata.eventName);
@@ -156,7 +163,9 @@ export const groupPuzzlesByEvent = (puzzles: Puzzle[] = []): PuzzleEventGroup[] 
   return [...groups.values()]
     .map((group): PuzzleEventGroup => ({
       ...group,
-      puzzles: [...group.puzzles].sort(sortSetPuzzles),
+      puzzles: [...group.puzzles].sort((left, right) =>
+        sortSetPuzzles(left, right, group.eventKey),
+      ),
       authors: [...group.authors].sort((left, right) =>
         left.localeCompare(right, undefined, { sensitivity: "base" }),
       ),

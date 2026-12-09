@@ -89,6 +89,30 @@ const play = (orig: string, dest: string): void => {
 };
 
 describe("Chessboard orchestration", () => {
+  it("completes a kingless study intro on the first legal piece move", () => {
+    const onAttemptResolved = vi.fn();
+    const fen = "8/8/8/nnn1N2N/n1n1N1N1/nn2NN2/n1n1N1N1/n1n1N2N w - - 0 1";
+    const states = renderBoard({
+      fen,
+      analysisMode: false,
+      completeOnAnyMove: true,
+      onAttemptResolved,
+    });
+
+    play("e5", "e6");
+    expect(onAttemptResolved).not.toHaveBeenCalled();
+    play("e5", "f7");
+    expect(onAttemptResolved).toHaveBeenCalledOnce();
+    expect(onAttemptResolved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        puzzleCorrect: true,
+        correctMove: "1. Nf7",
+        attemptPgn: expect.stringContaining("1. Nf7"),
+      }),
+    );
+    expect(states.at(-1)?.solved).toBe(true);
+  });
+
   beforeEach(() => {
     mocks.config = null;
     mocks.set.mockClear();

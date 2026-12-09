@@ -1,6 +1,8 @@
-import { makeFen } from "chessops/fen";
+import { Castles, Position } from "chessops/chess";
+import { makeFen, parseFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
-import type { Atomic } from "chessops/variant";
+import type { Setup } from "chessops/setup";
+import { Atomic } from "chessops/variant";
 
 import { createAtomicPosition, moveFromUci, type UciSolutionLine } from "../../lib/chess/pgn";
 import { appendBoardMove, type BoardHistory, createBoardHistory } from "./boardHistory";
@@ -27,8 +29,24 @@ export const hasAcceptedMoveAt = (lines: UciSolutionLine[], progress: number): b
 export const isSolutionCompleteAt = (lines: UciSolutionLine[], progress: number): boolean =>
   lines.some((line) => line.length === progress) && !hasAcceptedMoveAt(lines, progress);
 
+const createKinglessIntro = (setup: Setup): Atomic => {
+  const position = Atomic.default();
+  position.board = setup.board.clone();
+  position.turn = setup.turn;
+  position.halfmoves = setup.halfmoves;
+  position.fullmoves = setup.fullmoves;
+  position.castles = Castles.empty();
+  position.epSquare = setup.epSquare;
+  // Keep Atomic captures while allowing pieces to move on an illustrated board without kings.
+  position.variantOutcome = () => undefined;
+  position.dests = Position.prototype.dests.bind(position);
+  position.clone = () => createKinglessIntro(position.toSetup());
+  return position;
+};
+
 export const tryCreateAtomicPosition = (
   fen: string,
+  allowKinglessIntro = false,
 ): { position: Atomic | null; error: string } => {
   try {
     return {
@@ -36,6 +54,16 @@ export const tryCreateAtomicPosition = (
       error: "",
     };
   } catch (error) {
+    if (allowKinglessIntro) {
+      const parsed = parseFen(fen);
+      if (
+        parsed.isOk &&
+        parsed.value.board.king.isEmpty() &&
+        parsed.value.board.occupied.nonEmpty()
+      ) {
+        return { position: createKinglessIntro(parsed.value), error: "" };
+      }
+    }
     return {
       position: null,
       error: getErrorMessage(error, "Invalid position"),

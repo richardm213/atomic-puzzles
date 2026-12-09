@@ -23,7 +23,7 @@ const puzzleCatalogColumns = [
   "players",
   "puzzle_set_id",
   `puzzle_set:puzzle_sets!puzzles_puzzle_set_id_fkey(${puzzleSetFields})`,
-  `puzzle_set_memberships(puzzle_set_id,is_primary,puzzle_set:puzzle_sets(${puzzleSetFields}))`,
+  `puzzle_set_memberships(puzzle_set_id,is_primary,position,puzzle_set:puzzle_sets(${puzzleSetFields}))`,
   "white_player",
   "black_player",
   "tags",
@@ -135,7 +135,7 @@ const publicDataRoute = async (event: FunctionEvent) => {
           .from("puzzles")
           .select(
             includeOpeningIntros
-              ? `${puzzleCatalogColumns},opening_intro_set_id`
+              ? `${puzzleCatalogColumns},opening_intro_set_id,complete_on_any_move`
               : puzzleCatalogColumns,
           )
           .is("deleted_at", null)

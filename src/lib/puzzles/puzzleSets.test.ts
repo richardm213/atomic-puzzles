@@ -47,6 +47,38 @@ describe("isEndgamePuzzleEvent", () => {
 });
 
 describe("groupPuzzlesByEvent", () => {
+  it("uses each set's own order in the catalog and in solve navigation", () => {
+    const makeMembership = (setId: number, position?: number) => ({
+      puzzle_set_id: setId,
+      puzzle_set: makeSet(setId, `Set ${setId}`),
+      ...(position === undefined ? {} : { position }),
+    });
+    const puzzles = [
+      makePuzzle({
+        puzzleId: 10,
+        puzzle_set_memberships: [makeMembership(1, 2), makeMembership(2, 1)],
+      }),
+      makePuzzle({
+        puzzleId: 20,
+        puzzle_set_memberships: [makeMembership(1, 1), makeMembership(2, 2)],
+      }),
+      makePuzzle({ puzzleId: 30, puzzle_set_memberships: [makeMembership(1)] }),
+      makePuzzle({
+        puzzleId: 40,
+        opening_intro_set_id: 1,
+        puzzle_set_memberships: [makeMembership(1)],
+      }),
+    ];
+    const groups = groupPuzzlesByEvent(puzzles);
+
+    expect(groups.map((g) => g.puzzles.map((p) => p.puzzleId))).toEqual([
+      [40, 20, 10, 30],
+      [10, 20],
+    ]);
+    expect(getOrderedPuzzleIndexesForEvent(puzzles, "1")).toEqual([3, 1, 0, 2]);
+    expect(getOrderedPuzzleIndexesForEvent(puzzles, "2")).toEqual([0, 1]);
+  });
+
   it("places a puzzle in every set membership", () => {
     const puzzle = makePuzzle({
       puzzleId: 4,

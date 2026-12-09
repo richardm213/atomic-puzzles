@@ -595,6 +595,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       ? null
       : (selectedPuzzle ?? null);
   const isOpeningIntro = Boolean(activePuzzle?.opening_intro_set_id);
+  const isStudyIntro = isOpeningIntro && activePuzzle?.complete_on_any_move === true;
   const activePuzzleId = selectedPuzzle?.puzzleId;
   const activePuzzleKey = toPuzzleKey(activePuzzleId);
   const dailyLimitBlocksActivePuzzle = dailyLimitReached && !hasRecordedAttempt(activePuzzleKey);
@@ -816,7 +817,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     },
     [activePuzzleKey, hasSolvedPuzzle, testMode],
   );
-  const shouldShowPuzzleTimer = showPuzzleTimer && attemptedPuzzleIdsReady && !hasSolvedPuzzle;
+  const shouldShowPuzzleTimer =
+    showPuzzleTimer && !isStudyIntro && attemptedPuzzleIdsReady && !hasSolvedPuzzle;
   const hasSubmittedAttempt = activePuzzleKey ? submittedPuzzleIds.has(activePuzzleKey) : false;
   // Replay history never reveals answers or ends a fresh run.
   // Any open run has a submitted move; practice never stores a miss count.
@@ -1223,7 +1225,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     !dailyLimitBlocksActivePuzzle &&
     !progressSaving &&
     !progressSaveError;
-  const canGiveUp = controlsReady && sessionAccess.canGiveUp;
+  const canGiveUp = controlsReady && !isStudyIntro && sessionAccess.canGiveUp;
   const canViewSolution = isAnalysisMode;
   const resigning = !isAnalysisMode && resigningPuzzleId === activePuzzleKey;
   const solutionButtonTitle = isRetryFeedbackActive
@@ -2034,11 +2036,13 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     ? activePuzzleId
       ? `Test puzzle ${activePuzzleId}`
       : "Puzzle test"
-    : isOpeningIntro
-      ? "Opening intro"
-      : activePuzzleId
-        ? `Puzzle ${activePuzzleId}`
-        : "Puzzle";
+    : isStudyIntro
+      ? "Study intro"
+      : isOpeningIntro
+        ? "Opening intro"
+        : activePuzzleId
+          ? `Puzzle ${activePuzzleId}`
+          : "Puzzle";
   const boardReady = Boolean(
     fen &&
     attemptedPuzzleIdsReady &&
@@ -2261,9 +2265,14 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   activePuzzleSetMetadata.eventName
                 )}
               </strong>
+              {isStudyIntro && hasExplanation ? (
+                <span className="puzzleHeaderSetDetails">{explanation}</span>
+              ) : null}
               {isOpeningIntro && fen && !isAnalysisMode ? (
                 <span className="puzzleHeaderSetDetails">
-                  Play the opening as {orientation === "black" ? "Black" : "White"}.
+                  {isStudyIntro
+                    ? "Play any move to finish the intro."
+                    : `Play the opening as ${orientation === "black" ? "Black" : "White"}.`}
                 </span>
               ) : null}
               {puzzleSetDate || puzzleSetParticipantsLabel ? (
@@ -2381,7 +2390,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
           </section>
         ) : null}
 
-        {!isMobileLayout ? <div className="puzzleDetails">{renderPuzzleInfoSection()}</div> : null}
+        {!isMobileLayout && !isStudyIntro ? (
+          <div className="puzzleDetails">{renderPuzzleInfoSection()}</div>
+        ) : null}
       </div>
 
       <div className={`boardWrap${isMobileLayout ? "" : " puzzleBoardColumn"}`}>
@@ -2430,6 +2441,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                 }
                 showSolution={isAnalysisMode}
                 analysisMode={isAnalysisMode}
+                completeOnAnyMove={isStudyIntro}
                 disabled={
                   unratedMarkStatus.state === "saving" ||
                   (!isAnalysisMode && (progressSaving || Boolean(progressSaveError)))
@@ -2477,7 +2489,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
       {!isMobileLayout ? (
         <div className="puzzleSolveRail">
-          {puzzleAnalysisPanel}
+          {isStudyIntro ? null : puzzleAnalysisPanel}
           {permanentUnratedControl}
           {puzzleSaveNotices}
         </div>
@@ -2579,6 +2591,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       ) : null}
 
       {isMobileLayout &&
+      !isStudyIntro &&
       (hasAttemptedActivePuzzle || canGiveUp || resigning || canManagePuzzleExplanation) ? (
         <div className="mobileWorkflowPanel">
           <div className="mobileActionCard">{renderPuzzleInfoSection(true)}</div>

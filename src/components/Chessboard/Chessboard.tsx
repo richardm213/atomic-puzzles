@@ -122,6 +122,7 @@ export type ChessboardProps = {
   solutionEditor?: boolean;
   linkTranspositions?: boolean;
   restrictMovesToSolution?: boolean;
+  completeOnAnyMove?: boolean;
   disabled?: boolean;
   hidden?: boolean;
   premoveColor?: Color;
@@ -213,6 +214,7 @@ const ChessboardComponent = ({
   solutionEditor = false,
   linkTranspositions = false,
   restrictMovesToSolution = false,
+  completeOnAnyMove = false,
   disabled = false,
   hidden = false,
   premoveColor,
@@ -282,6 +284,11 @@ const ChessboardComponent = ({
   const boardSoundsEnabledRef = useLatestRef(boardSoundsEnabled);
   const boardSoundSetRef = useLatestRef(boardSoundSet);
 
+  const createBoardPosition = useCallback(
+    (nextFen: string) => tryCreateAtomicPosition(nextFen, completeOnAnyMove),
+    [completeOnAnyMove],
+  );
+
   const playMoveSound = useCallback(
     (positionAfterMove: Atomic, san: string, uci: string): void => {
       if (!boardSoundsEnabledRef.current) return;
@@ -350,8 +357,10 @@ const ChessboardComponent = ({
 
   const isTraining = useCallback(
     (): boolean =>
-      solutionEntriesRef.current.length > 0 && !analysisModeRef.current && !showSolutionRef.current,
-    [analysisModeRef, showSolutionRef],
+      (completeOnAnyMove || solutionEntriesRef.current.length > 0) &&
+      !analysisModeRef.current &&
+      !showSolutionRef.current,
+    [analysisModeRef, completeOnAnyMove, showSolutionRef],
   );
 
   const canNavigateBoard = useCallback(
@@ -395,10 +404,18 @@ const ChessboardComponent = ({
       introPlayingRef.current ||
       viewRef.current.position === "beforeIntro" ||
       interactionLockedRef.current ||
+      (completeOnAnyMove && isTraining() && attemptRef.current.solved) ||
       // A training review can move the cursor, but only the live position accepts moves.
       (isTraining() && historyRef.current.index !== historyRef.current.plies.length - 1) ||
       isSolutionPlaybackLocked(),
-    [disabledRef, interactionLockedRef, isSolutionPlaybackLocked, isTraining],
+    [
+      attemptRef,
+      completeOnAnyMove,
+      disabledRef,
+      interactionLockedRef,
+      isSolutionPlaybackLocked,
+      isTraining,
+    ],
   );
 
   const getCorrectLineMove = useCallback((): string | null => {
@@ -705,7 +722,7 @@ const ChessboardComponent = ({
         ? initialIntroRef.current?.beforeFen
         : history.plies[targetIndex]?.fen;
       if (targetFen === undefined) return false;
-      const { position } = tryCreateAtomicPosition(targetFen);
+      const { position } = createBoardPosition(targetFen);
       if (!position) return false;
 
       cancelPremove();
@@ -719,7 +736,14 @@ const ChessboardComponent = ({
       syncBoard(position, history.plies[targetIndex]?.lastMove);
       return true;
     },
-    [cancelPremove, canNavigateBoard, interactionLockedRef, isSolutionPlaybackLocked, syncBoard],
+    [
+      cancelPremove,
+      canNavigateBoard,
+      createBoardPosition,
+      interactionLockedRef,
+      isSolutionPlaybackLocked,
+      syncBoard,
+    ],
   );
 
   const activateHistory = useCallback(
@@ -743,7 +767,7 @@ const ChessboardComponent = ({
       assertBoardHistory(history);
       const step = history.plies[history.index];
       if (!step) return;
-      const { position } = tryCreateAtomicPosition(step.fen);
+      const { position } = createBoardPosition(step.fen);
       if (!position) return;
 
       clearMoveEvaluationTimer();
@@ -754,7 +778,7 @@ const ChessboardComponent = ({
       interactionLockedRef.current = locked;
       syncBoard(position, step.lastMove);
     },
-    [interactionLockedRef, clearMoveEvaluationTimer, syncBoard],
+    [interactionLockedRef, clearMoveEvaluationTimer, createBoardPosition, syncBoard],
   );
 
   const showSolutionLine = useCallback(
@@ -893,7 +917,7 @@ const ChessboardComponent = ({
         return;
       }
 
-      const soundPosition = tryCreateAtomicPosition(makeFen(position.toSetup())).position;
+      const soundPosition = createBoardPosition(makeFen(position.toSetup())).position;
       if (soundPosition) {
         soundPosition.play(move);
         playMoveSound(soundPosition, userMoveSan, userMoveText);
@@ -903,6 +927,21 @@ const ChessboardComponent = ({
         position.play(move);
         saveMove(position, keyPair(orig, dest), userMoveText, userMoveKey, userMoveSan);
         syncBoard(position, keyPair(orig, dest));
+        return;
+      }
+
+      if (completeOnAnyMove) {
+        position.play(move);
+        saveMove(position, keyPair(orig, dest), userMoveText, userMoveKey, userMoveSan);
+        attemptRef.current.solved = true;
+        onAttemptResolvedRef.current?.({
+          puzzleId: puzzleIdRef.current,
+          puzzleCorrect: true,
+          incorrectMove: null,
+          correctMove: `${movePrefix(startingPlyFromFen(fenRef.current), true)}${userMoveSan}`,
+          attemptPgn: getAttemptPgn(),
+        });
+        syncBoard(position, keyPair(orig, dest), { feedback: "correct", status: "Correct" });
         return;
       }
 
@@ -1027,6 +1066,8 @@ const ChessboardComponent = ({
       interactionLockedRef,
       attemptRef,
       clearMoveEvaluationTimer,
+      completeOnAnyMove,
+      createBoardPosition,
       fenRef,
       analysisModeRef,
       evaluationTimerRef,
@@ -1076,7 +1117,7 @@ const ChessboardComponent = ({
       clearMoveEvaluationTimer();
       clearPendingPromotion();
 
-      const { position, error } = tryCreateAtomicPosition(nextFen);
+      const { position, error } = createBoardPosition(nextFen);
       if (!position) {
         positionRef.current = null;
         cgRef.current?.set({
@@ -1107,6 +1148,7 @@ const ChessboardComponent = ({
       clearMoveEvaluationTimer,
       clearPendingPromotion,
       coordinatesRef,
+      createBoardPosition,
       onStateChangeRef,
       orientationRef,
       resetSession,
@@ -1482,7 +1524,7 @@ const ChessboardComponent = ({
 
     clearMoveEvaluationTimer();
 
-    const { position, error } = tryCreateAtomicPosition(fen);
+    const { position, error } = createBoardPosition(fen);
     if (!position) {
       positionRef.current = null;
       cgRef.current?.set({
@@ -1603,6 +1645,7 @@ const ChessboardComponent = ({
     clearMoveEvaluationTimer,
     clearPendingPromotion,
     coordinatesRef,
+    createBoardPosition,
     analysisModeRef,
     onIntroEndRef,
     onStateChangeRef,
@@ -1624,7 +1667,7 @@ const ChessboardComponent = ({
     let position = positionRef.current;
     if (!position) {
       const fallbackFen = historyRef.current.plies[historyRef.current.index]?.fen ?? fenRef.current;
-      position = tryCreateAtomicPosition(fallbackFen).position;
+      position = createBoardPosition(fallbackFen).position;
     }
     if (!position) return;
     positionRef.current = position;
@@ -1654,6 +1697,7 @@ const ChessboardComponent = ({
     orientation,
     blindFen,
     coordinates,
+    createBoardPosition,
     disabled,
     fenRef,
     getDisplayTurn,

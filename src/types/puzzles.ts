@@ -12,7 +12,7 @@ export type RawPuzzleSetRow = {
 
 export type RawPuzzleSetMembershipRow = {
   is_primary?: boolean | null;
-  opening_intro_set_id?: number | null;
+  position?: number | null;
   puzzle_set_id?: string | number | null;
   puzzle_set?: RawPuzzleSetRow | RawPuzzleSetRow[] | null;
 };
@@ -42,6 +42,8 @@ export type RawPuzzleRow = {
   variation?: string | string[] | null;
   players?: string[] | null;
   puzzle_set_id?: string | number | null;
+  opening_intro_set_id?: number | null;
+  complete_on_any_move?: boolean | null;
   puzzle_set?: RawPuzzleSetRow | RawPuzzleSetRow[] | null;
   puzzle_set_memberships?: RawPuzzleSetMembershipRow[] | null;
   white_player?: string | null;
