@@ -544,10 +544,30 @@ test("seize all keeps its original receipt if the wallet later receives a deposi
   assert.equal(games.balance("recipient"), 20);
 });
 
-test("the bot no longer registers transfers or a separate site balance command", () => {
-  for (const command of ["add", "return", "send", "coins", "c"]) {
+test("the bot exposes the same full wallet through .$ and .cur", async () => {
+  for (const command of [
+    "add",
+    "return",
+    "send",
+    "coins",
+    "c",
+    "net",
+    "networth",
+    "cash",
+    "points",
+  ]) {
     assert.equal(knownCommands.has(aliases.get(command) ?? command), false);
   }
+  const player = "111111111111111111";
+  const context = {
+    games: { readWalletBalance: async (id) => (id === player ? 123 : 0) },
+    links: new Map([[player, "site-player"]]),
+  };
+  const message = { id: "message", author: { id: player }, reply: async (payload) => payload };
+  const command = (name) => handleCommand(context, message, aliases.get(name) ?? name, []);
+  const balance = await command("$");
+  assert.match(balance.content, /123/);
+  assert.deepEqual(await command("cur"), balance);
 });
 
 test("the shared wallet merges local savings and recovers a committed gift after reconnecting", async (t) => {

@@ -5,7 +5,6 @@ const pages = [
     "## Coins and rankings",
     "`.$ [@member]` or `.cur [@member]` · Coin balance · shared with the site for linked accounts",
     "`.timely` · Claim 2 coins every 2 hours",
-    "`.net [@member]` or `.networth [@member]` · Total shown on the leaderboard",
     "`.give <amount> @member [note]` · Send Discord coins",
     "`.bank` or `.bk` · Unlinked accounts can use `.bank d <amount>` to deposit, `.bank w <amount>` to withdraw, and `.bank b` to check your balance",
     "`.leaderboard` or `.lb [page]` · Leaderboard by net worth",

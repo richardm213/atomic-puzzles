@@ -7,7 +7,6 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.help [page]` | Browses command categories with Previous and Next buttons. |
 | `.$ [@member]` or `.cur [@member]` | Shows the shared Atomic Puzzles balance for linked members. |
 | `.timely` | Claims 2 spendable coins every 2 hours. |
-| `.net [@member]` or `.networth [@member]` | Shows the total used by the leaderboard. |
 | `.lb [page]` | Ranks Atomic Puzzles players by net worth, nine per page. |
 | `.betstats [game]` | Shows your settled wagers, wins, losses, even results, and net gain. |
 | `.bank d <amount>`, `.bank w <amount>`, `.bank b` | Deposits, withdraws, or shows banked coins for unlinked members. |
@@ -18,7 +17,6 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.rafflejoin` | Enters the current channel’s raffle for free. |
 | `.rafflecur` | Shows the current prize, its closing time, and how many people entered. |
 | `.markets` | Opens the site's prediction markets. |
-| `.points` | Checks your Discord coins. New players start at zero. |
 | `.stop` / `.end` | Ends an active quiz, table, personal hand, or raffle. Add the game name to select it when games overlap. Quiz, group table and raffle endings require the host or Seaside. Unstarted table wagers are refunded and dealt hands settle. |
 | `.fish [harbor\|reef\|offshore]` / `.fi` | Cast for free every 45 seconds. Overall outcome weights are 80 fish, 15 salvage, 5 empty, and 1 Discord coin out of 101. Each spot has its own fish with common, uncommon, rare and exceptional weights of 70, 22, 7 and 1. Use `.fi odds` for per-cast probabilities. |
 | `.flip [count]` | Flips up to 20 coins for free and shows the combined result. |

@@ -38,13 +38,11 @@ export const reply = (message, content, files = [], components = [], embeds = []
     nonce: message.id,
     enforceNonce: true,
   });
-const unlinked = "Ask the server owner to link your Atomic Puzzles account.";
 
-async function showWallet(games, links, message, command, args) {
-  const argument = args[0];
-  const target = /^<@!?(\d{17,20})>$/.exec(argument ?? "")?.[1];
-  if (args.length > 1 || (command === "points" && argument && !target)) {
-    return reply(message, "Use `.$ [@member]` or `.networth [@member]`.");
+async function showWallet(games, links, message, args) {
+  const target = /^<@!?(\d{17,20})>$/.exec(args[0] ?? "")?.[1];
+  if (args.length > 1 || (args.length && !target)) {
+    return reply(message, "Use `.$ [@member]` or `.cur [@member]`.");
   }
 
   if (target) {
@@ -55,40 +53,19 @@ async function showWallet(games, links, message, command, args) {
   }
 
   const memberId = target ?? message.author.id;
-  const mention = target ? `<@${target}> · ` : "";
-  if (command === "points") {
-    const username = links.get(memberId);
-    const name = username ? `**${username}**` : `<@${memberId}>`;
-    let balance;
-    if (username && memberId !== message.author.id) {
-      balance = await loadCoinBalance(username);
-      if (balance === null) return reply(message, "That account has no public coin balance.");
-    } else {
-      balance = games.readWalletBalance
-        ? await games.readWalletBalance(memberId)
-        : games.balance(memberId);
-    }
-    return reply(message, `${name} has ${coinEmoji()} **${format.format(Math.floor(balance))}**`);
+  const username = links.get(memberId);
+  let balance;
+  if (username && memberId !== message.author.id) {
+    balance = await loadCoinBalance(username);
+    if (balance === null) return reply(message, "That account has no public coin balance.");
+  } else {
+    balance = games.readWalletBalance
+      ? await games.readWalletBalance(memberId)
+      : games.balance(memberId);
   }
 
-  const username = !target && argument ? argument : links.get(memberId);
-  if (!username) {
-    return reply(message, target ? `${mention}No Atomic Puzzles account linked.` : unlinked);
-  }
-  if (!isAtomicUsername(username)) return reply(message, "Enter an Atomic Puzzles username.");
-
-  try {
-    const amount = (await loadCoinLeaderboard()).find(
-      (entry) => entry.username === username,
-    )?.netWorth;
-    if (!Number.isFinite(amount)) return reply(message, "That account has no public coin ranking.");
-    return reply(
-      message,
-      `${mention || `**${username}** · `}${coinEmoji()} **${format.format(Math.floor(amount))}** · Net worth`,
-    );
-  } catch {
-    return reply(message, "That balance is temporarily unavailable.");
-  }
+  const name = username ? `**${username}**` : `<@${memberId}>`;
+  return reply(message, `${name} has ${coinEmoji()} **${format.format(Math.floor(balance))}**`);
 }
 
 async function manageAccount(games, links, message, [action, mention, requested, ...extra]) {
@@ -202,10 +179,7 @@ async function showResult(message, result) {
 
 export const aliases = new Map([
   ["end", "stop"],
-  ["$", "points"],
-  ["cur", "points"],
-  ["cash", "points"],
-  ["net", "networth"],
+  ["cur", "$"],
   ["bf", "betflip"],
   ["bd", "betdraw"],
   ["bj", "blackjack"],
@@ -259,9 +233,8 @@ export const knownCommands = new Set([
   "gc",
   "guess",
   "stop",
-  "points",
+  "$",
   "timely",
-  "networth",
   "leaderboard",
   "betstats",
   "betmode",
@@ -736,9 +709,7 @@ export async function handleCommand(
     }
     return showBetStats(games, message, game);
   }
-  if (command === "points" || command === "networth") {
-    return showWallet(games, links, message, command, args);
-  }
+  if (command === "$") return showWallet(games, links, message, args);
   if (command === "account") {
     if (message.guildId !== accountGuildId) {
       return reply(message, "Account linking is managed in the bot’s original server.");
