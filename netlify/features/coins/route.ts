@@ -131,7 +131,7 @@ const bodySchema = z.discriminatedUnion("action", [
 ]);
 
 const loadCoinRankings = async (supabase: SupabaseClient, username?: string) => {
-  const [accounts, markets, discordWallets] = await Promise.all([
+  const [accounts, markets] = await Promise.all([
     loadAllLeaderboardRows<CoinAccountRow>((from, to) => {
       const query = supabase.from("coin_accounts").select("username,balance");
       if (username) query.eq("username", username);
@@ -144,17 +144,6 @@ const loadCoinRankings = async (supabase: SupabaseClient, username?: string) => 
       if (username) query.in("status", ["open", "closed"]);
       return query.order("id").range(from, to);
     }, "Unable to load coin rankings: prediction markets could not be read."),
-    username
-      ? []
-      : loadAllLeaderboardRows<CoinAccountRow>(
-          (from, to) =>
-            supabase
-              .from("discord_coin_links")
-              .select("username,balance")
-              .order("username")
-              .range(from, to),
-          "Unable to load coin rankings: Discord balances could not be read.",
-        ),
   ]);
 
   const openBetCosts = new Map<string, number>();
@@ -183,27 +172,15 @@ const loadCoinRankings = async (supabase: SupabaseClient, username?: string) => 
     }
   }
 
-  const discordByUsername = new Map(
-    discordWallets.map((wallet) => [wallet.username, wallet.balance]),
-  );
-  const siteByUsername = new Map(accounts.map((account) => [account.username, account]));
-  for (const wallet of discordWallets) {
-    if (wallet.balance > 0 && !siteByUsername.has(wallet.username)) {
-      siteByUsername.set(wallet.username, { username: wallet.username, balance: 0 });
-    }
-  }
-
-  const rankings = [...siteByUsername.values()]
+  const rankings = accounts
     .filter(
       (account) => username || !hiddenLeaderboardUsernames.has(account.username.toLowerCase()),
     )
     .map((account) => {
       const inBets = openBetCosts.get(account.username) ?? 0;
-      const discordBalance = discordByUsername.get(account.username) ?? 0;
       return {
         username: account.username,
-        netWorth: account.balance + inBets + discordBalance,
-        discordBalance,
+        netWorth: account.balance + inBets,
         balance: account.balance,
         inBets,
         realizedPnl: realizedPnlByUsername.get(account.username) ?? 0,

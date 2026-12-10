@@ -335,9 +335,6 @@ test("shop categories filter rewards and show prices in ascending order", async 
   const theme = page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "Red Charcoal theme", exact: true }) });
-  const discord = page.getByRole("article").filter({
-    has: page.getByRole("heading", { name: "1 month Discord Nitro Basic", exact: true }),
-  });
   const lichess = page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "1 month Lichess Patron", exact: true }) });
@@ -346,7 +343,6 @@ test("shop categories filter rewards and show prices in ascending order", async 
     "true",
   );
   await expect(theme).toBeVisible();
-  await expect(discord).toBeVisible();
   await expect(lichess).toBeVisible();
   const prices = (await page.getByRole("article").locator(".shopItemPrice").allTextContents()).map(
     (price) => Number(price.replaceAll(",", "").trim()),
@@ -358,20 +354,99 @@ test("shop categories filter rewards and show prices in ascending order", async 
       .filter({ hasText: /12-hour AtomicDB|prize tournament format|Change username/ }),
   ).toHaveCount(0);
 
-  await categories.getByRole("button", { name: "Discord", exact: true }).click();
-  await expect(discord).toBeVisible();
-  await expect(theme).toHaveCount(0);
-  await expect(lichess).toHaveCount(0);
+  await expect(categories.getByRole("button", { name: "Discord", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /Discord Nitro|500 Flowers|Send coins to Discord/ }),
+  ).toHaveCount(0);
   await categories.getByRole("button", { name: "Lichess", exact: true }).click();
   await expect(lichess).toBeVisible();
-  await expect(discord).toHaveCount(0);
   await categories.getByRole("button", { name: "Themes", exact: true }).click();
   await expect(theme).toBeVisible();
   await expect(lichess).toHaveCount(0);
   await categories.getByRole("button", { name: "All", exact: true }).click();
   await expect(theme).toBeVisible();
-  await expect(discord).toBeVisible();
   await expect(lichess).toBeVisible();
+});
+
+test("the Shop links to the player's filtered shared wallet activity", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username: "wallet-owner" } } }),
+  );
+  await page.route("**/api/coins", (route) => {
+    const request = route.request().postDataJSON();
+    if (request.action === "leaderboard") {
+      return route.fulfill({
+        json: {
+          result: [
+            {
+              username: "wallet-owner",
+              balance: 200,
+              netWorth: 230,
+              inBets: 30,
+              realizedPnl: 0,
+            },
+          ],
+        },
+      });
+    }
+    if (request.action === "transactions") {
+      const entries = [
+        {
+          id: 1,
+          username: "wallet-owner",
+          amount: 2,
+          reason: "discord_activity",
+          metadata: { operation: "claimTimely" },
+          created_at: "2026-11-15T00:00:00Z",
+        },
+        {
+          id: 2,
+          username: "wallet-owner",
+          amount: -100,
+          reason: "shop_redemption",
+          metadata: { itemKey: "theme_amethyst" },
+          created_at: "2026-11-14T00:00:00Z",
+        },
+      ].filter(
+        (entry) => request.username === entry.username && request.reasons.includes(entry.reason),
+      );
+      return route.fulfill({
+        json: {
+          result: entries,
+          pagination: {
+            page: 1,
+            pageSize: 50,
+            total: entries.length,
+            totalPages: 1,
+          },
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        result: request.action === "summary" ? { balance: 200, dailyClaimAvailable: false } : [],
+      },
+    });
+  });
+  await page.goto("/shop");
+  await page.getByRole("link", { name: "View coin transactions" }).click();
+  await expect(page.getByRole("tab", { name: "Transactions" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("textbox", { name: "Player" })).toHaveValue("wallet-owner");
+  await expect(page.getByText("Discord coin claim")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Shop & openings" }).uncheck();
+  await expect(page.getByText("Discord coin claim")).toBeVisible();
+  await expect(page.getByText("Purchased the Amethyst theme")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Discord coin claim")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Shop & openings" })).not.toBeChecked();
+
+  await page.getByRole("tab", { name: "Rankings" }).click();
+  const row = page.getByRole("row").filter({ hasText: "wallet-owner" });
+  await expect(row.getByRole("cell", { name: "230", exact: true })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "200", exact: true })).toBeVisible();
 });
 
 test("Patron hides after a confirmed purchase and returns in the next UTC month", async ({

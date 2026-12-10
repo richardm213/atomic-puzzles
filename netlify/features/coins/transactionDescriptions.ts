@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { describeDiscordCoinTransaction } from "../../../shared/domain/discordCoinTransactions";
+
 type Transaction = { reason: string; amount: number; metadata: Record<string, unknown> | null };
 type Market = {
   id: string;
@@ -122,7 +124,9 @@ export const describeCoinTransactions = async <T extends Transaction>(
     fills: new Map(fills.map((f) => [f.id, f])),
   };
   return transactions.map((transaction) => {
-    const description = describeBettingTransaction(transaction, context);
+    const description =
+      describeDiscordCoinTransaction(transaction) ??
+      describeBettingTransaction(transaction, context);
     return description ? { ...transaction, description } : transaction;
   });
 };

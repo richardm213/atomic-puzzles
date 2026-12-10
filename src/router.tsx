@@ -802,7 +802,9 @@ const coinRankingsRoute = createRoute({
         ? search.player.trim().toLowerCase()
         : undefined,
   }),
-  loader: ({ context }) => {
+  loaderDeps: ({ search }) => ({ view: search.view }),
+  loader: ({ context, deps }) => {
+    if (deps.view === "transactions") return;
     void import("./lib/coins/coinQueries").then(({ coinRankingsQueryOptions }) =>
       context.queryClient.prefetchQuery(coinRankingsQueryOptions()),
     );

@@ -1,7 +1,6 @@
 import "./Shop.css";
 
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faDiscord } from "@fortawesome/free-brands-svg-icons";
 import { faBorderAll, faCheck, faCircleInfo, faPalette } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,17 +45,12 @@ import { appAssetPath } from "../../utils/appAssetPath";
 import { getErrorMessage } from "../../utils/errors";
 import { normalizeUsername } from "../../utils/playerNames";
 import { OpeningCatalog } from "../Openings/OpeningCatalog";
-import { DiscordCoinTransfer } from "./DiscordCoinTransfer";
 
 const COIN_PRICE_IMAGE = "/images/coins/gold-coin-stack-v2.png";
-const BAG_PRICE_IMAGE = "/images/coins/gold-coin-sack.png";
 
-type ShopCategory = "all" | "discord" | "lichess" | "themes" | "openings";
+type ShopCategory = "all" | "lichess" | "themes" | "openings";
 
-type ShopItemIcon =
-  | { kind: "fontawesome"; icon: IconDefinition }
-  | { kind: "lichess" }
-  | { kind: "emoji"; value: string };
+type ShopItemIcon = { kind: "fontawesome"; icon: IconDefinition } | { kind: "lichess" };
 
 const shopItems: {
   key: ShopItemKey;
@@ -88,46 +82,6 @@ const shopItems: {
     priceImage: COIN_PRICE_IMAGE,
   })),
   {
-    key: "discord_nitro_month",
-    category: "discord",
-    name: "1 month Discord Nitro Basic",
-    cost: SHOP_ITEM_COSTS.discord_nitro_month,
-    icon: { kind: "fontawesome", icon: faDiscord },
-    priceImage: COIN_PRICE_IMAGE,
-  },
-  {
-    key: "discord_nitro_year",
-    category: "discord",
-    name: "1 year Discord Nitro Basic",
-    cost: SHOP_ITEM_COSTS.discord_nitro_year,
-    icon: { kind: "fontawesome", icon: faDiscord },
-    priceImage: BAG_PRICE_IMAGE,
-  },
-  {
-    key: "discord_nitro_full_month",
-    category: "discord",
-    name: "1 month Discord Nitro Nitro",
-    cost: SHOP_ITEM_COSTS.discord_nitro_full_month,
-    icon: { kind: "fontawesome", icon: faDiscord },
-    priceImage: BAG_PRICE_IMAGE,
-  },
-  {
-    key: "discord_nitro_full_year",
-    category: "discord",
-    name: "1 year Discord Nitro Nitro",
-    cost: SHOP_ITEM_COSTS.discord_nitro_full_year,
-    icon: { kind: "fontawesome", icon: faDiscord },
-    priceImage: BAG_PRICE_IMAGE,
-  },
-  {
-    key: "flowers_500",
-    category: "discord",
-    name: "500 Flowers",
-    cost: SHOP_ITEM_COSTS.flowers_500,
-    icon: { kind: "emoji", value: "🌸" },
-    priceImage: COIN_PRICE_IMAGE,
-  },
-  {
     key: "lichess_patron_month",
     category: "lichess",
     name: "1 month Lichess Patron",
@@ -142,11 +96,15 @@ const historicalShopItemNames: Partial<Record<ShopItemKey, string>> = {
   atomicdb_analysis_12h: "12-hour AtomicDB opening analysis",
   alt_check: "Alt check",
   next_prize_tournament_format: "Choose the next 100$+ prize tournament format",
+  discord_nitro_month: "1 month Discord Nitro Basic",
+  discord_nitro_year: "1 year Discord Nitro Basic",
+  discord_nitro_full_month: "1 month Discord Nitro Nitro",
+  discord_nitro_full_year: "1 year Discord Nitro Nitro",
+  flowers_500: "500 Flowers",
 };
 
 const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[] = [
   { key: "all", label: "All", icon: { kind: "fontawesome", icon: faBorderAll } },
-  { key: "discord", label: "Discord", icon: { kind: "fontawesome", icon: faDiscord } },
   { key: "lichess", label: "Lichess", icon: { kind: "lichess" } },
   { key: "themes", label: "Themes", icon: { kind: "fontawesome", icon: faPalette } },
   { key: "openings", label: "Openings", icon: { kind: "fontawesome", icon: faBorderAll } },
@@ -154,7 +112,6 @@ const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[]
 
 const ShopItemIcon = ({ icon }: { icon: ShopItemIcon }) => {
   if (icon.kind === "lichess") return <span className="lichessBrandIcon" />;
-  if (icon.kind === "emoji") return <span className="shopItemEmoji">{icon.value}</span>;
   return <FontAwesomeIcon icon={icon.icon} />;
 };
 
@@ -520,14 +477,6 @@ export const ShopPage = () => {
             </div>
             <div className="shopItems">
               {category === "all" || category === "openings" ? <OpeningCatalog /> : null}
-              {(category === "all" || category === "discord") && (
-                <DiscordCoinTransfer
-                  key={username}
-                  username={username}
-                  balance={balance}
-                  disabled={shopClosed || summary.isPending || busy}
-                />
-              )}
               {shopItems
                 .filter(
                   (item) =>
@@ -543,16 +492,7 @@ export const ShopPage = () => {
                         <ShopItemIcon icon={item.icon} />
                       </div>
                       <span className="shopItemPrice">
-                        <img
-                          className={
-                            item.key === "discord_nitro_year" ||
-                            item.key === "discord_nitro_full_year"
-                              ? "premiumPriceImage"
-                              : ""
-                          }
-                          src={appAssetPath(item.priceImage)}
-                          alt=""
-                        />
+                        <img src={appAssetPath(item.priceImage)} alt="" />
                         {item.cost.toLocaleString()}
                       </span>
                     </div>
@@ -574,7 +514,12 @@ export const ShopPage = () => {
           </section>
 
           <section className="redemptionHistory" aria-labelledby="redemption-history-title">
-            <h2 id="redemption-history-title">Purchase history</h2>
+            <div className="shopRewardsHeader">
+              <h2 id="redemption-history-title">Purchase history</h2>
+              <Link to="/rankings/coins" search={{ view: "transactions", player: username }}>
+                View coin transactions
+              </Link>
+            </div>
             {redemptionHistory.isLoading ? (
               <p className="redemptionHistoryState" role="status">
                 Loading purchases…

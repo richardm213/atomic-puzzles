@@ -184,7 +184,7 @@ describe("coins function", () => {
         host: "atomic.example",
         origin: "https://atomic.example",
       },
-      body: JSON.stringify({ action: "redeem", itemKey: "flowers_500" }),
+      body: JSON.stringify({ action: "redeem", itemKey: "lichess_patron_month" }),
     });
 
     expect(response.statusCode).toBe(503);
@@ -194,7 +194,7 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
-  it("ranks by net worth with Discord coins while keeping the site balance separate", async () => {
+  it("ranks by wallet balance and open bets without counting legacy Discord balances", async () => {
     const rows: Record<string, unknown[]> = {
       coin_accounts: [
         { username: "admin", balance: 10000 },
@@ -313,20 +313,18 @@ describe("coins function", () => {
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body).result).toEqual([
       {
-        username: "bettor",
-        netWorth: 1227.25,
-        balance: 850,
-        discordBalance: 300,
-        inBets: 77.25,
-        realizedPnl: 0.25,
-      },
-      {
         username: "saver",
         netWorth: 1200,
         balance: 1200,
-        discordBalance: 0,
         inBets: 0,
         realizedPnl: 0,
+      },
+      {
+        username: "bettor",
+        netWorth: 927.25,
+        balance: 850,
+        inBets: 77.25,
+        realizedPnl: 0.25,
       },
     ]);
     rows.prediction_positions = [];
@@ -348,6 +346,8 @@ describe("coins function", () => {
       "puzzle_created",
       "puzzle_tagging",
       "shop_redemption",
+      "discord_coin_return",
+      "discord_activity",
       "daily_bonus",
       "tournament_bet",
       "tournament_bet_payout",
@@ -362,6 +362,22 @@ describe("coins function", () => {
           reason: "puzzle_tagging",
           metadata: { puzzleId: 42, tag: "fork", action: "proposed" },
           created_at: "2026-10-01T12:00:00.000Z",
+        },
+        {
+          id: 18,
+          username: "solver",
+          amount: 12,
+          reason: "discord_coin_return",
+          metadata: {},
+          created_at: "2026-10-01T11:00:00.000Z",
+        },
+        {
+          id: 17,
+          username: "solver",
+          amount: -5,
+          reason: "discord_activity",
+          metadata: { operation: "roulette.play" },
+          created_at: "2026-10-01T10:00:00Z",
         },
       ],
       error: null,
@@ -391,7 +407,17 @@ describe("coins function", () => {
     expect(orderByCreatedAt).toHaveBeenCalledWith("created_at", { ascending: false });
     expect(orderById).toHaveBeenCalledWith("id", { ascending: false });
     expect(range).toHaveBeenCalledWith(50, 99);
-    const [transaction] = JSON.parse(response.body).result;
+    const [transaction, returnedCoins, discordWager] = JSON.parse(response.body).result;
+    expect(returnedCoins).toMatchObject({
+      reason: "discord_coin_return",
+      amount: 12,
+      description: "Returned coins from Discord",
+    });
+    expect(discordWager).toMatchObject({
+      reason: "discord_activity",
+      amount: -5,
+      description: "Discord Roulette · Wager",
+    });
     expect(transaction).toMatchObject({ reason: "puzzle_tagging", amount: 0.25 });
     expect(transaction).not.toHaveProperty("source_key");
     expect(JSON.parse(response.body).pagination).toEqual({
@@ -605,31 +631,19 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
-  it("accepts the yearly Nitro reward and reports its 12,000-coin price", async () => {
-    mocks.resolveCanonicalArchiveUsername.mockRejectedValue(new Error("Archive unavailable"));
-    const rpc = vi.fn(async () => ({ data: null, error: { message: "Not enough coins" } }));
-    mocks.createClient.mockReturnValue({ rpc });
-    const cookie = createSiteSessionCookie("Nitro_Buyer", {});
+  it.each(["discord_nitro_full_year", "flowers_500"])(
+    "rejects retired Discord reward %s before accessing the wallet",
+    async (itemKey) => {
+      const response = await handler({
+        httpMethod: "POST",
+        headers: {},
+        body: JSON.stringify({ action: "redeem", itemKey }),
+      });
 
-    const response = await handler({
-      httpMethod: "POST",
-      headers: {
-        cookie: cookie.split(";")[0],
-        host: "atomic.example",
-        origin: "https://atomic.example",
-      },
-      body: JSON.stringify({ action: "redeem", itemKey: "discord_nitro_full_year" }),
-    });
-
-    expect(rpc).toHaveBeenCalledWith("redeem_shop_item", {
-      p_username: "nitro_buyer",
-      p_item_key: "discord_nitro_full_year",
-    });
-    expect(response.statusCode).toBe(409);
-    expect(JSON.parse(response.body)).toMatchObject({
-      error: "You need 12,000 coins to buy this item.",
-    });
-  });
+      expect(response.statusCode).toBe(400);
+      expect(mocks.createClient).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects username changes as a shop redemption", async () => {
     const response = await handler({

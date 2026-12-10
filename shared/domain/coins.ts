@@ -71,11 +71,6 @@ export const SHOP_ITEM_COSTS = {
 export const REDEEMABLE_SHOP_ITEM_KEYS = [
   ...SHOP_THEME_KEYS,
   ...(SHOP_TEXTURES_FOR_SALE ? SHOP_TEXTURE_KEYS : []),
-  "discord_nitro_month",
-  "discord_nitro_year",
-  "discord_nitro_full_month",
-  "discord_nitro_full_year",
-  "flowers_500",
   "lichess_patron_month",
   "next_prize_tournament_format",
 ] as const satisfies readonly ShopItemKey[];
@@ -88,6 +83,9 @@ export const COIN_TRANSACTION_REASONS = [
   "puzzle_created",
   "puzzle_tagging",
   "shop_redemption",
+  "discord_coin_return",
+  "discord_activity",
+  "discord_wallet_merge",
   "daily_bonus",
   "tournament_bet",
   "tournament_bet_payout",

@@ -11,11 +11,12 @@ export const parseJsonBody = <Schema extends z.ZodType>(
   event: FunctionEvent,
   schema: Schema,
   message: string,
+  maxBytes = MAX_JSON_BODY_BYTES,
 ): z.output<Schema> => {
   const body = event.body ?? "";
-  if (utf8ByteLength(body) > MAX_JSON_BODY_BYTES) {
+  if (utf8ByteLength(body) > maxBytes) {
     throw new HttpError(413, "Request body is too large.", {}, "payload_too_large", {
-      maxBytes: MAX_JSON_BODY_BYTES,
+      maxBytes,
     });
   }
 

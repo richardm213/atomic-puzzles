@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { isShopTextureKey, SHOP_TEXTURE_LABELS } from "../../../shared/domain/coins";
+import { describeDiscordCoinTransaction } from "../../../shared/domain/discordCoinTransactions";
 import { DataTable } from "../../components/DataTable/DataTable";
 import { SortableTableHeader } from "../../components/DataTable/SortableTableHeader";
 import { InlineState } from "../../components/InlineState/InlineState";
@@ -49,6 +50,7 @@ type TransactionCategory =
   | "submissions"
   | "tagging"
   | "purchases"
+  | "discord"
   | "game-analysis"
   | "bonuses"
   | "bets";
@@ -60,7 +62,8 @@ const transactionFilters: { key: TransactionCategory; label: string }[] = [
   { key: "solves", label: "Puzzle solves" },
   { key: "submissions", label: "Puzzle submissions" },
   { key: "tagging", label: "Tagging" },
-  { key: "purchases", label: "Shop purchases" },
+  { key: "purchases", label: "Shop & openings" },
+  { key: "discord", label: "Discord" },
   { key: "game-analysis", label: "Game analysis" },
   { key: "bonuses", label: "Daily bonuses" },
   { key: "bets", label: "Tournament bets" },
@@ -75,6 +78,9 @@ const reasonCategory: Record<CoinTransactionReason, TransactionCategory> = {
   puzzle_created: "submissions",
   puzzle_tagging: "tagging",
   shop_redemption: "purchases",
+  discord_coin_return: "discord",
+  discord_activity: "discord",
+  discord_wallet_merge: "discord",
   daily_bonus: "bonuses",
   tournament_bet: "bets",
   tournament_bet_payout: "bets",
@@ -119,6 +125,8 @@ const metadataString = (transaction: CoinTransaction, key: string): string => {
 };
 
 const transactionDescription = (transaction: CoinTransaction) => {
+  const discordDescription = describeDiscordCoinTransaction(transaction);
+  if (discordDescription) return discordDescription;
   if (transaction.reason === "fine") {
     const category = metadataString(transaction, "category");
     const reason = metadataString(transaction, "reason");
@@ -160,7 +168,6 @@ const transactionDescription = (transaction: CoinTransaction) => {
   }
   if (transaction.reason === "shop_redemption") {
     const itemKey = metadataString(transaction, "itemKey");
-    if (itemKey === "discord_coins") return "Sent coins to Discord";
     const itemLabel = isShopTextureKey(itemKey)
       ? `the ${SHOP_TEXTURE_LABELS[itemKey]} texture`
       : (shopItemLabels[itemKey] ?? "a shop item");
@@ -189,7 +196,7 @@ const transactionDescription = (transaction: CoinTransaction) => {
 const readSavedFilters = (): TransactionCategory[] => {
   const saved = getBrowserStorageJson<unknown>("local", filterStorageKey, null);
   if (Array.isArray(saved)) {
-    const migrated = saved.includes("purchases") ? [...saved, "game-analysis"] : saved;
+    const migrated = saved.includes("purchases") ? [...saved, "game-analysis", "discord"] : saved;
     if (
       allTransactionCategories.every(
         (category) => category === "tagging" || category === "fines" || migrated.includes(category),
@@ -202,10 +209,15 @@ const readSavedFilters = (): TransactionCategory[] => {
   const categories =
     saved && typeof saved === "object" && "categories" in saved ? saved.categories : null;
   if (!Array.isArray(categories)) return allTransactionCategories;
+  const version = saved && typeof saved === "object" && "version" in saved ? saved.version : null;
   const migrated =
-    saved && typeof saved === "object" && "version" in saved && saved.version === 2
+    version === 3
       ? categories
-      : [...categories, "fines"];
+      : [
+          ...categories,
+          ...(version === 2 ? [] : ["fines"]),
+          ...(categories.includes("purchases") ? ["discord"] : []),
+        ];
   return allTransactionCategories.filter((category) => migrated.includes(category));
 };
 
@@ -237,7 +249,12 @@ export const CoinRankingsPage = () => {
     () => selectedReasonsFor(selectedCategories),
     [selectedCategories],
   );
-  const rankingsQuery = useQuery(coinRankingsQueryOptions());
+  const rankingsQuery = useQuery({
+    ...coinRankingsQueryOptions(),
+    enabled: view === "rankings",
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
   const displayName = usePlayerDisplayNames();
   const { changeSort, sortDirection, sortKey } = useTableSort<CoinRankingSortKey>({
     initialKey: "netWorth",
@@ -247,6 +264,7 @@ export const CoinRankingsPage = () => {
     ...coinTransactionsQueryOptions(selectedReasons, transactionPage, usernameFilter),
     enabled: view === "transactions" && selectedReasons.length > 0,
     placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
   });
   const rankings = useMemo(() => {
     const rows = (rankingsQuery.data ?? []).map((entry, index) => ({
@@ -270,17 +288,28 @@ export const CoinRankingsPage = () => {
   const transactionTotalPages = transactionsQuery.data?.totalPages ?? 1;
   const filteredTransactions = useMemo(
     () =>
-      transactions.filter((transaction) =>
-        selectedCategories.includes(reasonCategory[transaction.reason]),
+      transactions.filter(
+        (transaction) =>
+          selectedCategories.includes(reasonCategory[transaction.reason]) &&
+          (!usernameFilter || transaction.username === usernameFilter),
       ),
-    [selectedCategories, transactions],
+    [selectedCategories, transactions, usernameFilter],
   );
 
   useEffect(() => {
-    if (transactionsQuery.data && transactionPage > transactionTotalPages) {
+    if (
+      !transactionsQuery.isPlaceholderData &&
+      transactionsQuery.data &&
+      transactionPage > transactionTotalPages
+    ) {
       setTransactionPage(transactionTotalPages);
     }
-  }, [transactionPage, transactionTotalPages, transactionsQuery.data]);
+  }, [
+    transactionPage,
+    transactionTotalPages,
+    transactionsQuery.data,
+    transactionsQuery.isPlaceholderData,
+  ]);
 
   useEffect(() => {
     if (
@@ -305,7 +334,8 @@ export const CoinRankingsPage = () => {
     view,
   ]);
 
-  if (rankingsQuery.isPending && rankings.length === 0) return <RouteLoadingFallback />;
+  if (view === "rankings" && rankingsQuery.isPending && rankings.length === 0)
+    return <RouteLoadingFallback />;
 
   const rankingsError = rankingsQuery.error
     ? getErrorMessage(rankingsQuery.error, "Unable to load coin rankings.")
@@ -317,7 +347,7 @@ export const CoinRankingsPage = () => {
   const updateCategories = (categories: TransactionCategory[]) => {
     setTransactionPage(1);
     setSelectedCategories(categories);
-    setBrowserStorageJson("local", filterStorageKey, { version: 2, categories });
+    setBrowserStorageJson("local", filterStorageKey, { version: 3, categories });
   };
   const toggleCategory = (category: TransactionCategory, checked: boolean) =>
     updateCategories(
@@ -394,7 +424,7 @@ export const CoinRankingsPage = () => {
                             key === "realizedPnl"
                               ? pnlExplanation
                               : key === "netWorth"
-                                ? "Site balance, coins in bets, and Discord game coins."
+                                ? "Coin balance plus coins committed to open bets."
                                 : undefined
                           }
                         />
@@ -416,14 +446,7 @@ export const CoinRankingsPage = () => {
                           </Link>
                         </td>
                         <td className="coinAmount coinNetWorth" data-label="Net Worth">
-                          <span>
-                            {formatCoinBalance(entry.netWorth)}
-                            {entry.discordBalance > 0 && (
-                              <small className="coinDiscordBalance">
-                                {formatCoinBalance(entry.discordBalance)} Discord
-                              </small>
-                            )}
-                          </span>
+                          {formatCoinBalance(entry.netWorth)}
                         </td>
                         <td className="coinAmount" data-label="Balance">
                           {formatCoinBalance(entry.balance)}
@@ -501,10 +524,16 @@ export const CoinRankingsPage = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    updateCategories(selectedCategories.length <= 2 ? allTransactionCategories : [])
+                    updateCategories(
+                      selectedCategories.length < allTransactionCategories.length
+                        ? allTransactionCategories
+                        : [],
+                    )
                   }
                 >
-                  {selectedCategories.length <= 2 ? "Select all" : "Clear all"}
+                  {selectedCategories.length < allTransactionCategories.length
+                    ? "Select all"
+                    : "Clear all"}
                 </button>
               </div>
             </fieldset>
