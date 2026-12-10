@@ -5,7 +5,10 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { isShopTextureKey, SHOP_TEXTURE_LABELS } from "../../../shared/domain/coins";
-import { describeDiscordCoinTransaction } from "../../../shared/domain/discordCoinTransactions";
+import {
+  describeDiscordCoinTransaction,
+  isDiscordShopTransfer,
+} from "../../../shared/domain/discordCoinTransactions";
 import { DataTable } from "../../components/DataTable/DataTable";
 import { SortableTableHeader } from "../../components/DataTable/SortableTableHeader";
 import { InlineState } from "../../components/InlineState/InlineState";
@@ -100,8 +103,15 @@ const reasonCategory: Record<CoinTransactionReason, TransactionCategory> = {
 
 const selectedReasonsFor = (categories: TransactionCategory[]) =>
   (Object.entries(reasonCategory) as [CoinTransactionReason, TransactionCategory][])
-    .filter(([, category]) => categories.includes(category))
+    .filter(
+      ([reason, category]) =>
+        categories.includes(category) ||
+        (reason === "shop_redemption" && categories.includes("discord")),
+    )
     .map(([reason]) => reason);
+
+const transactionCategory = (transaction: CoinTransaction): TransactionCategory =>
+  isDiscordShopTransfer(transaction) ? "discord" : reasonCategory[transaction.reason];
 
 const shopItemLabels: Record<string, string> = {
   theme_red_charcoal: "the Red Charcoal theme",
@@ -249,6 +259,10 @@ export const CoinRankingsPage = () => {
     () => selectedReasonsFor(selectedCategories),
     [selectedCategories],
   );
+  const includeDiscord = selectedCategories.includes("discord");
+  const includeShop = selectedCategories.includes("purchases");
+  const shopRedemptionScope =
+    includeDiscord === includeShop ? undefined : includeDiscord ? "discord" : "shop";
   const rankingsQuery = useQuery({
     ...coinRankingsQueryOptions(),
     enabled: view === "rankings",
@@ -261,7 +275,12 @@ export const CoinRankingsPage = () => {
     getDefaultDirection: (key) => (key === "rank" || key === "username" ? "asc" : "desc"),
   });
   const transactionsQuery = useQuery({
-    ...coinTransactionsQueryOptions(selectedReasons, transactionPage, usernameFilter),
+    ...coinTransactionsQueryOptions(
+      selectedReasons,
+      transactionPage,
+      usernameFilter,
+      shopRedemptionScope,
+    ),
     enabled: view === "transactions" && selectedReasons.length > 0,
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
@@ -290,7 +309,7 @@ export const CoinRankingsPage = () => {
     () =>
       transactions.filter(
         (transaction) =>
-          selectedCategories.includes(reasonCategory[transaction.reason]) &&
+          selectedCategories.includes(transactionCategory(transaction)) &&
           (!usernameFilter || transaction.username === usernameFilter),
       ),
     [selectedCategories, transactions, usernameFilter],
@@ -321,7 +340,12 @@ export const CoinRankingsPage = () => {
     )
       return;
     void queryClient.prefetchQuery(
-      coinTransactionsQueryOptions(selectedReasons, transactionPage + 1, usernameFilter),
+      coinTransactionsQueryOptions(
+        selectedReasons,
+        transactionPage + 1,
+        usernameFilter,
+        shopRedemptionScope,
+      ),
     );
   }, [
     queryClient,
@@ -330,6 +354,7 @@ export const CoinRankingsPage = () => {
     transactionTotalPages,
     transactionsQuery.data,
     transactionsQuery.isPlaceholderData,
+    shopRedemptionScope,
     usernameFilter,
     view,
   ]);

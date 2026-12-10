@@ -14,6 +14,7 @@ import {
   SHOP_THEME_ITEMS,
   SHOP_THEME_KEYS,
 } from "../../../shared/domain/coins";
+import { DISCORD_SHOP_TRANSFER_ITEM } from "../../../shared/domain/discordCoinTransactions";
 import {
   isUnsettledPredictionMarket,
   type PredictionTraderMarket,
@@ -83,6 +84,7 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("transactions"),
     page: z.number().int().positive().max(10_000).optional().default(1),
     username: coinUsernameSchema.optional(),
+    shopRedemptionScope: z.enum(["shop", "discord"]).optional(),
     reasons: z
       .array(coinTransactionReasonSchema)
       .min(1)
@@ -238,6 +240,15 @@ export const coinsRoute = async (event: FunctionEvent) => {
       .select("id,username,amount,reason,metadata,created_at", { count: "exact" });
     // This feed is public; private moderation debits are not public transaction reasons.
     query = query.in("reason", input.reasons ?? [...COIN_TRANSACTION_REASONS]);
+    if (input.shopRedemptionScope) {
+      // Transfers used the shop ledger reason before Discord shared the site wallet.
+      const item = "metadata->>itemKey";
+      const condition =
+        input.shopRedemptionScope === "discord"
+          ? `${item}.eq.${DISCORD_SHOP_TRANSFER_ITEM}`
+          : `${item}.is.null,${item}.neq.${DISCORD_SHOP_TRANSFER_ITEM}`;
+      query = query.or(`reason.neq.shop_redemption,${condition}`);
+    }
     if (input.username) query = query.eq("username", input.username.toLowerCase());
     const { data, error, count } = await query
       .order("created_at", { ascending: false })

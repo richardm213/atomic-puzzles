@@ -428,6 +428,40 @@ describe("coins function", () => {
     });
   });
 
+  it.each([
+    ["discord", "reason.neq.shop_redemption,metadata->>itemKey.eq.discord_coins"],
+    [
+      "shop",
+      "reason.neq.shop_redemption,metadata->>itemKey.is.null,metadata->>itemKey.neq.discord_coins",
+    ],
+  ])(
+    "filters legacy Discord transfers out of the opposite category before paginating (%s)",
+    async (scope, filter) => {
+      const query = {
+        in: vi.fn().mockReturnThis(),
+        or: vi.fn().mockReturnThis(),
+        order: vi.fn().mockReturnThis(),
+        range: vi.fn().mockResolvedValue({ data: [], count: 0, error: null }),
+      };
+      mocks.createClient.mockReturnValue({ from: () => ({ select: () => query }) });
+      const response = await handler({
+        httpMethod: "POST",
+        headers: {},
+        body: JSON.stringify({
+          action: "transactions",
+          reasons: ["shop_redemption"],
+          shopRedemptionScope: scope,
+          page: 2,
+        }),
+      });
+      expect(response.statusCode).toBe(200);
+      expect(query.or).toHaveBeenCalledWith(filter);
+      expect(query.or.mock.invocationCallOrder[0]).toBeLessThan(
+        query.range.mock.invocationCallOrder[0],
+      );
+    },
+  );
+
   it("takes the gift sender from the signed session", async () => {
     const rpc = vi.fn(async () => ({
       data: { balance: 90, dailyClaimAvailable: true, transferId: 7 },

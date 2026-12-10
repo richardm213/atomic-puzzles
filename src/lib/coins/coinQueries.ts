@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
-import type { ShopThemeKey } from "../../../shared/domain/coins";
+import type { CoinShopRedemptionScope, ShopThemeKey } from "../../../shared/domain/coins";
 import {
   getBrowserStorageJson,
   removeBrowserStorageItem,
@@ -18,8 +18,12 @@ import {
 
 export const coinQueryKeys = {
   rankings: ["coins", "rankings"] as const,
-  transactions: (reasons: string[], page: number, username: string) =>
-    ["coins", "transactions", username, page, ...reasons] as const,
+  transactions: (
+    reasons: string[],
+    page: number,
+    username: string,
+    shopRedemptionScope?: CoinShopRedemptionScope,
+  ) => ["coins", "transactions", username, page, shopRedemptionScope, ...reasons] as const,
   summary: (username: string) => ["coins", "summary", username] as const,
   redemptionHistory: (username: string) => ["coins", "redemption-history", username] as const,
   themeAccess: (username: string, itemKey: ShopThemeKey) =>
@@ -80,10 +84,11 @@ export const coinTransactionsQueryOptions = (
   reasons: Parameters<typeof fetchCoinTransactions>[0],
   page: number,
   username: string,
+  shopRedemptionScope?: CoinShopRedemptionScope,
 ) =>
   queryOptions({
-    queryKey: coinQueryKeys.transactions(reasons ?? [], page, username),
-    queryFn: () => fetchCoinTransactions(reasons, page, username),
+    queryKey: coinQueryKeys.transactions(reasons ?? [], page, username, shopRedemptionScope),
+    queryFn: () => fetchCoinTransactions(reasons, page, username, shopRedemptionScope),
     staleTime: 30_000,
   });
 

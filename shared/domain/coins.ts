@@ -104,3 +104,4 @@ export const COIN_TRANSACTION_REASONS = [
 ] as const;
 
 export type CoinTransactionReason = (typeof COIN_TRANSACTION_REASONS)[number];
+export type CoinShopRedemptionScope = "shop" | "discord";

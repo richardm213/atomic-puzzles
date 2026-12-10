@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { altCheckRequestSchema } from "../../../shared/domain/altCheck";
 import {
   COIN_TRANSACTION_REASONS,
+  type CoinShopRedemptionScope,
   type CoinTransactionReason,
   SHOP_ITEM_KEYS,
   SHOP_REDEMPTION_STATUSES,
@@ -178,6 +179,7 @@ export const fetchCoinTransactions = async (
   reasons?: CoinTransactionReason[],
   page = 1,
   username = "",
+  shopRedemptionScope?: CoinShopRedemptionScope,
 ): Promise<CoinTransactionPage> => {
   const response = await postApi(
     "/api/coins",
@@ -186,6 +188,7 @@ export const fetchCoinTransactions = async (
       page,
       ...(reasons?.length ? { reasons } : {}),
       ...(username ? { username } : {}),
+      ...(shopRedemptionScope ? { shopRedemptionScope } : {}),
     },
     {
       schema: coinTransactionsSchema,

@@ -4,6 +4,14 @@ type DiscordCoinTransaction = {
   metadata: Record<string, unknown> | null;
 };
 
+export const DISCORD_SHOP_TRANSFER_ITEM = "discord_coins";
+
+export const isDiscordShopTransfer = ({
+  reason,
+  metadata,
+}: Pick<DiscordCoinTransaction, "reason" | "metadata">) =>
+  reason === "shop_redemption" && metadata?.itemKey === DISCORD_SHOP_TRANSFER_ITEM;
+
 const gameNames: Record<string, string> = {
   betflip: "Coin flip",
   betdraw: "Card draw",
@@ -21,7 +29,7 @@ export function describeDiscordCoinTransaction({
 }: DiscordCoinTransaction): string | undefined {
   if (reason === "discord_wallet_merge") return "Merged Discord wallet and bank";
   if (reason === "discord_coin_return") return "Returned coins from Discord";
-  if (reason === "shop_redemption" && metadata?.itemKey === "discord_coins") {
+  if (isDiscordShopTransfer({ reason, metadata })) {
     return "Sent coins to Discord";
   }
   if (reason !== "discord_activity") return undefined;
