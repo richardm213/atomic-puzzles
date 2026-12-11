@@ -19,7 +19,7 @@ describe("getVisibleProfileRatingModes", () => {
   it("uses the highest-volume remaining optional pool for the fourth row", () => {
     expect(
       getVisibleProfileRatingModes(
-        ratings({ blitz: 100, bullet: 190, hyperbullet: 80, rapid: 20, atomic960: 50 }),
+        ratings({ blitz: 100, bullet: 190, hyperbullet: 80, rapid: 30, atomic960: 50 }),
       ),
     ).toEqual(["blitz", "bullet", "rapid", "atomic960"]);
   });
@@ -27,7 +27,7 @@ describe("getVisibleProfileRatingModes", () => {
   it("automatically shows Hyper when it has the most clock-weighted play", () => {
     expect(
       getVisibleProfileRatingModes(
-        ratings({ blitz: 100, bullet: 200, hyperbullet: 1200, rapid: 15, atomic960: 2 }),
+        ratings({ blitz: 100, bullet: 200, hyperbullet: 1200, rapid: 25, atomic960: 2 }),
       ),
     ).toEqual(["blitz", "bullet", "hyperbullet", "rapid"]);
   });
@@ -38,7 +38,7 @@ describe("getVisibleProfileRatingModes", () => {
     ["blitz", 12],
     ["wolfrandom", 12],
     ["atomic960", 12],
-    ["rapid", 40],
+    ["rapid", 24],
   ] as const)("requires %s activity times %i for Ultra to qualify automatically", (mode, ratio) => {
     const opponentGames = 400;
     const threshold = opponentGames * ratio;
@@ -57,7 +57,7 @@ describe("getVisibleProfileRatingModes", () => {
           blitz: 200,
           bullet: 195,
           hyperbullet: 20,
-          rapid: 15,
+          rapid: 25,
           wolfrandom: 100,
           atomic960: 60,
         }),
@@ -85,7 +85,7 @@ describe("getVisibleProfileRatingModes", () => {
       getVisibleProfileRatingModes(
         ratings({ blitz: 40, bullet: 100, rapid: 14, wolfrandom: 2, hyperbullet: 250 }),
       ),
-    ).toEqual(["rapid", "hyperbullet", "blitz"]);
+    ).toEqual(["hyperbullet", "blitz", "bullet"]);
   });
 
   it("fills the third slot with the strongest remaining mode, including Hyper", () => {
@@ -95,19 +95,19 @@ describe("getVisibleProfileRatingModes", () => {
       ),
     ).toEqual(["blitz", "bullet", "hyperbullet"]);
     expect(
-      getVisibleProfileRatingModes(ratings({ blitz: 100, bullet: 200, rapid: 14, wolfrandom: 40 })),
+      getVisibleProfileRatingModes(ratings({ blitz: 100, bullet: 200, rapid: 24, wolfrandom: 40 })),
     ).toEqual(["blitz", "bullet", "rapid"]);
     expect(getVisibleProfileRatingModes(ratings({ rapid: 1 }))).toEqual(["rapid"]);
   });
 
   it("requires the normal minimum for a fourth slot", () => {
     const coreGames = { blitz: 100, bullet: 200, wolfrandom: 60, hyperbullet: 299 };
-    expect(getVisibleProfileRatingModes(ratings({ ...coreGames, rapid: 14 }))).toEqual([
+    expect(getVisibleProfileRatingModes(ratings({ ...coreGames, rapid: 24 }))).toEqual([
       "blitz",
       "bullet",
       "wolfrandom",
     ]);
-    expect(getVisibleProfileRatingModes(ratings({ ...coreGames, rapid: 15 }))).toEqual([
+    expect(getVisibleProfileRatingModes(ratings({ ...coreGames, rapid: 25 }))).toEqual([
       "blitz",
       "bullet",
       "wolfrandom",
@@ -122,6 +122,21 @@ describe("getVisibleProfileRatingModes", () => {
         ["ultrabullet", "wolfrandom", "bullet", "atomic960"],
       ),
     ).toEqual(["ultrabullet", "blitz", "bullet", "atomic960"]);
+  });
+
+  it("pins played modes below the automatic minimum, including Ultra in the fourth slot", () => {
+    const preferences = ["blitz", "hyperbullet", "wolfrandom", "ultrabullet"] as const;
+    expect(
+      getVisibleProfileRatingModes(
+        ratings({ blitz: 100, hyperbullet: 1, wolfrandom: 1, ultrabullet: 1 }),
+        [...preferences],
+      ),
+    ).toEqual(preferences);
+    expect(
+      getVisibleProfileRatingModes(ratings({ blitz: 100, hyperbullet: 1, wolfrandom: 1 }), [
+        ...preferences,
+      ]),
+    ).toEqual(["blitz", "hyperbullet", "wolfrandom"]);
   });
 
   it("keeps slot choices unique", () => {

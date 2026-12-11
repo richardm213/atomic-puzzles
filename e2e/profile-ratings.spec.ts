@@ -9,8 +9,8 @@ test("profile ratings keep explicit slots through reload", async ({ page }) => {
       json: Object.entries({
         blitz: 100,
         bullet: 300,
-        ultrabullet: 800,
-        rapid: 20,
+        ultrabullet: 1,
+        rapid: 25,
         wolfrandom: 70,
       }).map(([tc, games]) => ({ username, tc, games, rating: 2100, rd: 40, peak: 2200 })),
     });

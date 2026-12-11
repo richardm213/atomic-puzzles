@@ -80,14 +80,14 @@ export const getVisibleProfileRatingModes = (
     ...remaining.filter((mode) => mode !== fourthMode),
   ];
 
-  // Reserve valid manual choices before assigning automatic slots.
+  // Manual slots only require a played game. Reserve them before assigning automatic slots.
   const assignedModes = new Set<Mode>();
   const pinnedModes = slotPreferences.map((mode, slotIndex) => {
     if (
       mode === automaticProfileRatingSlot ||
       assignedModes.has(mode) ||
       !getProfileRatingSlotOptions(slotIndex).includes(mode) ||
-      !meetsMinimum(mode)
+      ratings[mode].gamesPlayed <= 0
     )
       return undefined;
     assignedModes.add(mode);

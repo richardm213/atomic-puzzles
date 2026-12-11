@@ -14,7 +14,7 @@ export const profileRatingClockSeconds: Record<Mode, number> = {
   hyperbullet: 30,
   bullet: 60,
   blitz: 180,
-  rapid: 600,
+  rapid: 360,
   wolfrandom: 180,
   atomic960: 180,
 };
