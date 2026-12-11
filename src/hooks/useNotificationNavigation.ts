@@ -31,7 +31,9 @@ export const useNotificationNavigation = () => {
         return;
       }
       if (notification.notification_type === "shop_redemption") {
-        void navigate({ to: "/shop" });
+        void navigate({
+          to: notification.shop_item_key === "alt_check" ? "/admin/shop-redemptions" : "/shop",
+        });
         return;
       }
       if (notification.notification_type === "coin_policy_update") {

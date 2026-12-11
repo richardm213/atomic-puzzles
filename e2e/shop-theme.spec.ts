@@ -1,5 +1,53 @@
 import { expect, test } from "./fixtures";
 
+test("alt-check notifications open the pending request in Shop redemptions", async ({ page }) => {
+  const redemption = {
+    id: 24,
+    username: "e2e-player",
+    item_key: "alt_check",
+    cost: 4,
+    status: "pending",
+    created_at: "2026-12-11T12:00:00Z",
+    fulfilled_at: null,
+    fulfilled_by: null,
+    request_details: { kind: "alts", accounts: ["first-player", "second-player"] },
+  };
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username: "seaside_tiramisu" } } }),
+  );
+  await page.route("**/api/notifications", (route) => {
+    const { action } = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        unreadCount: action === "markRead" ? 0 : 1,
+        notifications: [
+          {
+            id: 1,
+            recipient_username: "seaside_tiramisu",
+            actor_username: redemption.username,
+            notification_type: "shop_redemption",
+            shop_item_key: redemption.item_key,
+            redemption_id: redemption.id,
+            created_at: redemption.created_at,
+            read_at: action === "markRead" ? redemption.created_at : null,
+          },
+        ],
+      },
+    });
+  });
+  await page.route("**/api/coins", (route) =>
+    route.request().postDataJSON().action === "listRedemptions"
+      ? route.fulfill({ json: { redemptions: [redemption] } })
+      : route.fallback(),
+  );
+  await page.goto("/notifications");
+  await page.getByRole("button", { name: /e2e-player requested an alt check/ }).click();
+  await expect(page).toHaveURL(/\/admin\/shop-redemptions$/);
+  await expect(page.getByRole("listitem").filter({ hasText: "Alt check" })).toContainText(
+    "first-player, second-player",
+  );
+});
+
 test("hidden textures are selectable only for the complimentary account", async ({ page }) => {
   let username = "sichuan_liangfen";
   await page.addInitScript(() => {

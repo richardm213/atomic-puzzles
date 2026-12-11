@@ -1,5 +1,8 @@
 begin;
 
+alter table public.shop_redemptions
+  add column if not exists request_details jsonb not null default '{}'::jsonb;
+
 -- Keep the existing shop rules and allow the correctly priced alt-check batches.
 do $$
 declare
@@ -99,5 +102,7 @@ $$;
 
 revoke all on function public.request_alt_check(text, uuid, text, text[], text, text) from public, anon, authenticated;
 grant execute on function public.request_alt_check(text, uuid, text, text[], text, text) to service_role;
+
+notify pgrst, 'reload schema';
 
 commit;
