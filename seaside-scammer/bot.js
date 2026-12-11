@@ -1,23 +1,25 @@
-import { Client, Events, GatewayIntentBits } from "discord.js";
-import { mkdirSync, readFileSync } from "node:fs";
+import { ChannelType, Client, Events, GatewayIntentBits, Partials } from "discord.js";
+import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { commandAdvice, suggestCommand } from "./command-advice.js";
-import { openAccountLinks } from "./accounts.js";
+import { commandAdvice, suggestCommand } from "./modules/help/command-advice.js";
+import { openAccountLinks } from "./modules/economy/accounts.js";
 import {
   aliases,
   handleCommand,
-  isImmediateGroupCommand,
+  isImmediateGameCommand,
   knownCommands,
-  raffleAnnouncement,
-  reply,
+  preservesCase,
 } from "./commands.js";
-import { sharedWalletApi } from "./discord-coin-sync.js";
-import { publishGroupTable } from "./group-publish.js";
+import { reply } from "./command-utils.js";
+import { sharedWalletApi } from "./modules/economy/discord-coin-sync.js";
 import { openGames } from "./games.js";
-import { eloWarningDue, publishEloResults, publishEloWarning } from "./guess-the-elo.js";
-import { bareMoveGuess, isTheoryStart, publishDueTheoryRound } from "./quiz-commands.js";
-import { SharedWalletPendingError } from "./shared-wallet.js";
+import { createPollTask } from "./poll-task.js";
+import { createChessRuntime } from "./modules/chess/runtime.js";
+import { createGamblingRuntime } from "./modules/gambling/runtime.js";
+import { createRaffleRuntime } from "./modules/raffles/runtime.js";
+import { bareMoveGuess, isTheoryStart } from "./modules/chess/quiz-commands.js";
+import { SharedWalletPendingError } from "./modules/economy/shared-wallet.js";
 
 const token = process.env.DISCORD_BOT_TOKEN?.trim();
 const guildIds = new Set(
@@ -37,174 +39,54 @@ const accountGuildId =
 const dataDir = new URL("./data/", import.meta.url);
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 const links = openAccountLinks(fileURLToPath(new URL("accounts.sqlite", dataDir)));
-const legacyHistory = process.env.DISCORD_LEGACY_DEPOSIT_TIMES_FILE;
 const games = openGames(fileURLToPath(new URL("games.sqlite", dataDir)), {
-  legacyDepositTimes: legacyHistory ? JSON.parse(readFileSync(legacyHistory, "utf8")) : undefined,
   sharedWallet: { links, ...sharedWalletApi },
 });
-const configuredOperator = process.env.DISCORD_COIN_OPERATOR_ID?.trim();
-const coinOperatorId = /^\d{17,20}$/.test(configuredOperator ?? "")
-  ? configuredOperator
-  : undefined;
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.DirectMessages,
     GatewayIntentBits.MessageContent,
   ],
+  partials: [Partials.Channel],
 });
 const lastCommand = new Map();
 const cooldown = 600;
 let readyForCommands = false;
-let expiryTimer;
-let expiryWork;
-let raffleTimer;
-let raffleWork;
-const raffleRetryAt = new Map();
+let stopped = false;
 
-function pollRaffles() {
-  if (raffleWork) return;
-  raffleWork = (async () => {
-    await games.raffles.settleDue();
-    for (const raffle of games.raffles.unannounced()) {
-      if (stopped) break;
-      if ((raffleRetryAt.get(raffle.id) ?? 0) > Date.now()) continue;
-      try {
-        const channel = await client.channels.fetch(raffle.channel_id);
-        if (!channel?.isSendable() || !guildIds.has(channel.guildId)) {
-          throw new Error("Raffle channel is unavailable.");
-        }
-        await channel.send({
-          content: raffleAnnouncement(raffle),
-          allowedMentions: { parse: [], users: raffle.winner_id ? [raffle.winner_id] : [] },
-          nonce: `r${raffle.id}`,
-          enforceNonce: true,
-        });
-        await games.raffles.markAnnounced(raffle.id);
-        raffleRetryAt.delete(raffle.id);
-      } catch (error) {
-        raffleRetryAt.set(raffle.id, Date.now() + 30_000);
-        console.error("Could not announce a raffle:", error.message);
-      }
-    }
-  })()
-    .catch((error) => {
-      console.error("Could not settle raffles:", error.message);
-    })
-    .finally(() => {
-      raffleWork = undefined;
-    });
+async function getChannel(id, allowDm = false) {
+  const channel = await client.channels.fetch(id);
+  if (
+    channel?.isSendable() &&
+    (guildIds.has(channel.guildId) || (allowDm && channel.type === ChannelType.DM))
+  ) {
+    return channel;
+  }
 }
-
-let groupTimer;
-let groupWork;
-let groupUpdateQueued = false;
-
-function requestGroupUpdate() {
-  if (groupWork) groupUpdateQueued = true;
-  else pollGroupTables();
-}
-const groupRetryAt = new Map();
-
-function pollGroupTables() {
-  if (groupWork) return;
-  groupWork = (async () => {
-    for (const table of games.groups.pending()) {
-      if (stopped) break;
-      if ((groupRetryAt.get(table.id) ?? 0) > Date.now()) continue;
-      try {
-        const channel = await client.channels.fetch(table.channel_id);
-        if (!channel?.isSendable() || !guildIds.has(channel.guildId)) {
-          throw new Error("Group game channel is unavailable.");
-        }
-        await publishGroupTable(channel, table, games);
-        groupRetryAt.delete(table.id);
-      } catch (error) {
-        groupRetryAt.set(table.id, Date.now() + 5_000);
-        console.error("Could not update a group game:", error.message);
-      }
-    }
-  })()
-    .catch((error) => console.error("Could not read group games:", error.message))
-    .finally(() => {
-      groupWork = undefined;
-      if (!stopped && groupUpdateQueued) {
-        groupUpdateQueued = false;
-        pollGroupTables();
-      }
-    });
-}
-
-let eloWork;
-const eloRetryAt = new Map();
-let theoryWork;
-const theoryRetryAt = new Map();
-
-function pollTheoryRounds() {
-  if (theoryWork) return;
-  const now = Date.now();
-  theoryWork = (async () => {
-    for (const channelId of games.moveRounds.dueTheoryRounds(now)) {
-      if (stopped) break;
-      if ((theoryRetryAt.get(channelId) ?? 0) > now) continue;
-      try {
-        await publishDueTheoryRound(games.moveRounds, channelId, async (id) => {
-          const channel = await client.channels.fetch(id);
-          if (!channel?.isSendable() || !guildIds.has(channel.guildId)) {
-            throw new Error("Guess the Theory group channel is unavailable.");
-          }
-          return channel;
-        });
-        theoryRetryAt.delete(channelId);
-      } catch (error) {
-        const failedAt = Date.now();
-        const expiresAt = games.moveRounds.current(channelId)?.expiresAt;
-        theoryRetryAt.set(
-          channelId,
-          expiresAt > failedAt ? Math.min(expiresAt, failedAt + 2_000) : failedAt + 30_000,
-        );
-        console.error("Could not update Guess the Theory:", error.message);
-      }
-    }
-  })()
-    .catch((error) => console.error("Could not read Guess the Theory rounds:", error.message))
-    .finally(() => {
-      theoryWork = undefined;
-    });
-}
-
-function pollEloRounds() {
-  if (eloWork) return;
-  eloWork = (async () => {
+const chess = createChessRuntime(games, (id) => getChannel(id, true));
+const gambling = createGamblingRuntime(games, getChannel);
+const raffles = createRaffleRuntime(games.raffles, getChannel);
+const expiry = createPollTask(
+  async (isStopped) => {
     const now = Date.now();
-    const announcements = [
-      ...games.eloRounds.due(now).map((round) => [round, publishEloResults]),
-      ...games.eloRounds
-        .upcoming(now)
-        .filter((round) => eloWarningDue(round, now))
-        .map((round) => [round, publishEloWarning]),
-    ];
-    for (const [round, publish] of announcements) {
-      if (stopped) break;
-      if ((eloRetryAt.get(round.round_id) ?? 0) > Date.now()) continue;
-      try {
-        const channel = await client.channels.fetch(round.channel_id);
-        if (!channel?.isSendable() || !guildIds.has(channel.guildId)) {
-          throw new Error("Guess the Elo channel is unavailable.");
-        }
-        await publish(games.eloRounds, channel, round);
-        eloRetryAt.delete(round.round_id);
-      } catch (error) {
-        if (publish === publishEloResults) eloRetryAt.set(round.round_id, Date.now() + 30_000);
-        console.error("Could not update Guess the Elo:", error.message);
+    await games.recoverWallet();
+    if (isStopped()) return;
+    const settlements = await Promise.allSettled([games.expire(now), games.groups.advance(now)]);
+    for (const settlement of settlements) {
+      if (settlement.status === "rejected") {
+        console.error("Could not settle an expired game:", settlement.reason.message);
       }
     }
-  })()
-    .catch((error) => console.error("Could not read Guess the Elo rounds:", error.message))
-    .finally(() => {
-      eloWork = undefined;
-    });
-}
+    chess.poll();
+    for (const [id, sentAt] of lastCommand) {
+      if (now - sentAt > cooldown) lastCommand.delete(id);
+    }
+  },
+  "Could not settle expired games:",
+  1_000,
+);
 
 client.once(Events.ClientReady, async (readyClient) => {
   try {
@@ -212,27 +94,11 @@ client.once(Events.ClientReady, async (readyClient) => {
     if (!installed.length) throw new Error("The bot is not installed in any configured server.");
     await games.syncWalletLinks();
     await games.expire();
-    pollRaffles();
-    raffleTimer = setInterval(pollRaffles, 2_000);
-    pollGroupTables();
-    pollEloRounds();
-    pollTheoryRounds();
-    groupTimer = setInterval(pollGroupTables, 750);
-    expiryTimer = setInterval(() => {
-      if (expiryWork) return;
-      const now = Date.now();
-      expiryWork = (async () => {
-        await games.expire(now);
-        await games.groups.advance(now);
-        pollEloRounds();
-        pollTheoryRounds();
-        for (const [id, sentAt] of lastCommand) if (now - sentAt > cooldown) lastCommand.delete(id);
-      })()
-        .catch((error) => console.error("Could not settle expired games:", error.message))
-        .finally(() => {
-          expiryWork = undefined;
-        });
-    }, 1_000);
+    if (stopped) return;
+    raffles.start();
+    gambling.start();
+    chess.poll();
+    expiry.start();
     readyForCommands = true;
     console.log(
       `Seaside Scammer is online. Dot commands enabled in ${installed.length} configured server(s).`,
@@ -244,10 +110,20 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
 });
 
+client.on(Events.InteractionCreate, async (interaction) => {
+  if (!readyForCommands || !guildIds.has(interaction.guildId)) return;
+  try {
+    if (interaction.customId?.startsWith("elo-wager:")) await chess.handleInteraction(interaction);
+    else await gambling.handleInteraction(interaction);
+  } catch (error) {
+    console.error("Game interaction failed:", error.message);
+  }
+});
+
 client.on(Events.MessageCreate, async (message) => {
   if (
     !readyForCommands ||
-    !guildIds.has(message.guildId) ||
+    !(message.channel.type === ChannelType.DM || guildIds.has(message.guildId)) ||
     message.author.bot ||
     message.webhookId
   )
@@ -265,13 +141,11 @@ client.on(Events.MessageCreate, async (message) => {
   const suggestion = recognized ? null : suggestCommand(raw, knownCommands, aliases);
   if (!recognized && !suggestion) return;
   const now = Date.now();
-  const commandArgs = ["give", "gift", "seize", "gtm", "gtt", "guess"].includes(command)
-    ? args
-    : args.map((value) => value.toLowerCase());
+  const commandArgs = preservesCase(command) ? args : args.map((value) => value.toLowerCase());
   if (
     now - (lastCommand.get(message.author.id) ?? 0) < cooldown &&
     !isTheoryStart(command, commandArgs) &&
-    !isImmediateGroupCommand(games, message, command, commandArgs)
+    !isImmediateGameCommand(games, message, command, commandArgs)
   )
     return;
   lastCommand.set(message.author.id, now);
@@ -285,9 +159,8 @@ client.on(Events.MessageCreate, async (message) => {
         games,
         links,
         accountGuildId,
-        coinOperatorId,
-        onGroupChange: requestGroupUpdate,
-        onEloStop: pollEloRounds,
+        onGroupChange: gambling.requestUpdate,
+        onEloStop: chess.onEloStop,
       },
       message,
       command,
@@ -312,16 +185,13 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
-let stopped = false;
 async function stop() {
   if (stopped) return;
   stopped = true;
   readyForCommands = false;
-  clearInterval(expiryTimer);
-  clearInterval(raffleTimer);
-  clearInterval(groupTimer);
+  const pending = [expiry.stop(), raffles.stop(), gambling.stop(), chess.stop()];
   await client.destroy();
-  await Promise.all([raffleWork, groupWork, eloWork, theoryWork, expiryWork]);
+  await Promise.all(pending);
   await games.close();
   links.close();
 }

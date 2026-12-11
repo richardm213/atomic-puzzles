@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { openAccountLinks, suggestAccounts } from "./accounts.js";
-import { showAliases } from "./alias-command.js";
+import { openAccountLinks, suggestAccounts } from "./modules/economy/accounts.js";
+import { showAliases } from "./modules/economy/alias-command.js";
 
 test("linking is one-to-one and requires unlinking before replacement", (t) => {
   const links = openAccountLinks(":memory:");

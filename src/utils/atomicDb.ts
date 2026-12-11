@@ -190,8 +190,7 @@ const evaluationFromValues = ({
   return UNKNOWN_EVALUATION;
 };
 
-export const atomicDbPositionUrl = (key: string): string =>
-  `https://belzedar.duckdns.org/atomicdb/explore/${encodeURIComponent(key)}/`;
+export { atomicDbPositionUrl } from "../../shared/domain/chess/atomicDbPositionUrl";
 
 export const parseAtomicDbResponse = (value: unknown): AtomicDbPosition => {
   if (!value || typeof value !== "object") {

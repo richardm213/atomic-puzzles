@@ -51,6 +51,7 @@ export function describeDiscordCoinTransaction({
     const [kind = "", action] = operation.split(".");
     if (kind === "raffle") {
       if (action === "create") return "Funded a Discord raffle";
+      if (action === "wager") return "Discord raffle entry";
       return "Discord raffle payout or refund";
     }
     if (Object.hasOwn(gameNames, kind)) {

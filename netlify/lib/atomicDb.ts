@@ -1,4 +1,4 @@
-const ATOMIC_DB_QUERY_URL = "https://belzedar.duckdns.org/atomicdb/api/query";
+import { atomicDbQueryUrl } from "../../shared/domain/chess/atomicDbPositionUrl";
 const ATOMIC_DB_PRINCIPAL_VARIATIONS_URL =
   "https://belzedar.duckdns.org/atomicdb/api/principal-variations";
 const ATOMIC_DB_REQUEST_URL = "https://belzedar.duckdns.org/atomicdb/api/request";
@@ -65,9 +65,10 @@ export const createAtomicDbQuery = (signal: AbortSignal) => {
     if (existing) return existing;
 
     const request = (async () => {
-      const url = new URL(ATOMIC_DB_QUERY_URL);
-      url.searchParams.set("fen", fen);
-      const response = await fetch(url, { headers: { Accept: "application/json" }, signal });
+      const response = await fetch(new URL(atomicDbQueryUrl(fen)), {
+        headers: { Accept: "application/json" },
+        signal,
+      });
       const body: unknown = await response.json().catch(() => null);
 
       if (response.status === 404) return null;

@@ -1,33 +1,48 @@
+import { addCoins, isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "./coin-limits.js";
 import { DatabaseSync } from "node:sqlite";
 
 import {
+  ALL_IN_CONFIRMATION_THRESHOLD,
+  baccaratWagerFits,
   blackjackEnd,
   blackjackPayout,
   blackjackTotal,
   blackjackMoves,
-  MAX_ALL_IN,
+  blackjackStake,
   dealHand,
+  isBaccaratBet,
   isSlotStyle,
+  coinEmotes,
+  coinStyles,
   pokerEnd,
   rouletteWheel,
   singleRound,
   splitBlackjackCards,
-} from "./casino-rules.js";
-import { createCoinBank } from "./coin-bank.js";
-import { createCoinReturns } from "./coin-returns.js";
-import { createCoinSeizures } from "./coin-seizures.js";
-import { createGroupGames } from "./group-games.js";
-import { createEloRounds } from "./elo-rounds.js";
-import { createMoveRounds } from "./move-rounds.js";
-import { createFishing } from "./fishing.js";
-import { createFreeDecks } from "./free-deck.js";
-import { createRaffles } from "./raffles.js";
-import { createSharedWallet } from "./shared-wallet.js";
+} from "./modules/gambling/casino-rules.js";
+import { upgradeCoinColumns } from "./modules/economy/coin-schema.js";
+import { createCoinBank } from "./modules/economy/coin-bank.js";
+import { createGroupGames } from "./modules/gambling/group-games.js";
+import { createEloRounds } from "./modules/chess/elo-rounds.js";
+import { createMoveRounds, moveRoundActive } from "./modules/chess/move-rounds.js";
+import { createFishing, createFishingSession } from "./modules/fishing/fishing.js";
+import { createFreeDecks } from "./modules/gambling/free-deck.js";
+import { createRaffles } from "./modules/raffles/raffles.js";
+import { createSharedWallet, SharedWalletPendingError } from "./modules/economy/shared-wallet.js";
 
 const BLACKJACK_TURN_MS = 30_000;
 const POKER_HAND_MS = 5 * 60_000;
 const TIMELY_COINS = 2;
 const TIMELY_COOLDOWN_MS = 2 * 60 * 60_000;
+
+function holdChannel(reservations, channel) {
+  if (!channel) return;
+  reservations.set(channel, (reservations.get(channel) ?? 0) + 1);
+  return () => {
+    const remaining = reservations.get(channel) - 1;
+    if (remaining) reservations.set(channel, remaining);
+    else reservations.delete(channel);
+  };
+}
 
 const simpleBets = {
   slots: (bet) => bet === undefined,
@@ -39,7 +54,7 @@ const simpleBets = {
     bet.every((item) => ["red", "black", "high", "low"].includes(item)) &&
     bet.filter((item) => item === "red" || item === "black").length <= 1 &&
     bet.filter((item) => item === "high" || item === "low").length <= 1,
-  baccarat: (bet) => ["player", "banker", "tie"].includes(bet),
+  baccarat: isBaccaratBet,
   roulette: (bet) =>
     rouletteWheel.includes(bet) ||
     ["red", "black", "odd", "even", "low", "high", "1st", "2nd", "3rd"].includes(bet),
@@ -47,8 +62,8 @@ const simpleBets = {
 
 const validateStake = (stake) => {
   if (stake === "all") return;
-  if (!Number.isSafeInteger(stake) || stake < 1) {
-    throw new RangeError("Enter a positive whole number of coins or use all.");
+  if (!isPositiveCoinAmount(stake)) {
+    throw new RangeError("Enter a positive amount with up to two decimal places or use all.");
   }
 };
 
@@ -74,6 +89,7 @@ function handView(hand, now, result = {}) {
             part?.stake ?? hand.stake,
             result.balance,
             !hand.splitHands,
+            hand.splitHands ? blackjackStake(hand.splitHands) : hand.stake,
           ),
         }
       : {}),
@@ -81,26 +97,43 @@ function handView(hand, now, result = {}) {
   };
 }
 
-export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
+export function openGames(path, { sharedWallet } = {}) {
   const db = new DatabaseSync(path);
+  db.exec("PRAGMA busy_timeout = 3000");
+  // Historical receipts stay in SQLite. A pre-cutover backup may still have reserved coins.
+  if (
+    db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'discord_coin_returns'").get() &&
+    db.prepare("SELECT 1 FROM discord_coin_returns WHERE status = 'pending' LIMIT 1").get()
+  ) {
+    db.close();
+    throw new Error("Resolve pending legacy Discord coin returns before starting the bot.");
+  }
+  upgradeCoinColumns(db);
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 3000;
 
     CREATE TABLE IF NOT EXISTS wallets (
       user_id TEXT PRIMARY KEY,
-      points INTEGER NOT NULL CHECK (points >= 0)
+      points ANY NOT NULL CHECK (points >= 0)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS discord_coin_deposits (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
-      amount INTEGER NOT NULL CHECK (amount > 0)
+      amount ANY NOT NULL CHECK (amount > 0)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS slot_preferences (
       user_id TEXT PRIMARY KEY,
       style TEXT NOT NULL CHECK (style IN ('classic', 'emotes', 'players'))
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS coin_face_preferences (
+      user_id TEXT NOT NULL,
+      side TEXT NOT NULL CHECK (side IN ('heads', 'tails')),
+      emote TEXT NOT NULL CHECK (emote IN (${coinEmotes.map((emote) => `'${emote}'`).join(", ")})),
+      PRIMARY KEY (user_id, side)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS bet_preferences (
@@ -118,7 +151,7 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       message_id TEXT PRIMARY KEY,
       sender_id TEXT NOT NULL,
       recipient_id TEXT NOT NULL,
-      amount INTEGER NOT NULL CHECK (amount > 0)
+      amount ANY NOT NULL CHECK (amount > 0)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS game_receipts (
@@ -159,6 +192,30 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
     `);
   }
 
+  const coinPreferenceSchema = `
+    CREATE TABLE IF NOT EXISTS coin_preferences (
+      user_id TEXT PRIMARY KEY,
+      style TEXT NOT NULL CHECK (style IN (${coinStyles.map((style) => `'${style}'`).join(", ")}))
+    ) STRICT;
+  `;
+  const coinSchema = db
+    .prepare("SELECT sql FROM sqlite_schema WHERE name = 'coin_preferences'")
+    .get();
+  if (!coinSchema) db.exec(coinPreferenceSchema);
+  else if (coinStyles.some((style) => !coinSchema.sql.includes(`'${style}'`))) {
+    const style = coinSchema.sql.includes("'letter'")
+      ? "style"
+      : "CASE WHEN style = 'modern' THEN 'letter' ELSE style END";
+    db.exec(`
+      BEGIN IMMEDIATE;
+      ALTER TABLE coin_preferences RENAME TO coin_preferences_old;
+      ${coinPreferenceSchema}
+      INSERT INTO coin_preferences SELECT user_id, ${style} FROM coin_preferences_old;
+      DROP TABLE coin_preferences_old;
+      COMMIT;
+    `);
+  }
+
   const getBalance = db.prepare("SELECT points FROM wallets WHERE user_id = ?");
   const setBalance = db.prepare(`
     INSERT INTO wallets (user_id, points) VALUES (?, ?)
@@ -170,6 +227,19 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
     ON CONFLICT (user_id) DO UPDATE SET style = excluded.style
   `);
   const slotStyle = (user) => findSlotStyle.get(user)?.style ?? "classic";
+  const findCoinStyle = db.prepare("SELECT style FROM coin_preferences WHERE user_id = ?");
+  const saveCoinStyle = db.prepare(`
+    INSERT INTO coin_preferences (user_id, style) VALUES (?, ?)
+    ON CONFLICT (user_id) DO UPDATE SET style = excluded.style
+  `);
+  const findCoinFaces = db.prepare("SELECT side, emote FROM coin_face_preferences WHERE user_id = ?");
+  const saveCoinFace = db.prepare(`
+    INSERT INTO coin_face_preferences (user_id, side, emote) VALUES (?, ?, ?)
+    ON CONFLICT (user_id, side) DO UPDATE SET emote = excluded.emote
+  `);
+  const clearCoinFace = db.prepare(
+    "DELETE FROM coin_face_preferences WHERE user_id = ? AND side = ?",
+  );
   const findBetMode = db.prepare("SELECT mode FROM bet_preferences WHERE user_id = ?");
   const saveBetMode = db.prepare(`
     INSERT INTO bet_preferences VALUES (?, ?)
@@ -211,20 +281,27 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
 
   // An action that expires a hand stores both the canonical expiry and a replay
   // receipt for that command. Only count the canonical settlement.
-  const readBetStats = db.prepare(`
+  const settledBets = `
     WITH settled AS (
-      SELECT json_extract(result, '$.stake') AS stake, json_extract(result, '$.change') AS change
+      SELECT json_extract(result, '$.kind') AS kind,
+             json_extract(result, '$.stake') AS stake,
+             json_extract(result, '$.change') AS change
       FROM game_receipts
-      WHERE user_id = ? AND json_type(result, '$.change') = 'integer'
+      WHERE (? IS NULL OR user_id = ?) AND json_type(result, '$.change') IN ('integer', 'real')
+        AND (? IS NOT NULL OR json_extract(result, '$.variant') IS NOT 'duel')
         AND (json_extract(result, '$.expired') IS NOT 1 OR event_id GLOB 'expiry:*')
         AND (? IS NULL OR json_extract(result, '$.kind') = ?)
     )
-    SELECT count(*) AS rounds, count(*) FILTER (WHERE change > 0) AS wins,
-           count(*) FILTER (WHERE change < 0) AS losses,
-           count(*) FILTER (WHERE change = 0) AS pushes,
-           coalesce(sum(stake), 0) AS wagered,
-           coalesce(sum(change), 0) AS net
-    FROM settled
+  `;
+  const betTotals = `count(*) AS rounds, round(coalesce(sum(stake), 0), 2) AS wagered,
+    round(coalesce(sum(change), 0), 2) AS net`;
+  const readBetStats = db.prepare(`${settledBets} SELECT ${betTotals} FROM settled`);
+  const readBetStatsReport = db.prepare(`
+    ${settledBets},
+    report_bets AS (SELECT * FROM settled WHERE ? IS NOT NULL OR kind <> 'poker')
+    SELECT NULL AS kind, ${betTotals} FROM report_bets
+    UNION ALL
+    SELECT kind, ${betTotals} FROM report_bets GROUP BY kind
   `);
   const lastTimely = db.prepare("SELECT message_id, claimed_at FROM timely_claims WHERE user_id=?");
   const saveTimely = db.prepare(`
@@ -276,17 +353,17 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
           ? JSON.parse(previous.result)
           : { error: "Invalid game request." };
       const result = operation();
-      return result.error ? result : remember(id, user, result);
+      return result.error || result.confirmation ? result : remember(id, user, result);
     });
   }
 
   function settle(user, hand, result) {
-    const next = balance(user) + result.payout;
+    const next = addCoins(balance(user), result.payout);
     saveBalance(user, next);
     clearHand.run(user);
     return handView(hand, null, {
       ...result,
-      change: result.payout - (result.stake ?? hand.stake),
+      change: addCoins(result.payout, -(result.stake ?? hand.stake)),
       balance: next,
     });
   }
@@ -300,8 +377,8 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       done: true,
       ...blackjackPayout(part.cards, hand.dealer, part.stake, false),
     }));
-    const stake = splitHands.reduce((sum, part) => sum + part.stake, 0);
-    const payout = splitHands.reduce((sum, part) => sum + part.payout, 0);
+    const stake = splitHands.reduce((sum, part) => addCoins(sum, part.stake), 0);
+    const payout = splitHands.reduce((sum, part) => addCoins(sum, part.payout), 0);
     return settle(user, hand, {
       outcome: "Split hands settled",
       splitHands,
@@ -327,65 +404,101 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
   }
 
   const saveBalance = (user, next) => {
+    if (!isCoinAmount(next))
+      throw new RangeError("Coin balance exceeds the supported range.");
     if (!wallet?.write(user, next)) setBalance.run(user, next);
   };
-  const spendEligible = (user, amount) =>
-    wallet?.isLinked(user) ? 0 : coinReturns.spend(user, amount);
-  const restoreEligible = (user, amount) => {
-    if (!wallet?.isLinked(user)) coinReturns.credit(user, amount);
-  };
   const spendWallet = (user, amount) => {
-    const eligible = spendEligible(user, amount);
-    saveBalance(user, balance(user) - amount);
-    return eligible;
+    const funds = balance(user);
+    if (!isPositiveCoinAmount(amount) || amount > funds) {
+      throw new RangeError(
+        "A wager must be a positive amount within your spendable balance.",
+      );
+    }
+    saveBalance(user, addCoins(funds, -amount));
   };
-  const bank = createCoinBank(db, transaction, balance, saveBalance, {
-    moveEligibility: (user, delta, funds) => coinReturns.moveBank(user, delta, funds),
-    spendEligible: (user, amount, funds) => coinReturns.spendBank(user, amount, funds),
-  });
-  const raffles = createRaffles(db, transaction, balance, saveBalance, {
-    spendWallet,
-    restoreEligible,
-  });
+  const bank = createCoinBank(db, transaction, balance, saveBalance);
+  const eloRounds = createEloRounds(db, transaction, { balance, setBalance: saveBalance });
+  const moveRounds = createMoveRounds(db);
+  const pendingQuizzes = new Map();
+  const pendingWagers = new Map();
+  const quizBusy = (channel) => {
+    if (pendingQuizzes.has(channel)) return true;
+    const elo = eloRounds.current(channel);
+    return Boolean(elo && !elo.announced && (elo.expires_at > Date.now() || (elo.wager && !elo.wager.settled)))
+      || moveRoundActive(moveRounds.current(channel));
+  };
+  const hasOtherGame = (channel) => Boolean(
+    soloInChannel.get(channel) || raffles.current(channel) || fishing.channelBusy(channel),
+  );
+  const nonQuizActive = (channel) => groups.channelBusy(channel) || hasOtherGame(channel);
+  const activeGame = (channel) => Boolean(channel && (nonQuizActive(channel) || quizBusy(channel)));
+  const nonQuizChannelBusy = (channel) => Boolean(
+    channel && (nonQuizActive(channel) || pendingWagers.has(channel) || wallet?.pendingInChannel(channel)),
+  );
+  const channelBusy = (channel) => Boolean(channel && (nonQuizChannelBusy(channel) || quizBusy(channel)));
+  const raffles = createRaffles(db, transaction, balance, saveBalance, activeGame);
   const groups = createGroupGames(db, {
     transaction,
     balance,
     saveBalance,
     spendWallet,
-    restoreEligible,
     remember,
     validateStake,
     validBet: (kind, bet) => simpleBets[kind]?.(bet),
-    hasSolo: (channel) => Boolean(soloInChannel.get(channel)),
-    maxAllIn: MAX_ALL_IN,
+    hasOtherGame: (channel) => hasOtherGame(channel) || quizBusy(channel),
+    hasPersonalHand: (user, now) => (getHand.get(user)?.expires_at ?? 0) > now,
     betMode,
   });
-  const channelBusy = (channel) =>
-    Boolean(channel && (soloInChannel.get(channel) || groups.channelBusy(channel)));
-  const coinReturns = createCoinReturns(
-    db,
-    transaction,
-    localBalance,
-    (user, next) => setBalance.run(user, next),
-    {
-      bank,
-      depositTimes: legacyDepositTimes,
-    },
+  const {
+    settle: settleCast,
+    progress: fishingProgress,
+    channelSpot: fishingSpot,
+    setChannelSpot: setFishingSpot,
+    collection: fishingCollection,
+    leaderboard: fishingLeaderboard,
+  } = createFishing(db, transaction, balance, saveBalance);
+  const fishing = createFishingSession((...args) =>
+    wallet ? wallet.run("fish", () => settleCast(...args), legacyGames) : settleCast(...args),
   );
   const games = {
     balance,
     bank,
-    coinReturns,
-    fish: createFishing(db, transaction, balance, saveBalance),
-    seizeCoins: createCoinSeizures(db, transaction, balance, spendWallet, bank),
+    fish(id, user, spot, now, onCast, channel) {
+      if (channelBusy(channel)) return { error: "There’s already a game in progress in this channel." };
+      return fishing.cast(id, user, spot, now, onCast, channel);
+    },
+    fishingProgress,
+    fishingSpot,
+    setFishingSpot,
+    fishingCollection,
+    fishingLeaderboard,
     groups,
     channelBusy,
-    eloRounds: createEloRounds(db, transaction, {
-      balance,
-      setBalance: saveBalance,
-    }),
-    moveRounds: createMoveRounds(db),
+    nonQuizChannelBusy,
+    holdQuizChannel: (channel) => holdChannel(pendingQuizzes, channel),
+    eloRounds,
+    moveRounds,
     slotStyle,
+    coinAppearance(user) {
+      return {
+        style: findCoinStyle.get(user)?.style ?? "classic",
+        ...Object.fromEntries(findCoinFaces.all(user).map(({ side, emote }) => [side, emote])),
+      };
+    },
+    setCoinFace(user, side, emote) {
+      if (side !== "heads" && side !== "tails") throw new RangeError("Choose heads or tails.");
+      if (emote === "default") {
+        clearCoinFace.run(user, side);
+      } else {
+        if (!coinEmotes.includes(emote)) throw new RangeError("Choose one of the four coin emotes.");
+        saveCoinFace.run(user, side, emote);
+      }
+    },
+    setCoinStyle(user, style) {
+      if (!coinStyles.includes(style)) throw new RangeError(`Choose one of: ${coinStyles.join(", ")}.`);
+      saveCoinStyle.run(user, style);
+    },
     betMode,
     setBetMode(user, mode) {
       if (mode !== "slow" && mode !== "fast") throw new RangeError("Choose slow or fast.");
@@ -395,7 +508,7 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       if (!isSlotStyle(style)) throw new RangeError("Choose classic, emotes, or players.");
       saveSlotStyle.run(user, style);
     },
-    totalCoins: (user) => localBalance(user) + bank.balance(user),
+    totalCoins: (user) => addCoins(localBalance(user), bank.balance(user)),
     claimTimely(id, user, claimedAt = Date.now()) {
       return transaction(() => {
         const previous = lastTimely.get(user);
@@ -405,8 +518,8 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
           if (claimedAt < nextAt) return { amount: 0, nextAt };
         }
 
-        const nextBalance = balance(user) + TIMELY_COINS;
-        if (!Number.isSafeInteger(nextBalance)) {
+        const nextBalance = addCoins(balance(user), TIMELY_COINS);
+        if (!isCoinAmount(nextBalance)) {
           return { error: "That balance would be too large." };
         }
         saveBalance(user, nextBalance);
@@ -415,8 +528,8 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       });
     },
     give(id, sender, recipient, amount) {
-      if (!Number.isSafeInteger(amount) || amount < 1 || sender === recipient) {
-        return { error: "Enter a positive whole number of coins and choose another member." };
+      if (!isPositiveCoinAmount(amount) || sender === recipient) {
+        return { error: "Enter a positive amount with up to two decimal places and choose another member." };
       }
       return transaction(() => {
         const receipt = findGift.get(id);
@@ -428,9 +541,9 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
             : { error: "That gift was already recorded with different details." };
         }
         const senderBalance = balance(sender);
-        const recipientBalance = balance(recipient) + amount;
+        const recipientBalance = addCoins(balance(recipient), amount);
         if (senderBalance < amount) return { error: "You don't have enough Discord coins." };
-        if (!Number.isSafeInteger(recipientBalance))
+        if (!isCoinAmount(recipientBalance))
           return { error: "That balance would be too large." };
         spendWallet(sender, amount);
         saveBalance(recipient, recipientBalance);
@@ -439,15 +552,16 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       });
     },
     raffles,
-    betStats: (user, game = null) => readBetStats.get(user, game, game),
+    betStats: (user, game = null) => readBetStats.get(user, user, user, game, game),
+    betStatsReport: (user = null) => readBetStatsReport.all(user, user, user, null, null, user),
     creditDiscordCoins({ id, discordId, amount }) {
+      if (!isPositiveCoinAmount(amount)) throw new RangeError("Invalid Discord coin deposit.");
       return transaction(() => {
         if (insertDeposit.run(id, discordId, amount).changes === 1) {
-          const next = localBalance(discordId) + amount;
-          if (!Number.isSafeInteger(next))
+          const next = addCoins(localBalance(discordId), amount);
+          if (!isCoinAmount(next))
             throw new RangeError("Discord coin balance is too large.");
           setBalance.run(discordId, next);
-          coinReturns.credit(discordId, amount);
           return;
         }
         const receipt = findDeposit.get(id);
@@ -461,9 +575,12 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       const receipt = readReceipt.get(id);
       return receipt?.user_id === user ? JSON.parse(receipt.result) : null;
     },
-    expire(now = Date.now()) {
-      if (!expiredHands.get(now)) return [];
-      return transaction(() => expiredHands.all(now).map(settleExpired));
+    expire(now = Date.now(), user) {
+      return transaction(() => {
+        if (!user) return expiredHands.all(now).map(settleExpired);
+        const hand = getHand.get(user);
+        return hand?.expires_at <= now ? [settleExpired(hand)] : [];
+      });
     },
     last(user) {
       const receipt = readLast.get(user);
@@ -497,18 +614,21 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
       if (!Object.hasOwn(simpleBets, kind) || !simpleBets[kind](bet))
         throw new RangeError("Invalid bet.");
       return once(id, user, () => {
-        if (channelBusy(channelId))
+        if (activeGame(channelId))
           return { error: "There’s already a game in progress in this channel." };
         const current = balance(user);
         const stake = requestedStake === "all" ? current : requestedStake;
-        if (stake < 1 || current < stake) return { error: "You don't have enough Discord coins." };
-        if (stake > MAX_ALL_IN) return { error: "This balance is too large to wager all at once." };
+        if (stake > maxWagerCoins) return { error: wagerLimitMessage };
+        if (stake <= 0 || current < stake) return { error: "You don't have enough Discord coins." };
+        if (kind === "baccarat" && !baccaratWagerFits(bet, stake, current))
+          return { error: "Choose a smaller Perfect Pair wager." };
+        if (requestedStake === "all" && stake > ALL_IN_CONFIRMATION_THRESHOLD)
+          return { confirmation: { stake } };
         const round = singleRound(kind, stake, bet, kind === "slots" ? slotStyle(user) : undefined);
         const result = kind === "roulette" ? { ...round, bet, channelId } : round;
-        const change = result.payout - stake;
-        const next = current + change;
-        if (!Number.isSafeInteger(next)) throw new RangeError("Discord coin balance is too large.");
-        spendEligible(user, stake);
+        const change = addCoins(result.payout, -stake);
+        const next = addCoins(current, change);
+        if (!isCoinAmount(next)) throw new RangeError("Discord coin balance is too large.");
         saveBalance(user, next);
         return { ...result, stake, change, balance: next };
       });
@@ -520,13 +640,16 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
         const current = getHand.get(user);
         if (current && current.expires_at <= now) settleExpired(current);
         else if (current)
-          return { error: "Finish your open hand first. Use .blackjack or .poker to show it." };
-        if (channelBusy(channelId))
+          return { error: "Finish your open hand first. Use .blackjack or .poker solo to show it." };
+        if (groups.personalBlackjack(user)) return { error: "Finish your open hand first." };
+        if (activeGame(channelId))
           return { error: "There’s already a game in progress in this channel." };
         const points = balance(user);
         const stake = requestedStake === "all" ? points : requestedStake;
-        if (stake < 1 || points < stake) return { error: "You don't have enough Discord coins." };
-        if (stake > MAX_ALL_IN) return { error: "This balance is too large to wager all at once." };
+        if (stake > maxWagerCoins) return { error: wagerLimitMessage };
+        if (stake <= 0 || points < stake) return { error: "You don't have enough Discord coins." };
+        if (requestedStake === "all" && stake > ALL_IN_CONFIRMATION_THRESHOLD)
+          return { confirmation: { stake } };
 
         const hand = { ...dealHand(kind, stake), channelId };
         spendWallet(user, stake);
@@ -537,7 +660,7 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
         return handView(hand, expiry, { balance: balance(user) });
       });
     },
-    act(id, user, kind, action, now = Date.now()) {
+    act(id, user, kind, action, now = Date.now(), channel) {
       if (kind === "blackjack" && !["hit", "stand", "double", "split"].includes(action))
         throw new RangeError("Invalid blackjack action.");
       if (
@@ -556,16 +679,23 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
           return { error: "You don't have an open hand. Use .last to see your last result." };
         const hand = JSON.parse(row.state);
         if (hand.kind !== kind) return { error: `Your open hand is ${hand.kind}.` };
+        if (channel !== undefined && hand.channelId && hand.channelId !== channel) {
+          return { error: "Play your hand in the channel where it was dealt." };
+        }
         if (row.expires_at <= now) return settleExpired(row);
 
         const part = hand.splitHands?.find((item) => !item.done);
         const points = balance(user);
         if (action === "split" || action === "double") {
+          const totalStake = hand.splitHands ? blackjackStake(hand.splitHands) : hand.stake;
+          if (addCoins(totalStake, part?.stake ?? hand.stake) > maxWagerCoins)
+            return { error: wagerLimitMessage };
           const moves = blackjackMoves(
             part?.cards ?? hand.player,
             part?.stake ?? hand.stake,
             points,
             !hand.splitHands,
+            totalStake,
           );
           if (!moves.includes(action)) {
             return {
@@ -583,7 +713,7 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
           } else {
             if (action === "double") {
               spendWallet(user, part.stake);
-              part.stake *= 2;
+              part.stake = payoutCoins(part.stake, 2);
             }
             if (action !== "stand") part.cards.push(hand.deck.pop());
             part.done = action !== "hit" || blackjackTotal(part.cards) >= 21;
@@ -596,7 +726,7 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
 
         if (action === "double") {
           spendWallet(user, hand.stake);
-          hand.stake *= 2;
+          hand.stake = payoutCoins(hand.stake, 2);
         }
 
         const result = kind === "blackjack" ? blackjackEnd(hand, action) : pokerEnd(hand, action);
@@ -606,7 +736,10 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
         return handView(hand, expiry, { balance: balance(user) });
       });
     },
-    close: () => db.close(),
+    async close() {
+      await fishing.idle();
+      db.close();
+    },
   };
 
   if (!sharedWallet) return games;
@@ -614,53 +747,118 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
   const legacyGames = {
     totalCoins: games.totalCoins,
     creditDiscordCoins: games.creditDiscordCoins,
-    coinReturns,
     takeBalance(user) {
       const walletCoins = localBalance(user);
       const bankCoins = bank.balance(user);
       if (walletCoins) setBalance.run(user, 0);
       if (bankCoins) bank.adjustBalance(user, -bankCoins);
-      coinReturns.clearEligibility(user);
       return walletCoins + bankCoins;
     },
   };
+  const openWagers = db.prepare(`
+    SELECT 1 FROM active_hands WHERE user_id = ?
+    UNION ALL
+    SELECT 1 FROM group_game_tables t, json_each(t.state, '$.seats') seat
+    WHERE t.closed_at IS NULL AND json_extract(seat.value, '$.user') = ?
+    UNION ALL
+    SELECT 1 FROM coin_raffles WHERE closed_at IS NULL AND creator_id = ?
+    UNION ALL
+    SELECT 1 FROM coin_raffle_entries e JOIN coin_raffles r ON r.id = e.raffle_id
+    WHERE r.closed_at IS NULL AND e.stake > 0 AND e.user_id = ?
+    UNION ALL
+    SELECT 1 FROM elo_rounds e, json_each(e.wager, '$.players') player
+    WHERE e.announced = 0 AND json_extract(e.wager, '$.settled') IS NOT 1 AND player.value = ?
+    LIMIT 1
+  `);
+  games.changeWalletLink = (user, work) =>
+    wallet.changeLink(() => {
+      if (openWagers.get(user, user, user, user, user)) {
+        throw new RangeError(
+          "Settle the member’s open bets and raffles before changing their wallet link.",
+        );
+      }
+      return work();
+    }, legacyGames);
 
-  function queueMethods(target, methods, operationName = (method) => method) {
+  function queueMethods(target, methods, operationName = (method) => method, channelFor = () => undefined) {
     for (const method of methods) {
       const original = target[method];
-      target[method] = (...args) =>
-        wallet.run(operationName(method, args), () => original(...args), legacyGames);
+      target[method] = (...args) => {
+        const channel = channelFor(method, args);
+        const release = holdChannel(pendingWagers, channel);
+        return wallet.run(operationName(method, args), () => original(...args), legacyGames, channel)
+          .finally(() => release?.());
+      };
     }
+  }
+  function queueDue(target, method, operation, dueIds) {
+    const settle = target[method];
+    target[method] = async (now = Date.now()) => {
+      let failure;
+      const results = [];
+      for (const id of dueIds(now)) {
+        try {
+          const result = await wallet.run(operation, () => settle(now, id), legacyGames);
+          if (result) results.push(...result);
+        } catch (error) {
+          if (error instanceof SharedWalletPendingError) throw error;
+          failure ??= error;
+        }
+      }
+      if (failure) throw failure;
+      return results;
+    };
   }
   // Queue all writes that can touch staged game records, including publish acknowledgements.
   queueMethods(
-    games,
-    ["fish", "seizeCoins", "claimTimely", "give", "expire", "stopHand", "play", "deal", "act"],
-    (method, args) => (["play", "deal", "act"].includes(method) ? `${args[2]}.${method}` : method),
+    games, ["claimTimely", "give", "stopHand", "play", "deal", "act"],
+    (method, args) => ["play", "deal", "act"].includes(method) ? `${args[2]}.${method}` : method,
+    (method, args) => ["play", "deal"].includes(method) ? args[5] : undefined,
   );
   queueMethods(groups, [
     "join",
+    "openCoinDuel",
+    "answerCoinDuel",
+    "openPoker",
+    "joinPoker",
+    "actPoker",
     "stop",
     "finishBaccaratReveal",
     "start",
     "act",
-    "advance",
     "markPublished",
-  ]);
+  ], (method) => method, (method, args) =>
+    ["join", "openPoker", "openCoinDuel", "answerCoinDuel"].includes(method) ? args[1] : undefined,
+  );
   queueMethods(
     raffles,
-    ["create", "join", "stop", "settleDue", "markAnnounced"],
+    ["create", "wager", "join", "stop", "markAnnounced"],
     (method) => `raffle.${method}`,
+    (method, args) => ["create", "wager"].includes(method) ? args[1] : undefined,
   );
+  queueDue(games, "expire", "expire", (now) => expiredHands.all(now).map(({ user_id }) => user_id));
+  queueDue(groups, "advance", "advance", groups.dueIds);
+  queueDue(raffles, "settleDue", "raffle.settleDue", raffles.dueIds);
   queueMethods(games.eloRounds, [
     "save",
+    "openWager",
+    "joinWager",
+    "beginWager",
+    "startWagerRound",
+    "cancelWager",
+    "failWager",
+    "settleWager",
     "finish",
     "cancel",
     "guess",
     "award",
     "markPublished",
     "markWarning",
-  ]);
+  ], (method) => `elo.${method}`, (method, args) =>
+    ["openWager", "joinWager", "beginWager", "startWagerRound", "cancelWager", "failWager"].includes(method)
+      ? args[0]
+      : undefined,
+  );
 
   const moveBank = bank.move;
   bank.move = (...args) =>
@@ -674,7 +872,9 @@ export function openGames(path, { legacyDepositTimes, sharedWallet } = {}) {
     );
   games.readWalletBalance = (user) => wallet.read(user, localBalance, legacyGames);
   games.syncWalletLinks = () => wallet.initialize(legacyGames);
+  games.recoverWallet = () => wallet.recoverPending();
   games.close = async () => {
+    await fishing.idle();
     await wallet.idle();
     db.close();
   };

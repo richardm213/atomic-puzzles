@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { aliases, handleCommand } from "./commands.js";
-import { getEloAnswer, sampleEloGames } from "./elo-archive.js";
-import { openingGameBatches, openingMatches, parseEloOpening } from "./elo-openings.js";
-import { buildEloReplay, positionAtPly } from "./elo-replay.js";
-import { findEloTournaments } from "./elo-tournaments.js";
-import { handleMoveCommand } from "./guess-the-move.js";
+import { getEloAnswer, sampleEloGames } from "./modules/chess/elo-archive.js";
+import { openingGameBatches, openingMatches, parseEloOpening } from "./modules/chess/elo-openings.js";
+import { buildEloReplay, positionAtPly } from "./modules/chess/elo-replay.js";
+import { findEloTournaments } from "./modules/chess/elo-tournaments.js";
+import { handleMoveCommand } from "./modules/chess/guess-the-move.js";
 import { openGames } from "./games.js";
-import { guessMove } from "./move-quiz-positions.js";
-import { bareMoveGuess, publishDueTheoryRound } from "./quiz-commands.js";
+import { guessMove } from "./modules/chess/move-quiz-positions.js";
+import { bareMoveGuess, publishDueTheoryRound } from "./modules/chess/quiz-commands.js";
 import {
   eloResultPages,
   handleEloCommand,
@@ -19,7 +19,7 @@ import {
   publishEloResults,
   publishEloWarning,
   scoreEloGuess,
-} from "./guess-the-elo.js";
+} from "./modules/chess/guess-the-elo.js";
 
 test("archived clock times drive the replay and guesses do not swap White and Black", async (t) => {
   const game = {
@@ -296,7 +296,7 @@ test("GTE sends each countdown warning at most once and only near its threshold"
   ]);
 });
 
-test("only the GTE starter or Seaside can end a round early", async (t) => {
+test("only the GTE starter can end a round early", async (t) => {
   const games = openGames(":memory:");
   t.after(games.close);
   const rounds = games.eloRounds;
@@ -315,7 +315,7 @@ test("only the GTE starter or Seaside can end a round early", async (t) => {
     );
 
   rounds.save("first", "round-1", answer, expires, "host");
-  assert.match(await stop("other", "first"), /Only the round starter or Seaside/);
+  assert.match(await stop("seaside-discord", "first"), /Only the round starter/);
   assert.equal(rounds.current("first").expires_at, expires);
   assert.equal(stopped, 0);
   await stop("host", "first");
@@ -323,16 +323,11 @@ test("only the GTE starter or Seaside can end a round early", async (t) => {
   assert.ok(rounds.guess("first", "other", { event: "late" }).error);
   assert.equal(rounds.due()[0].round_id, "round-1");
 
-  rounds.save("second", "round-2", answer, expires, "other");
-  await stop("seaside-discord", "second");
-  assert.equal(stopped, 2);
-  assert(rounds.due().some(({ round_id }) => round_id === "round-2"));
-
   rounds.save("legacy", "round-3", answer, expires);
   await stop("legacy-host", "legacy", {
     messages: { fetch: async () => ({ author: { id: "legacy-host" } }) },
   });
-  assert.equal(stopped, 3);
+  assert.equal(stopped, 2);
 });
 
 test("an exact 3+2 request uses the Blitz archive and rejects other game clocks", async () => {

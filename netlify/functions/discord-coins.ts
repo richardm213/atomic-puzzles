@@ -10,42 +10,32 @@ import { parseJsonBody } from "../platform/validation";
 const usernameSchema = z.string().regex(/^[a-z0-9_-]{1,50}$/);
 const discordIdSchema = z.string().regex(/^\d{17,20}$/);
 
+const coinAmountSchema = z
+  .number()
+  .refine(
+    (amount) =>
+      Number.isSafeInteger(Math.round(amount * 100)) && Math.round(amount * 100) / 100 === amount,
+    "Use coin amounts with up to two decimal places.",
+  );
+
 const inputSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("balances") }),
+  z.object({ action: z.literal("balances"), precision: z.literal(2).optional() }),
   z.object({
     action: z.literal("apply"),
     id: z.string().uuid(),
+    precision: z.literal(2).optional(),
     operation: z.string().regex(/^[a-zA-Z.]{1,40}$/),
     entries: z
       .array(
         z.object({
           username: usernameSchema,
           discordId: discordIdSchema,
-          expected: z.number().int().safe().nullable(),
-          delta: z.number().int().safe(),
+          expected: coinAmountSchema.nullable(),
+          delta: coinAmountSchema,
         }),
       )
       .min(1)
       .max(800),
-  }),
-  z.object({
-    action: z.literal("gift"),
-    id: z.string().regex(/^\d{17,20}$/),
-    operatorId: z.string().regex(/^\d{17,20}$/),
-    recipient: z.string().regex(/^[a-z0-9_-]{1,50}$/),
-    amount: z.number().int().min(1).max(100_000),
-    message: z.string().max(280).nullable(),
-  }),
-  z.object({
-    action: z.literal("return"),
-    id: z.string().regex(/^\d{17,20}$/),
-    username: z.string().regex(/^[a-z0-9_-]{1,50}$/),
-    discordId: z.string().regex(/^\d{17,20}$/),
-    operatorId: z
-      .string()
-      .regex(/^\d{17,20}$/)
-      .optional(),
-    amount: z.number().int().min(1).max(2_147_483_647),
   }),
   z.object({
     action: z.literal("sync"),
@@ -76,52 +66,34 @@ export const handler = defineFunction(
     }
     const db = createServerSupabase("Discord coins");
     if (input.action === "balances") {
-      const { data, error } = await db.rpc("discord_wallet_balances");
+      const { data, error } = await db.rpc(
+        "discord_wallet_balances",
+        input.precision ? { p_precision: input.precision } : undefined,
+      );
       if (error) throw error;
-      return jsonResponse(200, { balances: data });
+      return jsonResponse(200, {
+        balances: data,
+        ...(input.precision && { precision: input.precision }),
+      });
     }
     if (input.action === "apply") {
+      if (
+        !input.precision &&
+        input.entries.some(
+          ({ delta, expected }) =>
+            !Number.isSafeInteger(delta) || (expected !== null && !Number.isSafeInteger(expected)),
+        )
+      )
+        throw new HttpError(400, "Fractional requests require hundredths precision.");
       const { data, error } = await db.rpc("apply_discord_wallet_operation", {
         p_id: input.id,
         p_operation: input.operation,
         p_entries: input.entries,
+        ...(input.precision && { p_precision: input.precision }),
       });
       if (error) throw error;
       return jsonResponse(200, { status: data });
     }
-    if (input.action === "gift") {
-      const { data, error } = await db.rpc("gift_site_coins_from_discord", {
-        p_id: input.id,
-        p_operator_id: input.operatorId,
-        p_recipient: input.recipient,
-        p_amount: input.amount,
-        p_message: input.message,
-      });
-      if (error) {
-        const rejected = [
-          "Invalid coin recipient",
-          "Recipient must have an Atomic Puzzles account",
-          "Not enough coins",
-          "Discord site gift operator is unavailable",
-          "Discord gift ID already used",
-        ];
-        if (rejected.includes(error.message)) throw new HttpError(409, `${error.message}.`);
-        throw error;
-      }
-      return jsonResponse(200, data);
-    }
-    if (input.action === "return") {
-      const { data, error } = await db.rpc("return_discord_coins", {
-        p_id: input.id,
-        p_username: input.username,
-        p_discord_id: input.discordId,
-        p_operator_id: input.operatorId ?? null,
-        p_amount: input.amount,
-      });
-      if (error) throw error;
-      return jsonResponse(200, { status: data });
-    }
-
     const { data, error } = await db.rpc("sync_discord_coins", {
       p_links: input.links,
       p_delivered: input.delivered,
