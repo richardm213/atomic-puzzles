@@ -108,6 +108,41 @@
   margin: 0;
 }
 
+.usernamePickerSuggestions {
+  grid-column: 1 / -1;
+  max-height: 186px;
+  overflow-y: auto;
+  border: 1px solid var(--color-input-border);
+  border-radius: 8px;
+  background: var(--color-panel-deep);
+}
+
+.usernamePickerSuggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-heading);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.usernamePickerSuggestions [role="option"]:hover,
+.usernamePickerSuggestions [aria-selected="true"] {
+  background: var(--color-primary-soft);
+}
+
+.usernamePickerSuggestionState {
+  grid-column: 1 / -1;
+  color: var(--color-subtle);
+  font-size: 13px;
+}
+
 .analysisUsernamePickerClose:focus-visible,
 .analysisUsernamePickerForm input:focus-visible,
 .analysisUsernamePickerSubmit:focus-visible,
@@ -362,6 +397,10 @@
 }
 
 @media (max-width: 460px) {
+  .usernamePickerSuggestions [role="option"] {
+    min-height: 44px;
+  }
+
   .usernamePickerDatabaseList {
     grid-template-columns: minmax(0, 1fr);
   }

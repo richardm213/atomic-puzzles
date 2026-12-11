@@ -2,6 +2,32 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "./fixtures";
 
+test("practice autocompletes a database opponent without requiring the full username", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/opening-players", (route) =>
+    route.fulfill({ json: { players: ["atomic-wolf", "wolfram_ep"] } }),
+  );
+  await page.route("**/api/opening-explorer?**", (route) =>
+    route.fulfill({ json: { moves: [], recentGames: [] } }),
+  );
+  await page.goto("/practice");
+  await page
+    .getByRole("tablist", { name: "Opponent source" })
+    .getByRole("tab", { name: /Player/i })
+    .click();
+  const picker = page.getByRole("dialog", { name: /Choose player/ });
+  const search = picker.getByRole("combobox", { name: "Search by username" });
+  await search.fill("WoL");
+  const first = picker.getByRole("option", { name: "wolfram_ep" });
+  await expect(first).toBeVisible();
+  await search.press("ArrowDown");
+  await expect(first).toHaveAttribute("aria-selected", "true");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
+});
+
 test("practice hands off below the game threshold and honors engine speed", async ({ page }) => {
   await page.route("**/api/opening-explorer?**", (route) =>
     route.fulfill({

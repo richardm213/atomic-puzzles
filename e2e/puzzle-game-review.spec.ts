@@ -395,8 +395,11 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   await explorer.getByRole("tab", { name: /Player as white/ }).click();
   await explorer.getByRole("button", { name: "Choose player" }).click();
   const playerPicker = page.getByRole("dialog", { name: "Choose player" });
-  await playerPicker.getByRole("textbox").fill("ExplorerPlayer");
-  await playerPicker.getByRole("button", { name: "Select ExplorerPlayer" }).click();
+  await page.route("**/api/opening-players", (route) =>
+    route.fulfill({ json: { players: ["ExplorerPlayer"] } }),
+  );
+  await playerPicker.getByRole("combobox", { name: "Search by username" }).fill("explor");
+  await playerPicker.getByRole("option", { name: "ExplorerPlayer" }).click();
   const playerTab = explorer.getByRole("tab", { name: /ExplorerPlayer as white/ });
   await expect(playerTab).toHaveAttribute("aria-selected", "true");
 
