@@ -106,6 +106,11 @@ export const navItems: NavItem[] = [
         label: "Submit puzzles",
         isActive: (pathname) => pathname === "/puzzles/submit",
       },
+      {
+        to: "/puzzles/review",
+        label: "Puzzle queue",
+        isActive: (pathname) => pathname === "/puzzles/review",
+      },
     ],
   },
   {

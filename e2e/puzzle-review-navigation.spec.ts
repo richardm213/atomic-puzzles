@@ -16,6 +16,32 @@ const queuePuzzle = {
   opa_style: false,
 };
 
+test("players can browse queued positions on a static board", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/puzzles/review", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ action: "preview" });
+    return route.fulfill({
+      json: {
+        puzzles: [
+          { id: queuePuzzle.id, fen: queuePuzzle.fen },
+          { id: 902, fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" },
+        ],
+      },
+    });
+  });
+  await page.goto("/puzzles/review");
+  const queue = page.locator(".puzzleQueuePreview");
+  await expect(queue.getByRole("heading", { name: "Puzzle queue" })).toBeVisible();
+  await expect(queue.getByRole("img", { name: /White to move/ })).toBeVisible();
+  const second = queue.getByRole("button", { name: "Puzzle 2" });
+  await second.click();
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await expect(queue.getByRole("img", { name: /Black to move/ })).toBeVisible();
+  await expect(queue.locator("cg-board piece")).toHaveCount(32);
+  await expect(queue.getByRole("button")).toHaveCount(2);
+  await expect(queue.getByText(/solution|explanation|engine/i)).toHaveCount(0);
+});
+
 test("deleting a puzzle variation removes it from backward and forward navigation", async ({
   page,
 }) => {

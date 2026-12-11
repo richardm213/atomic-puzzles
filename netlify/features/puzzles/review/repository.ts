@@ -9,6 +9,16 @@ export type QueuedPuzzleUpdate = PuzzleSubmissionValue & { author: string; tags:
 export class PuzzleReviewRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
+  async listQueuePreviews() {
+    const { data, error } = await this.supabase
+      .from("puzzles_queue")
+      .select("id, fen")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+    if (error) throw new Error(`Unable to load puzzle queue: ${error.message}`);
+    return (data ?? []).map(({ id, fen }) => ({ id, fen }));
+  }
+
   async listQueue() {
     const { data, error } = await this.supabase
       .from("puzzles_queue")

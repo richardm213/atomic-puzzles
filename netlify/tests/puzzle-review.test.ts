@@ -31,10 +31,10 @@ describe("puzzle-review function", () => {
     vi.unstubAllGlobals();
   });
 
-  it("requires a signed reviewer session before exposing queued puzzles", async () => {
+  it.each(["list", "preview"])("requires a signed session for %s", async (action) => {
     const response = await handler({
       httpMethod: "POST",
-      body: JSON.stringify({ action: "list" }),
+      body: JSON.stringify({ action }),
     });
     expect(response.statusCode).toBe(401);
     expect(mocks.createClient).not.toHaveBeenCalled();
@@ -65,14 +65,38 @@ describe("puzzle-review function", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a valid Lichess account that is not the reviewer", async () => {
+  it.each([{ action: "list" }, { action: "reject", id: 4 }])(
+    "restricts $action to the reviewer",
+    async (input) => {
+      const response = await handler({
+        httpMethod: "POST",
+        headers: authHeaders("someone_else"),
+        body: JSON.stringify(input),
+      });
+      expect(response.statusCode).toBe(403);
+      expect(mocks.createClient).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns only starting positions for a signed-in player", async () => {
+    const preview = { id: 7, fen: "8/8/8/8/8/5k2/8/6K1 b - - 0 1" };
+    const idOrder = vi.fn(async () => ({
+      data: [{ ...preview, solution: "hidden", explanation: "hidden", position_moves: ["f3e3"] }],
+      error: null,
+    }));
+    const createdOrder = vi.fn(() => ({ order: idOrder }));
+    const select = vi.fn(() => ({ order: createdOrder }));
+    mocks.createClient.mockReturnValue({ from: vi.fn(() => ({ select })) });
+
     const response = await handler({
       httpMethod: "POST",
       headers: authHeaders("someone_else"),
-      body: JSON.stringify({ action: "reject", id: 4 }),
+      body: JSON.stringify({ action: "preview" }),
     });
-    expect(response.statusCode).toBe(403);
-    expect(mocks.createClient).not.toHaveBeenCalled();
+
+    expect(response.statusCode).toBe(200);
+    expect(select).toHaveBeenCalledWith("id, fen");
+    expect(JSON.parse(response.body)).toEqual({ puzzles: [preview] });
   });
 
   it("validates edits before opening a database connection", async () => {

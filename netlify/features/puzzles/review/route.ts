@@ -33,6 +33,7 @@ const puzzleFieldsSchema = z.object({
     .default([]),
 });
 const reviewBodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("preview") }),
   z.object({ action: z.literal("list") }),
   z.object({ action: z.literal("reject"), id: z.number().int().positive() }),
   z.object({
@@ -50,11 +51,13 @@ export const puzzleReviewRoute = async (event: FunctionEvent) => {
   requireSameOrigin(event.headers, "Cross-site puzzle reviews are not allowed.");
   const input = parseJsonBody(event, reviewBodySchema, "Invalid review action.");
   const identity = await authenticateRequest(event.headers);
-  const username = requireUsername(identity, "Log in with Lichess to review puzzles.");
+  const username = requireUsername(identity, "Log in with Lichess to view the puzzle queue.");
+  const repository = () =>
+    new PuzzleReviewRepository(createServerSupabase("Puzzle review service"));
+  if (input.action === "preview") {
+    return jsonResponse(200, { puzzles: await repository().listQueuePreviews() });
+  }
   if (username !== REVIEWER) throw new HttpError(403, "This review queue is restricted.");
-  const service = new PuzzleReviewService(
-    () => new PuzzleReviewRepository(createServerSupabase("Puzzle review service")),
-    REVIEWER,
-  );
+  const service = new PuzzleReviewService(repository, REVIEWER);
   return jsonResponse(200, await service.execute(input));
 };

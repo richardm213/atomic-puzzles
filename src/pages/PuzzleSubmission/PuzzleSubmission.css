@@ -577,6 +577,20 @@
   width: min(1360px, 100%);
 }
 
+.puzzleQueuePage.puzzleQueuePreview {
+  width: min(760px, 100%);
+}
+
+.puzzleQueuePreview .puzzleQueueList {
+  max-height: min(60vh, 30rem);
+  overflow: auto;
+}
+
+.puzzleQueuePreview .cg-boardShell,
+.puzzleQueuePreview .cg-board {
+  touch-action: pan-y;
+}
+
 .puzzleQueueList {
   padding: 8px;
   display: grid;
@@ -1133,6 +1147,10 @@
 
   .puzzleQueueList {
     grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  }
+
+  .puzzleQueuePreview .puzzleQueueList {
+    max-height: 10rem;
   }
 
   .puzzleReviewDecisionRow {

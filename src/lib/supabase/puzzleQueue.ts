@@ -75,6 +75,16 @@ export const fetchPendingPuzzleQueue = async (): Promise<PuzzleReviewQueueRow[]>
   return result.puzzles;
 };
 
+export type PuzzleQueuePreview = Pick<PuzzleQueueRow, "id" | "fen">;
+
+export const fetchPuzzleQueuePreviews = async (): Promise<PuzzleQueuePreview[]> => {
+  const result = await reviewRequest<{ puzzles: PuzzleQueuePreview[] }>({ action: "preview" });
+  if (!Array.isArray(result.puzzles)) {
+    throw new Error("Unable to load puzzle queue: no puzzle list was returned.");
+  }
+  return result.puzzles;
+};
+
 export const updateQueuedPuzzle = async (
   id: number,
   input: {
