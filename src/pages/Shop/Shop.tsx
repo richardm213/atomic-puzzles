@@ -1,6 +1,7 @@
 import "./Shop.css";
 
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { faDiscord } from "@fortawesome/free-brands-svg-icons";
 import { faBorderAll, faCheck, faCircleInfo, faPalette } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,23 +9,19 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import {
+  isMonthlyShopItemKey,
   isShopTextureKey,
+  isShopThemeKey,
+  SHOP_CATALOG,
   SHOP_ITEM_COSTS,
   SHOP_REOPENS_AT,
-  SHOP_TEXTURE_COST,
-  SHOP_TEXTURE_KEYS,
   SHOP_TEXTURE_LABELS,
   SHOP_TEXTURES_FOR_SALE,
   SHOP_THEME_ITEMS,
-  type ShopThemePalette,
 } from "../../../shared/domain/coins";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
-import {
-  hasComplimentarySiteThemes,
-  SITE_THEME_LABELS,
-  useAppSettings,
-} from "../../context/AppSettings";
+import { hasComplimentarySiteThemes, useAppSettings } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import { formatCoinBalance } from "../../lib/coins/coinDisplay";
 import {
@@ -48,63 +45,57 @@ import { OpeningCatalog } from "../Openings/OpeningCatalog";
 
 const COIN_PRICE_IMAGE = "/images/coins/gold-coin-stack-v2.png";
 
-type ShopCategory = "all" | "lichess" | "themes" | "openings";
+const BAG_PRICE_IMAGE = "/images/coins/gold-coin-sack.png";
 
-type ShopItemIcon = { kind: "fontawesome"; icon: IconDefinition } | { kind: "lichess" };
+type ShopCategory = "all" | "discord" | "lichess" | "themes" | "openings";
 
-const shopItems: {
-  key: ShopItemKey;
-  category: Exclude<ShopCategory, "all">;
-  name: string;
-  cost: number;
-  icon: ShopItemIcon;
-  priceImage: string;
-  theme?: ShopThemePalette;
-}[] = [
-  ...(Object.keys(SHOP_THEME_ITEMS) as ShopThemePalette[]).map((theme) => {
-    const key = SHOP_THEME_ITEMS[theme];
-    return {
-      key,
-      theme,
-      category: "themes" as const,
-      name: `${SITE_THEME_LABELS[theme]} theme`,
-      cost: SHOP_ITEM_COSTS[key],
-      icon: { kind: "fontawesome" as const, icon: faPalette },
-      priceImage: COIN_PRICE_IMAGE,
-    };
-  }),
-  ...SHOP_TEXTURE_KEYS.map((key) => ({
-    key,
-    category: "themes" as const,
-    name: `${SHOP_TEXTURE_LABELS[key]} texture`,
-    cost: SHOP_TEXTURE_COST,
-    icon: { kind: "fontawesome" as const, icon: faPalette },
-    priceImage: COIN_PRICE_IMAGE,
-  })),
-  {
-    key: "lichess_patron_month",
-    category: "lichess",
-    name: "1 month Lichess Patron",
-    cost: SHOP_ITEM_COSTS.lichess_patron_month,
-    icon: { kind: "lichess" },
-    priceImage: COIN_PRICE_IMAGE,
-  },
-];
+type ShopItemIcon =
+  | { kind: "fontawesome"; icon: IconDefinition }
+  | { kind: "lichess" }
+  | { kind: "emoji"; value: string };
+
+function catalogIcon(item: (typeof SHOP_CATALOG)[number]): ShopItemIcon {
+  if (item.key === "flowers_500") return { kind: "emoji", value: "🌸" };
+  if (item.category === "lichess") return { kind: "lichess" };
+  return { kind: "fontawesome", icon: item.category === "themes" ? faPalette : faDiscord };
+}
+
+const shopItems = SHOP_CATALOG.map((item) => ({
+  ...item,
+  cost: SHOP_ITEM_COSTS[item.key],
+  icon: catalogIcon(item),
+  priceImage: [
+    "discord_nitro_year",
+    "discord_nitro_full_month",
+    "discord_nitro_full_year",
+  ].includes(item.key)
+    ? BAG_PRICE_IMAGE
+    : COIN_PRICE_IMAGE,
+}));
+
+function purchaseAvailability(purchase: RedemptionHistoryItem, now: Date): string | undefined {
+  if (purchase.id <= 0 || purchase.status === "cancelled") return;
+  if (isShopThemeKey(purchase.itemKey) || isShopTextureKey(purchase.itemKey)) {
+    return purchase.status === "fulfilled" ? "Owned" : undefined;
+  }
+  if (!isMonthlyShopItemKey(purchase.itemKey)) return;
+  const purchasedAt = new Date(purchase.createdAt);
+  return purchasedAt.getUTCFullYear() === now.getUTCFullYear() &&
+    purchasedAt.getUTCMonth() === now.getUTCMonth()
+    ? "Bought this month"
+    : undefined;
+}
 
 const historicalShopItemNames: Partial<Record<ShopItemKey, string>> = {
   username_change: "Change username",
   atomicdb_analysis_12h: "12-hour AtomicDB opening analysis",
   alt_check: "Alt check",
   next_prize_tournament_format: "Choose the next 100$+ prize tournament format",
-  discord_nitro_month: "1 month Discord Nitro Basic",
-  discord_nitro_year: "1 year Discord Nitro Basic",
-  discord_nitro_full_month: "1 month Discord Nitro Nitro",
-  discord_nitro_full_year: "1 year Discord Nitro Nitro",
-  flowers_500: "500 Flowers",
 };
 
 const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[] = [
   { key: "all", label: "All", icon: { kind: "fontawesome", icon: faBorderAll } },
+  { key: "discord", label: "Discord", icon: { kind: "fontawesome", icon: faDiscord } },
   { key: "lichess", label: "Lichess", icon: { kind: "lichess" } },
   { key: "themes", label: "Themes", icon: { kind: "fontawesome", icon: faPalette } },
   { key: "openings", label: "Openings", icon: { kind: "fontawesome", icon: faBorderAll } },
@@ -112,6 +103,7 @@ const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[]
 
 const ShopItemIcon = ({ icon }: { icon: ShopItemIcon }) => {
   if (icon.kind === "lichess") return <span className="lichessBrandIcon" />;
+  if (icon.kind === "emoji") return <span className="shopItemEmoji">{icon.value}</span>;
   return <FontAwesomeIcon icon={icon.icon} />;
 };
 
@@ -246,27 +238,32 @@ export const ShopPage = () => {
   });
   const balance = summary.data?.balance ?? 0;
   const now = new Date();
-  const unavailableItemKeys = new Set(
-    redemptionHistory.data
-      ?.filter((purchase) => {
-        if (purchase.id <= 0 || purchase.status === "cancelled") return false;
-        const item = shopItems.find((candidate) => candidate.key === purchase.itemKey);
-        if (item?.theme || isShopTextureKey(purchase.itemKey)) {
-          return purchase.status === "fulfilled";
-        }
-        const purchasedAt = new Date(purchase.createdAt);
-        return (
-          purchase.itemKey === "lichess_patron_month" &&
-          purchasedAt.getUTCFullYear() === now.getUTCFullYear() &&
-          purchasedAt.getUTCMonth() === now.getUTCMonth()
-        );
-      })
-      .map((purchase) => purchase.itemKey),
-  );
+  const purchaseMarks = new Map<number, string>();
+  const unavailableItemKeys = new Set<ShopItemKey>();
+  for (const purchase of redemptionHistory.data ?? []) {
+    const mark = purchaseAvailability(purchase, now);
+    if (mark) {
+      purchaseMarks.set(purchase.id, mark);
+      unavailableItemKeys.add(purchase.itemKey);
+    }
+  }
+  if (hasIncludedThemes) {
+    for (const itemKey of Object.values(SHOP_THEME_ITEMS)) unavailableItemKeys.add(itemKey);
+  }
+  const availableItems = redemptionHistory.isSuccess
+    ? shopItems
+        .filter(
+          (item) =>
+            (SHOP_TEXTURES_FOR_SALE || !isShopTextureKey(item.key)) &&
+            !unavailableItemKeys.has(item.key) &&
+            (category === "all" || item.category === category),
+        )
+        .sort((a, b) => a.cost - b.cost)
+    : [];
   const busy = daily.isPending || redeem.isPending;
   const canBuy = (item: (typeof shopItems)[number]) =>
+    redemptionHistory.isSuccess &&
     !unavailableItemKeys.has(item.key) &&
-    !(item.theme && hasIncludedThemes) &&
     !shopClosed &&
     balance >= item.cost &&
     !busy;
@@ -477,39 +474,35 @@ export const ShopPage = () => {
             </div>
             <div className="shopItems">
               {category === "all" || category === "openings" ? <OpeningCatalog /> : null}
-              {shopItems
-                .filter(
-                  (item) =>
-                    (SHOP_TEXTURES_FOR_SALE || !isShopTextureKey(item.key)) &&
-                    !unavailableItemKeys.has(item.key) &&
-                    (category === "all" || item.category === category),
-                )
-                .sort((a, b) => a.cost - b.cost)
-                .map((item) => (
-                  <article className="shopItem" key={item.key}>
-                    <div className="shopItemTopRow">
-                      <div className="shopItemArt" aria-hidden="true">
-                        <ShopItemIcon icon={item.icon} />
-                      </div>
-                      <span className="shopItemPrice">
-                        <img src={appAssetPath(item.priceImage)} alt="" />
-                        {item.cost.toLocaleString()}
-                      </span>
+              {availableItems.map((item) => (
+                <article className="shopItem" key={item.key}>
+                  <div className="shopItemTopRow">
+                    <div className="shopItemArt" aria-hidden="true">
+                      <ShopItemIcon icon={item.icon} />
                     </div>
-                    <div className="shopItemCopy">
-                      <h3>{item.name}</h3>
-                    </div>
-                    <button type="button" disabled={!canBuy(item)} onClick={() => redeemItem(item)}>
-                      {item.theme && hasIncludedThemes
-                        ? "Included"
-                        : shopClosed
-                          ? "Closed"
-                          : redeem.isPending && redeem.variables === item.key
-                            ? "Buying…"
-                            : "Buy"}
-                    </button>
-                  </article>
-                ))}
+                    <span className="shopItemPrice">
+                      <img src={appAssetPath(item.priceImage)} alt="" />
+                      {item.cost.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="shopItemCopy">
+                    <h3>{item.name}</h3>
+                  </div>
+                  <button type="button" disabled={!canBuy(item)} onClick={() => redeemItem(item)}>
+                    {shopClosed
+                      ? "Closed"
+                      : redeem.isPending && redeem.variables === item.key
+                        ? "Buying…"
+                        : "Buy"}
+                  </button>
+                </article>
+              ))}
+              {redemptionHistory.isSuccess &&
+              category !== "all" &&
+              category !== "openings" &&
+              availableItems.length === 0 ? (
+                <p className="redemptionHistoryState">No rewards available in this category.</p>
+              ) : null}
             </div>
           </section>
 
@@ -548,6 +541,9 @@ export const ShopPage = () => {
                         <span className={`redemptionStatus ${redemption.status}`}>
                           {redemption.status}
                         </span>
+                        {purchaseMarks.has(redemption.id) ? (
+                          <span>{purchaseMarks.get(redemption.id)}</span>
+                        ) : null}
                         <span>{redemption.cost.toLocaleString()} coins</span>
                       </div>
                     </li>

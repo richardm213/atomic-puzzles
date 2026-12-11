@@ -68,10 +68,47 @@ export const SHOP_ITEM_COSTS = {
   next_prize_tournament_format: 1_500,
 } as const satisfies Record<ShopItemKey, number>;
 
+export const COMPLIMENTARY_SHOP_THEMES_USERNAME = "sichuan_liangfen";
+
+export const MONTHLY_SHOP_ITEM_KEYS = [
+  "discord_nitro_month",
+  "discord_nitro_year",
+  "discord_nitro_full_month",
+  "discord_nitro_full_year",
+  "lichess_patron_month",
+] as const satisfies readonly ShopItemKey[];
+
+export const isMonthlyShopItemKey = (key: ShopItemKey): boolean =>
+  MONTHLY_SHOP_ITEM_KEYS.some((item) => item === key);
+
+type ShopCatalogItem = {
+  key: ShopItemKey;
+  name: string;
+  category: "themes" | "discord" | "lichess";
+  theme?: ShopThemePalette;
+};
+
+export const SHOP_CATALOG: readonly ShopCatalogItem[] = [
+  { key: SHOP_THEME_ITEMS.ruby, name: "Red Charcoal theme", category: "themes", theme: "ruby" },
+  { key: SHOP_THEME_ITEMS.amethyst, name: "Amethyst theme", category: "themes", theme: "amethyst" },
+  ...SHOP_TEXTURE_KEYS.map((key) => ({
+    key,
+    name: `${SHOP_TEXTURE_LABELS[key]} texture`,
+    category: "themes" as const,
+  })),
+  { key: "discord_nitro_month", name: "1 month Discord Nitro Basic", category: "discord" },
+  { key: "discord_nitro_year", name: "1 year Discord Nitro Basic", category: "discord" },
+  { key: "discord_nitro_full_month", name: "1 month Discord Nitro", category: "discord" },
+  { key: "discord_nitro_full_year", name: "1 year Discord Nitro", category: "discord" },
+  { key: "flowers_500", name: "500 Flowers", category: "discord" },
+  { key: "lichess_patron_month", name: "1 month Lichess Patron", category: "lichess" },
+];
+
 export const REDEEMABLE_SHOP_ITEM_KEYS = [
   ...SHOP_THEME_KEYS,
   ...(SHOP_TEXTURES_FOR_SALE ? SHOP_TEXTURE_KEYS : []),
-  "lichess_patron_month",
+  ...MONTHLY_SHOP_ITEM_KEYS,
+  "flowers_500",
   "next_prize_tournament_format",
 ] as const satisfies readonly ShopItemKey[];
 

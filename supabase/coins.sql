@@ -30,13 +30,15 @@ create table if not exists public.shop_redemptions (
     or (item_key = 'atomicdb_analysis_12h' and cost = 200)
     -- Preserve purchases made before these shop prices changed.
     or (item_key = 'discord_nitro_month' and cost in (400, 500))
+    or (item_key = 'discord_nitro_full_month' and cost in (1100, 1200))
+    or (item_key = 'discord_nitro_full_year' and cost in (11000, 12000))
     or (item_key = 'lichess_patron_month' and cost in (500, 600))
     or (item_key = 'next_prize_tournament_format' and cost in (1000, 1500))
     or cost = case
       when item_key = 'discord_nitro_month' then 400
       when item_key = 'discord_nitro_year' then 4000
-      when item_key = 'discord_nitro_full_month' then 1100
-      when item_key = 'discord_nitro_full_year' then 11000
+      when item_key = 'discord_nitro_full_month' then 1200
+      when item_key = 'discord_nitro_full_year' then 12000
       when item_key = 'lichess_patron_month' then 600
       when item_key = 'next_prize_tournament_format' then 1500
       else 500
@@ -275,8 +277,8 @@ declare
   item_cost integer := case
     when p_item_key = 'discord_nitro_month' then 400
     when p_item_key = 'discord_nitro_year' then 4000
-    when p_item_key = 'discord_nitro_full_month' then 1100
-    when p_item_key = 'discord_nitro_full_year' then 11000
+    when p_item_key = 'discord_nitro_full_month' then 1200
+    when p_item_key = 'discord_nitro_full_year' then 12000
     when p_item_key = 'lichess_patron_month' then 600
     when p_item_key = 'next_prize_tournament_format' then 1500
     else 500

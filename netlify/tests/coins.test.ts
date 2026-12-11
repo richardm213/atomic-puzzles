@@ -556,13 +556,17 @@ describe("coins function", () => {
       };
       const patron = { ...recent[0], id: 2, item_key: "lichess_patron_month" };
       const oldTexture = { ...oldTheme, id: 3, item_key: "texture_stormlight", cost: 100 };
+      const nitro = { ...recent[0], id: 4, item_key: "discord_nitro_full_year" };
       const query = {
         select: vi.fn(),
         eq: vi.fn(),
         neq: vi.fn(),
         order: vi.fn(),
         limit: vi.fn(async () => ({ data: recent, error: null })),
-        or: vi.fn(async () => ({ data: [recent[0], oldTheme, patron, oldTexture], error: null })),
+        or: vi.fn(async () => ({
+          data: [recent[0], oldTheme, patron, oldTexture, nitro],
+          error: null,
+        })),
       };
       query.select.mockReturnValue(query);
       query.eq.mockReturnValue(query);
@@ -581,21 +585,22 @@ describe("coins function", () => {
       expect(query.eq).toHaveBeenCalledWith("username", "history_user");
       expect(query.eq).toHaveBeenCalledTimes(count === 50 ? 2 : 1);
       const result = JSON.parse(response.body).result;
-      expect(result).toHaveLength(count === 50 ? 53 : count);
+      expect(result).toHaveLength(count === 50 ? 54 : count);
       expect(
         result.filter((purchase: { id: number }) => purchase.id === recent[0]!.id),
       ).toHaveLength(1);
       if (count === 50) {
-        expect(result).toEqual(expect.arrayContaining([oldTheme, patron, oldTexture]));
+        expect(result).toEqual(expect.arrayContaining([oldTheme, patron, oldTexture, nitro]));
         expect(query.neq).toHaveBeenCalledWith("status", "cancelled");
-        expect(query.or).toHaveBeenCalledWith(expect.stringContaining("item_key.like.theme_*"));
         expect(query.or).toHaveBeenCalledWith(
           expect.stringMatching(
-            /and\(item_key\.in\.\([^)]*texture_stormlight[^)]*\),status\.eq\.fulfilled\)/,
+            /and\(item_key\.in\.\([^)]*theme_red_charcoal[^)]*texture_stormlight[^)]*\),status\.eq\.fulfilled\)/,
           ),
         );
         expect(query.or).toHaveBeenCalledWith(
-          expect.stringContaining("item_key.eq.lichess_patron_month"),
+          expect.stringMatching(
+            /and\(item_key\.in\.\([^)]*discord_nitro_full_year[^)]*lichess_patron_month[^)]*\),created_at\.gte\./,
+          ),
         );
       } else {
         expect(query.or).not.toHaveBeenCalled();
@@ -665,19 +670,29 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
-  it.each(["discord_nitro_full_year", "flowers_500"])(
-    "rejects retired Discord reward %s before accessing the wallet",
-    async (itemKey) => {
-      const response = await handler({
-        httpMethod: "POST",
-        headers: {},
-        body: JSON.stringify({ action: "redeem", itemKey }),
-      });
+  it.each([
+    ["discord_nitro_full_year", "12,000"],
+    ["flowers_500", "500"],
+  ])("redeems %s via the shared wallet", async (itemKey, price) => {
+    mocks.resolveCanonicalArchiveUsername.mockRejectedValue(new Error("Archive unavailable"));
+    const rpc = vi.fn(async () => ({ data: null, error: { message: "Not enough coins" } }));
+    mocks.createClient.mockReturnValue({ rpc });
 
-      expect(response.statusCode).toBe(400);
-      expect(mocks.createClient).not.toHaveBeenCalled();
-    },
-  );
+    const response = await handler({
+      httpMethod: "POST",
+      headers: requestHeaders("Discord_Buyer"),
+      body: JSON.stringify({ action: "redeem", itemKey }),
+    });
+
+    expect(rpc).toHaveBeenCalledWith("redeem_shop_item", {
+      p_username: "discord_buyer",
+      p_item_key: itemKey,
+    });
+    expect(response.statusCode).toBe(409);
+    expect(JSON.parse(response.body)).toMatchObject({
+      error: `You need ${price} coins to buy this item.`,
+    });
+  });
 
   it("rejects username changes as a shop redemption", async () => {
     const response = await handler({

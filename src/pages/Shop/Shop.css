@@ -558,7 +558,12 @@
   height: 20px;
 }
 
-.shopCategoryFilters .lichessBrandIcon {
+.shopCategoryFilters .shopItemEmoji {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.lichessBrandIcon {
   width: 20px;
   height: 20px;
 }

@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 
 import {
+  COMPLIMENTARY_SHOP_THEMES_USERNAME,
   isShopTextureKey,
   SHOP_TEXTURE_LABELS,
   type ShopTextureKey,
@@ -84,7 +85,7 @@ export type Theme = (typeof THEMES)[number];
 export type ColorMode = (typeof COLOR_MODES)[number];
 
 export const hasComplimentarySiteThemes = (username: string | undefined): boolean =>
-  normalizeUsername(username) === "sichuan_liangfen";
+  normalizeUsername(username) === COMPLIMENTARY_SHOP_THEMES_USERNAME;
 
 export const SITE_THEME_LABELS: Record<Theme, string> = {
   default: "Default",

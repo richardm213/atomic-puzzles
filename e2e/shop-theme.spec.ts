@@ -32,7 +32,7 @@ test("hidden textures are selectable only for the complimentary account", async 
   const amethyst = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: "Amethyst theme", exact: true }),
   });
-  await expect(amethyst.getByRole("button", { name: "Included" })).toBeDisabled();
+  await expect(amethyst).toHaveCount(0);
   await expect(page.getByRole("heading", { name: / texture$/ })).toHaveCount(0);
 
   const openTextures = async () => {
@@ -183,6 +183,7 @@ test("Red Charcoal unlocks once and grants access to the Industrial texture", as
   await page.getByRole("dialog").getByRole("button", { name: "Buy for 200", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "ruby");
   await expect(item).toHaveCount(0);
+  await expect(page.getByText("Owned", { exact: true })).toBeVisible();
   await expect(
     page
       .getByRole("region", { name: "Coin balance and daily bonus" })
@@ -354,10 +355,15 @@ test("shop categories filter rewards and show prices in ascending order", async 
       .filter({ hasText: /12-hour AtomicDB|prize tournament format|Change username/ }),
   ).toHaveCount(0);
 
-  await expect(categories.getByRole("button", { name: "Discord", exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: /Discord Nitro|500 Flowers|Send coins to Discord/ }),
-  ).toHaveCount(0);
+  await categories.getByRole("button", { name: "Discord", exact: true }).click();
+  await expect(page.getByRole("article").getByRole("heading")).toHaveText([
+    "1 month Discord Nitro Basic",
+    "500 Flowers",
+    "1 month Discord Nitro",
+    "1 year Discord Nitro Basic",
+    "1 year Discord Nitro",
+  ]);
+  await expect(page.getByRole("heading", { name: "Send coins to Discord" })).toHaveCount(0);
   await categories.getByRole("button", { name: "Lichess", exact: true }).click();
   await expect(lichess).toBeVisible();
   await categories.getByRole("button", { name: "Themes", exact: true }).click();
@@ -449,7 +455,7 @@ test("the Shop links to the player's filtered shared wallet activity", async ({ 
   await expect(row.getByRole("cell", { name: "200", exact: true })).toBeVisible();
 });
 
-test("Patron hides after a confirmed purchase and returns in the next UTC month", async ({
+test("Nitro and Patron hide for the purchase month while repeatable rewards stay visible", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-11-18T12:00:00Z"));
@@ -472,12 +478,23 @@ test("Patron hides after a confirmed purchase and returns in the next UTC month"
     if (action === "history")
       return route.fulfill({
         json: {
-          result: history.map((purchase) => ({
-            ...purchase,
-            item_key: "lichess_patron_month",
-            cost: 600,
-            fulfilled_at: purchase.status === "fulfilled" ? purchase.created_at : null,
-          })),
+          result: [
+            ...history.map((purchase) => ({
+              ...purchase,
+              item_key: "lichess_patron_month",
+              cost: 600,
+              fulfilled_at: purchase.status === "fulfilled" ? purchase.created_at : null,
+            })),
+            ...[
+              { id: 4, item_key: "discord_nitro_month", cost: 400, status: "pending" },
+              { id: 5, item_key: "discord_nitro_year", cost: 4000, status: "cancelled" },
+              { id: 6, item_key: "flowers_500", cost: 500, status: "fulfilled" },
+            ].map((purchase) => ({
+              ...purchase,
+              created_at: "2026-11-01T00:00:00Z",
+              fulfilled_at: null,
+            })),
+          ],
         },
       });
     if (action === "redeem") {
@@ -495,10 +512,17 @@ test("Patron hides after a confirmed purchase and returns in the next UTC month"
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "1 month Lichess Patron", exact: true }) });
   const categories = page.getByRole("group", { name: "Shop category" });
+  const nitro = page.getByRole("heading", { name: "1 month Discord Nitro Basic", exact: true });
   await expect(patron).toBeVisible();
+  await expect(nitro).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "1 year Discord Nitro Basic", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "500 Flowers", exact: true })).toBeVisible();
   await patron.getByRole("button", { name: "Buy", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Buy for 600", exact: true }).click();
   await expect(patron).toHaveCount(0);
+  await expect(page.getByText("Bought this month", { exact: true })).toHaveCount(2);
   await categories.getByRole("button", { name: "Lichess", exact: true }).click();
   await expect(patron).toHaveCount(0);
   await page.reload();
@@ -507,4 +531,5 @@ test("Patron hides after a confirmed purchase and returns in the next UTC month"
   await page.clock.setFixedTime(new Date("2026-12-01T00:00:00Z"));
   await page.reload();
   await expect(patron).toBeVisible();
+  await expect(nitro).toBeVisible();
 });

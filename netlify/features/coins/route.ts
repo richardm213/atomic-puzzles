@@ -7,6 +7,7 @@ import {
   COIN_TRANSACTION_REASONS,
   isShopTextureKey,
   isShopThemeKey,
+  MONTHLY_SHOP_ITEM_KEYS,
   REDEEMABLE_SHOP_ITEM_KEYS,
   SHOP_ITEM_COSTS,
   SHOP_REOPENS_AT,
@@ -366,7 +367,7 @@ export const coinsRoute = async (event: FunctionEvent) => {
         .eq("username", username)
         .neq("status", "cancelled")
         .or(
-          `item_key.like.theme_*,and(item_key.in.(${SHOP_TEXTURE_KEYS.join(",")}),status.eq.fulfilled),and(item_key.eq.lichess_patron_month,created_at.gte.${monthStart.toISOString()})`,
+          `and(item_key.in.(${[...SHOP_THEME_KEYS, ...SHOP_TEXTURE_KEYS].join(",")}),status.eq.fulfilled),and(item_key.in.(${MONTHLY_SHOP_ITEM_KEYS.join(",")}),created_at.gte.${monthStart.toISOString()})`,
         );
       if (availabilityError)
         throw new Error(`Unable to load purchase history: ${availabilityError.message}`);
@@ -454,6 +455,9 @@ export const coinsRoute = async (event: FunctionEvent) => {
     input.action === "summary" ? loadCoinRankings(supabase, username) : Promise.resolve(null),
   ]);
   if (error) {
+    if (input.action === "redeem" && /shop_redemptions_patron_month_idx/i.test(error.message)) {
+      throw new HttpError(409, "You already requested Lichess Patron this month.");
+    }
     if (/daily bonus already claimed/i.test(error.message)) {
       throw new HttpError(409, "You already claimed today’s bonus.");
     }
