@@ -19,7 +19,7 @@ function deadline({ expiresAt }) {
 
 function showQuests(message, reply, quests) {
   const heading = "## Global quests";
-  const instructions = "Submit Lichess game IDs or links from your linked account or one of its archived Lichess aliases. Games must start after the quest opens.";
+  const instructions = "Submit rated Lichess game IDs or links from your linked account or one of its archived Lichess aliases. Games must start after the quest opens.";
   const useEmbed = canEmbedResult(message.channel);
   const pageSize = 3;
   const pageCount = Math.ceil(quests.length / pageSize);

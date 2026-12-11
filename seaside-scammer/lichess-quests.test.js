@@ -7,6 +7,7 @@ const quest = { kind: "rapid", startsAt: "2026-12-01T00:00:00Z" };
 const game = {
   id: "TJxUmbWK",
   variant: "atomic",
+  rated: true,
   createdAt: Date.parse("2026-12-02T00:00:00Z"),
   status: "resign",
   winner: "black",
@@ -34,6 +35,20 @@ test("the Rapid quest uses pregame ratings and rejects bots or banned opponents"
   players.white = { ...game.players.white, user: { id: "opponent", title: "BOT" } };
   assert.match(await check({ ...game, players }), /human players/);
   assert.match(await check({ ...game, createdAt: Date.parse("2026-11-30") }), /before this quest/);
+});
+
+test("quest claims require Lichess to identify the game as rated", async () => {
+  for (const [kind, speed] of [["rapid", "rapid"], ["d6", "blitz"]]) {
+    for (const rated of [false, undefined]) {
+      const problem = await questGameProblem(
+        { ...quest, kind },
+        { ...game, speed, rated },
+        "claimant",
+        { checkOpponent: async () => assert.fail("Casual games need no opponent lookup") },
+      );
+      assert.match(problem, /only rated/i);
+    }
+  }
 });
 
 test("quest claims accept linked Lichess aliases on the required side", async () => {

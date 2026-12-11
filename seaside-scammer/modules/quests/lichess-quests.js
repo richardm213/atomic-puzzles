@@ -128,6 +128,7 @@ export async function questGameProblem(
   if (game.variant !== "atomic" || game.source === "import" || game.import) {
     return "Submit a game played on Lichess in the Atomic variant.";
   }
+  if (game.rated !== true) return "Only rated Lichess games qualify.";
   const moves = game.moves?.trim().split(/\s+/) ?? [];
   if (!finishingStatuses.has(game.status) || moves.length < 2) return "The game must be finished and played.";
   if (!Number.isFinite(game.createdAt) || game.createdAt < Date.parse(quest.startsAt)) {
