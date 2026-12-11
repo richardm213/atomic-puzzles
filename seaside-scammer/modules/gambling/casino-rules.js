@@ -1,4 +1,4 @@
-import { addCoins, maxSharedCoins, maxWagerCoins, payoutCoins } from "../../coin-limits.js";
+import { maxSharedCoins, maxWagerCoins, payoutCoins } from "../../coin-limits.js";
 import { randomInt } from "../../game-random.js";
 
 const colorAndRangeAliases = new Map([
@@ -145,7 +145,7 @@ export function slotPayout([first, second, third], stake) {
 }
 
 export function coinFlipPayout(outcome, bet, stake) {
-  return bet === outcome ? payoutCoins(stake, 49, 25) : 0;
+  return bet === outcome ? Math.ceil((49 * stake) / 25) : 0;
 }
 
 const baccaratBetLabels = {
@@ -168,7 +168,7 @@ export function normalizeBaccaratBet(value) {
 }
 
 export const baccaratWagerFits = (bet, stake, funds) =>
-  bet !== "perfectpair" || payoutCoins(stake, perfectPairBothProfit) <= addCoins(maxSharedCoins, -funds);
+  bet !== "perfectpair" || payoutCoins(stake, perfectPairBothProfit) <= maxSharedCoins - funds;
 
 export function baccaratPayout({ outcome, player, dealer }, bet, stake) {
   switch (bet) {
@@ -337,19 +337,19 @@ export const canSplitBlackjack = (cards) => cards.length === 2 && rank(cards[0])
 export const ALL_IN_CONFIRMATION_THRESHOLD = 1_000;
 
 export function blackjackStake(hands) {
-  return hands.reduce((total, hand) => addCoins(total, hand.stake), 0);
+  return hands.reduce((total, hand) => total + hand.stake, 0);
 }
 
 export function blackjackPlayerStake(seats, user) {
   return seats.reduce(
-    (total, seat) => seat.user === user ? addCoins(total, blackjackStake(seat.hands)) : total,
+    (total, seat) => seat.user === user ? total + blackjackStake(seat.hands) : total,
     0,
   );
 }
 
 export function blackjackMoves(cards, stake, available, allowSplit, totalStake = stake) {
   const moves = ["hit", "stand"];
-  if (cards.length !== 2 || available < stake || addCoins(totalStake, stake) > maxWagerCoins)
+  if (cards.length !== 2 || available < stake || totalStake + stake > maxWagerCoins)
     return moves;
   moves.push("double");
   if (allowSplit && canSplitBlackjack(cards)) moves.push("split");

@@ -1,16 +1,16 @@
-import { addCoins, isCoinAmount, isPositiveCoinAmount } from "../../coin-limits.js";
+import { isCoinAmount, isPositiveCoinAmount } from "../../coin-limits.js";
 export function createCoinBank(db, transaction, walletBalance, setWalletBalance) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS coin_bank (
       user_id TEXT PRIMARY KEY,
-      balance ANY NOT NULL CHECK (balance >= 0)
+      balance INTEGER NOT NULL CHECK (balance >= 0)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS coin_bank_receipts (
       event_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
-      delta ANY NOT NULL CHECK (delta <> 0),
-      bank_balance ANY NOT NULL CHECK (bank_balance >= 0),
-      wallet_balance ANY NOT NULL CHECK (wallet_balance >= 0)
+      delta INTEGER NOT NULL CHECK (delta <> 0),
+      bank_balance INTEGER NOT NULL CHECK (bank_balance >= 0),
+      wallet_balance INTEGER NOT NULL CHECK (wallet_balance >= 0)
     ) STRICT;
   `);
 
@@ -24,7 +24,7 @@ export function createCoinBank(db, transaction, walletBalance, setWalletBalance)
   const balance = (user) => get.get(user)?.balance ?? 0;
 
   function adjustBalance(user, delta) {
-    const next = addCoins(balance(user), delta);
+    const next = balance(user) + delta;
     if (!isCoinAmount(next) || next < 0) throw new RangeError("Invalid bank balance.");
     set.run(user, next);
   }
@@ -37,7 +37,7 @@ export function createCoinBank(db, transaction, walletBalance, setWalletBalance)
         !["deposit", "withdraw"].includes(direction) ||
         !isPositiveCoinAmount(amount)
       ) {
-        return { error: "Enter a positive amount with up to two decimal places." };
+        return { error: "Enter a positive whole-coin amount." };
       }
       const delta = direction === "deposit" ? amount : -amount;
       return transaction(() => {
@@ -48,8 +48,8 @@ export function createCoinBank(db, transaction, walletBalance, setWalletBalance)
             : { error: "That bank move was already recorded." };
         }
         const bankBalance = balance(user);
-        const nextBank = addCoins(bankBalance, delta);
-        const nextWallet = addCoins(walletBalance(user), -delta);
+        const nextBank = bankBalance + delta;
+        const nextWallet = walletBalance(user) - delta;
         if (nextBank < 0) return { error: "You don’t have enough banked coins." };
         if (nextWallet < 0) return { error: "You don’t have enough spendable coins." };
         if (!isCoinAmount(nextBank) || !isCoinAmount(nextWallet)) {

@@ -88,7 +88,7 @@ export default {
       aliases: ["bf"],
       dm: (args) => args[0] === "style",
       details: [
-        "The theoretical return is 98% before payouts are rounded down to the nearest hundredth.",
+        "A win pays 1.96×, rounded up to a whole coin. The theoretical return before rounding is 98%.",
         "Change the coin art with `.bf style <classic|modern|letter|emotes|emotes2>`.",
       ],
     },

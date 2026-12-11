@@ -73,7 +73,7 @@ const cardRow = (cards, y, label) => {
   );
 };
 
-const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const delta = (points) =>
   points >= 0 ? `+${numberFormat.format(points)}` : `−${numberFormat.format(-points)}`;
 

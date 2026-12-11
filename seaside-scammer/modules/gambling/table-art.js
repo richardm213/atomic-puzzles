@@ -74,7 +74,7 @@ const blackjackOutcomes = {
   Blackjack: "Blackjack",
   "Dealer blackjack": "Dealer blackjack",
 };
-const formatStake = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const formatStake = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 function blackjackScore(name, cards, center, y, active = false) {
   const { score } = tableHandTotal("blackjack", cards);

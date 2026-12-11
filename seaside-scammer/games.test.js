@@ -119,22 +119,21 @@ test("single-zero roulette, baccarat natural and soft aces use their standard ru
   assert.equal(new Set(shuffledDeck()).size, 52);
 });
 
-test("coin flip payouts round down at the cent and record fractional wagers", (t) => {
-  assert.equal(coinFlipPayout("heads", "heads", 1.11), 2.17);
-  assert.equal(coinFlipPayout("heads", "tails", 1.11), 0);
-  assert.equal(coinFlipPayout("heads", "heads", 0.01), 0.01);
-
+test("wagers use whole coins and coin flip keeps its whole-coin payout", (t) => {
+  assert.equal(coinFlipPayout("heads", "heads", 26), 51);
+  assert.equal(coinFlipPayout("heads", "tails", 26), 0);
   const games = openGames(":memory:");
   t.after(games.close);
-  games.creditDiscordCoins({ id: "fund", discordId: "alice", amount: 1.12 });
-  assert.deepEqual(games.bank.move("bank", "alice", "deposit", 0.01), { bank: 0.01, wallet: 1.11 });
+  games.creditDiscordCoins({ id: "fund", discordId: "alice", amount: 27 });
+  assert.throws(() => games.play("fraction", "alice", "betflip", 1.5, "heads"), /whole-coin/);
+  assert.deepEqual(games.bank.move("bank", "alice", "deposit", 1), { bank: 1, wallet: 26 });
   const flip = withGameRandomness(new Map([["0:2", 0]]), () =>
     games.play("flip", "alice", "betflip", "all", "heads"),
   );
-  assert.equal(flip.change, 1.06);
-  assert.equal(games.balance("alice"), 2.17);
-  assert.equal(games.betStats("alice").wagered, 1.11);
-  assert.equal(games.betStats("alice").net, 1.06);
+  assert.equal(flip.change, 25);
+  assert.equal(games.balance("alice"), 51);
+  assert.equal(games.betStats("alice").wagered, 26);
+  assert.equal(games.betStats("alice").net, 25);
 });
 
 test("result rendering produces a Discord-sized PNG", async () => {
@@ -287,7 +286,7 @@ test("mixed currency raffles conserve shared coins and weight the draw by the st
   local.creditDiscordCoins({ id: guest, discordId: guest, amount: 25 });
   local.raffles.wager("open", "mixed", host, 100, { mixed: true }, 0);
   local.raffles.wager("enter", "mixed", guest, 25, {}, 5);
-  withGameRandomness(new Map([["0:12500", 10000]]), () => local.raffles.settleDue(30_000));
+  withGameRandomness(new Map([["0:125", 100]]), () => local.raffles.settleDue(30_000));
   assert.equal(local.raffles.unannounced()[0].winner_id, guest);
   assert.equal(local.balance(guest), 125);
 });
@@ -316,57 +315,63 @@ test("bank transfers are idempotent and all-in stakes exclude banked coins", (t)
   assert.deepEqual(games.play("all-in", "alice", "roulette", "all", "red"), result);
 });
 
-test("group all-in rejects an over-cap wallet and uses only the spendable balance at the cap", async (t) => {
+test("group all-in can exceed 1,000 and reserves only the confirmed spendable amount", async (t) => {
   const games = openGames(":memory:");
   t.after(games.close);
   const user = "alice";
   const channelId = "table";
-  games.creditDiscordCoins({ id: "fund", discordId: user, amount: 1_250 });
+  games.creditDiscordCoins({ id: "fund", discordId: user, amount: 1_500 });
+  games.bank.move("save", user, "deposit", 250);
   const message = {
-    id: "over-cap",
+    id: "large-all-in",
     channelId,
     author: { id: user },
-    reply: async (payload) => payload,
+    async reply(payload) {
+      if (!payload.components.length) return payload;
+      assert.match(payload.content, /1,250 coins/);
+      assert.equal(games.balance(user), 1_250);
+      assert.equal(games.groups.current(channelId, "roulette"), null);
+      return {
+        edit: async () => {},
+        async awaitMessageComponent({ filter }) {
+          const decision = { user: { id: user }, customId: "wager-confirm", update: async () => {} };
+          assert.equal(filter(decision), true);
+          return decision;
+        },
+      };
+    },
   };
 
-  const rejected = await handleCommand({ games }, message, "roulettegroup", ["all", "red"]);
-  assert.match(rejected.content, /1,000 coins/);
-  assert.equal(games.balance(user), 1_250);
-  assert.equal(games.groups.current(channelId, "roulette"), null);
-
-  games.bank.move("save", user, "deposit", 250);
-  const atCap = { ...message, id: "at-cap" };
-  await handleCommand({ games }, atCap, "roulettegroup", ["all", "red"]);
-  await handleCommand({ games }, atCap, "roulettegroup", ["all", "red"]);
-  assert.equal(games.groups.current(channelId, "roulette").state.seats[0].stake, 1_000);
+  await handleCommand({ games }, message, "roulettegroup", ["all", "red"]);
+  await handleCommand({ games }, message, "roulettegroup", ["all", "red"]);
+  assert.equal(games.groups.current(channelId, "roulette").state.seats[0].stake, 1_250);
   assert.equal(games.balance(user), 0);
+  assert.equal(games.totalCoins(user), 250);
 });
 
-test("solo wagers accept the cap and reject larger bets without debiting", (t) => {
+test("solo bets above 1,000 are accepted within the spendable balance", (t) => {
   const games = openGames(":memory:");
   t.after(games.close);
-  games.creditDiscordCoins({ id: "at-cap", discordId: "alice", amount: 1_000 });
-  games.creditDiscordCoins({ id: "over-cap", discordId: "bob", amount: 1_000.01 });
+  games.creditDiscordCoins({ id: "alice-funds", discordId: "alice", amount: 1_500 });
+  games.creditDiscordCoins({ id: "bob-funds", discordId: "bob", amount: 1_500 });
 
-  assert.equal(games.play("at-cap", "alice", "betflip", "all", "heads").stake, 1_000);
-  assert.match(games.play("too-high", "bob", "betflip", "all", "heads").error, /1,000/);
-  assert.match(games.deal("too-high-hand", "bob", "poker", 1_000.01).error, /1,000/);
-  assert.equal(games.balance("bob"), 1_000.01);
-  assert.equal(games.current("bob"), null);
-  assert.equal(games.deal("too-high-hand", "bob", "poker", 1_000).stake, 1_000);
+  assert.equal(games.play("all-in", "alice", "betflip", "all", "heads").confirmation.stake, 1_500);
+  assert.equal(games.play("flip", "alice", "betflip", 1_001, "heads").stake, 1_001);
+  assert.match(games.deal("too-high", "bob", "poker", 1_501).error, /enough/);
+  assert.equal(games.balance("bob"), 1_500);
+  assert.equal(games.deal("poker", "bob", "poker", 1_500).stake, 1_500);
 });
 
-test("additional roulette bets and blackjack seats count toward one cap per player", (t) => {
+test("roulette bets and blackjack seats can total more than 1,000 per player", (t) => {
   const games = openGames(":memory:");
   t.after(games.close);
   games.creditDiscordCoins({ id: "player-funds", discordId: "player", amount: 3_000 });
   for (const [kind, bets] of [["roulette", ["red", "odd"]], ["blackjack", [undefined, undefined]]]) {
     const join = (id, stake, bet) => games.groups.join(id, kind, "player", kind, stake, bet, 100);
     assert.equal(join(`${kind}-first`, 750, bets[0]).stake, 750);
-    assert.match(join(`${kind}-over`, 250.01, bets[1]).error, /1,000/);
-    assert.equal(join(`${kind}-at-cap`, 250, bets[1]).stake, 250);
+    assert.equal(join(`${kind}-second`, 500, bets[1]).stake, 500);
   }
-  assert.equal(games.balance("player"), 1_000);
+  assert.equal(games.balance("player"), 500);
 });
 
 test("a group roulette spin settles each stake once and publishes a separate result embed", async (t) => {
@@ -658,10 +663,10 @@ test("baccarat pair bets pay on the initial ranks regardless of the main result"
   assert.equal(baccaratPayout(twoRankPairs, "tie", 10), 90);
 });
 
-test("banker payouts apply the 5% commission and round down to cents", () => {
+test("banker payouts apply the 5% commission and round down to whole coins", () => {
   const win = { outcome: "banker" };
-  assert.equal(baccaratPayout(win, "banker", 7), 13.65);
-  assert.equal(baccaratPayout(win, "banker", 7.01), 13.66);
+  assert.equal(baccaratPayout(win, "banker", 7), 13);
+  assert.equal(baccaratPayout(win, "banker", 20), 39);
 });
 
 test("baccarat reserves a slow bet until the final card and fast mode settles once", async (t) => {
@@ -738,8 +743,8 @@ test("Betdraw pays 2× for a Joker and uses Nadeko's rounded payouts for regular
     assert.equal(joker.payout, 2);
     assert.equal(betDrawResult(5, 1, bet).payout, 0);
   }
-  assert.equal(betDrawResult(13, 19, ["red"]).payout, 39.42);
-  assert.equal(betDrawResult(13, 19, ["red", "low"]).payout, 78.85);
+  assert.equal(betDrawResult(13, 19, ["red"]).payout, 39);
+  assert.equal(betDrawResult(13, 19, ["red", "low"]).payout, 78);
   const result = { kind: "betdraw", ...betDrawResult(jokerCard, 20, ["red"]), change: 20 };
   assert.match(resultEmbed(result).title, /Joker/);
   assert.match(resultEmbed(result).description, /2× payout/i);
@@ -988,30 +993,30 @@ test("shared-wallet wagers preserve puzzle rewards, retry the same draw, and hon
     sharedWallet: {
       links: { list: () => [{ discordId: user, username: "alice" }] },
       reconcile: async () => {},
-      balances: async () => ({ [user]: Math.round(funds * 100) / 100 }),
+      balances: async () => ({ [user]: Math.floor(funds) }),
       apply: async ({ entries }) => {
         const [entry] = entries;
         attempts.push(entry);
-        funds = Math.round((funds + competingChange) * 100) / 100;
+        funds = funds + competingChange;
         competingChange = 0;
-        if (entry.expected !== Math.round(funds * 100) / 100) return "changed";
-        funds = Math.round((funds + entry.delta) * 100) / 100;
+        if (entry.expected !== Math.floor(funds)) return "changed";
+        funds = funds + entry.delta;
         return "applied";
       },
     },
   });
   t.after(games.close);
-  const flip = await games.play("wager", user, "betflip", 5.01, "heads");
+  const flip = await games.play("wager", user, "betflip", 5, "heads");
   assert.equal(attempts.length, 2);
   assert.deepEqual(
     attempts.map(({ expected, delta }) => [expected, delta]),
     [
-      [30.25, flip.change],
-      [31.75, flip.change],
+      [30, flip.change],
+      [31, flip.change],
     ],
   );
-  assert.equal(funds, Math.round((31.75 + flip.change) * 100) / 100);
-  assert.deepEqual(await games.play("wager", user, "betflip", 5.01, "heads"), flip);
+  assert.equal(funds, 31.75 + flip.change);
+  assert.deepEqual(await games.play("wager", user, "betflip", 5, "heads"), flip);
   assert.equal(attempts.length, 2);
 
   // A purchase between the funds check and settlement invalidates the staged wager.

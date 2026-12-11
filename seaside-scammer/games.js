@@ -1,4 +1,4 @@
-import { addCoins, isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "./coin-limits.js";
+import { isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "./coin-limits.js";
 import { DatabaseSync } from "node:sqlite";
 
 import {
@@ -19,7 +19,6 @@ import {
   singleRound,
   splitBlackjackCards,
 } from "./modules/gambling/casino-rules.js";
-import { upgradeCoinColumns } from "./modules/economy/coin-schema.js";
 import { createCoinBank } from "./modules/economy/coin-bank.js";
 import { createGroupGames } from "./modules/gambling/group-games.js";
 import { createEloRounds } from "./modules/chess/elo-rounds.js";
@@ -63,7 +62,7 @@ const simpleBets = {
 const validateStake = (stake) => {
   if (stake === "all") return;
   if (!isPositiveCoinAmount(stake)) {
-    throw new RangeError("Enter a positive amount with up to two decimal places or use all.");
+    throw new RangeError("Enter a positive whole-coin amount or use all.");
   }
 };
 
@@ -108,20 +107,19 @@ export function openGames(path, { sharedWallet } = {}) {
     db.close();
     throw new Error("Resolve pending legacy Discord coin returns before starting the bot.");
   }
-  upgradeCoinColumns(db);
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 3000;
 
     CREATE TABLE IF NOT EXISTS wallets (
       user_id TEXT PRIMARY KEY,
-      points ANY NOT NULL CHECK (points >= 0)
+      points INTEGER NOT NULL CHECK (points >= 0)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS discord_coin_deposits (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
-      amount ANY NOT NULL CHECK (amount > 0)
+      amount INTEGER NOT NULL CHECK (amount > 0)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS slot_preferences (
@@ -151,7 +149,7 @@ export function openGames(path, { sharedWallet } = {}) {
       message_id TEXT PRIMARY KEY,
       sender_id TEXT NOT NULL,
       recipient_id TEXT NOT NULL,
-      amount ANY NOT NULL CHECK (amount > 0)
+      amount INTEGER NOT NULL CHECK (amount > 0)
     ) STRICT;
 
     CREATE TABLE IF NOT EXISTS game_receipts (
@@ -293,8 +291,8 @@ export function openGames(path, { sharedWallet } = {}) {
         AND (? IS NULL OR json_extract(result, '$.kind') = ?)
     )
   `;
-  const betTotals = `count(*) AS rounds, round(coalesce(sum(stake), 0), 2) AS wagered,
-    round(coalesce(sum(change), 0), 2) AS net`;
+  const betTotals = `count(*) AS rounds, coalesce(sum(stake), 0) AS wagered,
+    coalesce(sum(change), 0) AS net`;
   const readBetStats = db.prepare(`${settledBets} SELECT ${betTotals} FROM settled`);
   const readBetStatsReport = db.prepare(`
     ${settledBets},
@@ -358,12 +356,12 @@ export function openGames(path, { sharedWallet } = {}) {
   }
 
   function settle(user, hand, result) {
-    const next = addCoins(balance(user), result.payout);
+    const next = balance(user) + result.payout;
     saveBalance(user, next);
     clearHand.run(user);
     return handView(hand, null, {
       ...result,
-      change: addCoins(result.payout, -(result.stake ?? hand.stake)),
+      change: result.payout - (result.stake ?? hand.stake),
       balance: next,
     });
   }
@@ -377,8 +375,8 @@ export function openGames(path, { sharedWallet } = {}) {
       done: true,
       ...blackjackPayout(part.cards, hand.dealer, part.stake, false),
     }));
-    const stake = splitHands.reduce((sum, part) => addCoins(sum, part.stake), 0);
-    const payout = splitHands.reduce((sum, part) => addCoins(sum, part.payout), 0);
+    const stake = splitHands.reduce((sum, part) => sum + part.stake, 0);
+    const payout = splitHands.reduce((sum, part) => sum + part.payout, 0);
     return settle(user, hand, {
       outcome: "Split hands settled",
       splitHands,
@@ -415,7 +413,7 @@ export function openGames(path, { sharedWallet } = {}) {
         "A wager must be a positive amount within your spendable balance.",
       );
     }
-    saveBalance(user, addCoins(funds, -amount));
+    saveBalance(user, funds - amount);
   };
   const bank = createCoinBank(db, transaction, balance, saveBalance);
   const eloRounds = createEloRounds(db, transaction, { balance, setBalance: saveBalance });
@@ -508,7 +506,7 @@ export function openGames(path, { sharedWallet } = {}) {
       if (!isSlotStyle(style)) throw new RangeError("Choose classic, emotes, or players.");
       saveSlotStyle.run(user, style);
     },
-    totalCoins: (user) => addCoins(localBalance(user), bank.balance(user)),
+    totalCoins: (user) => localBalance(user) + bank.balance(user),
     claimTimely(id, user, claimedAt = Date.now()) {
       return transaction(() => {
         const previous = lastTimely.get(user);
@@ -518,7 +516,7 @@ export function openGames(path, { sharedWallet } = {}) {
           if (claimedAt < nextAt) return { amount: 0, nextAt };
         }
 
-        const nextBalance = addCoins(balance(user), TIMELY_COINS);
+        const nextBalance = balance(user) + TIMELY_COINS;
         if (!isCoinAmount(nextBalance)) {
           return { error: "That balance would be too large." };
         }
@@ -529,7 +527,7 @@ export function openGames(path, { sharedWallet } = {}) {
     },
     give(id, sender, recipient, amount) {
       if (!isPositiveCoinAmount(amount) || sender === recipient) {
-        return { error: "Enter a positive amount with up to two decimal places and choose another member." };
+        return { error: "Enter a positive whole-coin amount and choose another member." };
       }
       return transaction(() => {
         const receipt = findGift.get(id);
@@ -541,7 +539,7 @@ export function openGames(path, { sharedWallet } = {}) {
             : { error: "That gift was already recorded with different details." };
         }
         const senderBalance = balance(sender);
-        const recipientBalance = addCoins(balance(recipient), amount);
+        const recipientBalance = balance(recipient) + amount;
         if (senderBalance < amount) return { error: "You don't have enough Discord coins." };
         if (!isCoinAmount(recipientBalance))
           return { error: "That balance would be too large." };
@@ -558,7 +556,7 @@ export function openGames(path, { sharedWallet } = {}) {
       if (!isPositiveCoinAmount(amount)) throw new RangeError("Invalid Discord coin deposit.");
       return transaction(() => {
         if (insertDeposit.run(id, discordId, amount).changes === 1) {
-          const next = addCoins(localBalance(discordId), amount);
+          const next = localBalance(discordId) + amount;
           if (!isCoinAmount(next))
             throw new RangeError("Discord coin balance is too large.");
           setBalance.run(discordId, next);
@@ -626,8 +624,8 @@ export function openGames(path, { sharedWallet } = {}) {
           return { confirmation: { stake } };
         const round = singleRound(kind, stake, bet, kind === "slots" ? slotStyle(user) : undefined);
         const result = kind === "roulette" ? { ...round, bet, channelId } : round;
-        const change = addCoins(result.payout, -stake);
-        const next = addCoins(current, change);
+        const change = result.payout - stake;
+        const next = current + change;
         if (!isCoinAmount(next)) throw new RangeError("Discord coin balance is too large.");
         saveBalance(user, next);
         return { ...result, stake, change, balance: next };
@@ -688,7 +686,7 @@ export function openGames(path, { sharedWallet } = {}) {
         const points = balance(user);
         if (action === "split" || action === "double") {
           const totalStake = hand.splitHands ? blackjackStake(hand.splitHands) : hand.stake;
-          if (addCoins(totalStake, part?.stake ?? hand.stake) > maxWagerCoins)
+          if (totalStake + (part?.stake ?? hand.stake) > maxWagerCoins)
             return { error: wagerLimitMessage };
           const moves = blackjackMoves(
             part?.cards ?? hand.player,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { addCoins, isCoinAmount, maxSharedCoins } from "../../coin-limits.js";
+import { isCoinAmount, maxSharedCoins } from "../../coin-limits.js";
 import { withGameRandomness } from "../../game-random.js";
 
 const loadBalances = Symbol("load linked wallet balances");
@@ -75,7 +75,7 @@ export function createSharedWallet(db, { links, reconcile, balances, apply }) {
         // can safely replay the same request even if the previous response was lost.
         const changeset = session.changeset();
         db.exec("ROLLBACK TO wallet_work; RELEASE wallet_work");
-        save.run(JSON.stringify({ id: randomUUID(), operation, entries: changes, channel, precision: 2 }), changeset);
+        save.run(JSON.stringify({ id: randomUUID(), operation, entries: changes, channel }), changeset);
       }
       db.exec("COMMIT");
       return result;
@@ -127,14 +127,14 @@ export function createSharedWallet(db, { links, reconcile, balances, apply }) {
       if (!snapshot) throw loadBalances;
       const expected = snapshot[user];
       if (!isCoinAmount(expected)) throw new Error("Linked wallet is unavailable.");
-      return addCoins(expected, entries.get(user)?.delta ?? 0);
+      return expected + (entries.get(user)?.delta ?? 0);
     },
     write(user, next) {
       if (!linked.has(user)) return false;
       if (!entries) throw new Error("Linked balance changes require a shared wallet operation.");
       const current = this.balance(user, 0);
       const expected = snapshot[user];
-      const delta = addCoins(next, -expected);
+      const delta = next - expected;
       if (
         !isCoinAmount(current) ||
         !isCoinAmount(next) ||
@@ -196,7 +196,7 @@ export function createSharedWallet(db, { links, reconcile, balances, apply }) {
           if ((await finishPending()) !== "changed") {
             if (request) {
               for (const { discordId, expected, delta } of JSON.parse(request).entries) {
-                cache[discordId] = addCoins(expected ?? 0, delta);
+                cache[discordId] = (expected ?? 0) + delta;
               }
             }
             return result;

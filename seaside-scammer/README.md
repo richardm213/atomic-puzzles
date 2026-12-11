@@ -24,8 +24,8 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.flip [count]` | Flips up to 20 coins for free and shows the combined result. |
 | `.draw` | Draws one card from the server deck for free. During your own open poker hand it replaces all five cards instead. |
 | `.shuffle` | Restores and shuffles all 52 cards in the server's free draw deck. |
-| `.betflip <stake> <heads\|tails>` | Calls a side. A win pays 1.96× the stake, rounded down to the nearest hundredth. |
-| `.betdraw <stake> <red\|black\|high\|low> [second guess]` | Guesses the color, rank range, or both. Single matches pay 2.075× and combined matches pay 4.15×, rounded down to the nearest hundredth. Aces are low, sevens lose, and the Joker always pays 2×. Average return is 97.74% before rounding. |
+| `.betflip <stake> <heads\|tails>` | Calls a side. A win pays 1.96× the stake, rounded up to a whole coin. |
+| `.betdraw <stake> <red\|black\|high\|low> [second guess]` | Guesses the color, rank range, or both. Single matches pay 2.075× and combined matches pay 4.15×, rounded down to whole coins. Aces are low, sevens lose, and the Joker always pays 2×. Average return is 97.74% before rounding. |
 | `.bjg [stake]` | Opens a shared blackjack table with 20 seconds to enter via `.join` at the listed stake or `.join <stake>`. Each wager buys a seat. Use `.hit`, `.stand`, `.double`, or `.split` on that seat’s turn. |
 | `.fg <stake> <heads\|tails>` | Joins or opens a group coin flip. |
 | `.rg <stake> <bet>` | Joins or opens a shared roulette spin. |
@@ -33,7 +33,7 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.r duel [@member] <stake> <red\|black\|high\|low>` | Offers a roulette duel on pockets 1–36. Low is 1–18 and high is 19–36. |
 | `.bac duel [@member] <stake> <player\|banker>` or `.bd duel [@member] <stake> <red\|black\|high\|low>` | Offers an equal-stake baccarat or Bet Draw duel. Baccarat ties and Bet Draw sevens return both stakes. |
 | `.bacg <stake> <bet>` | Joins or opens a shared baccarat deal with a 20-second lobby. |
-| `.blackjack <stake>` | Plays blackjack against the dealer. Use `.hit`, `.stand`, `.double`, or `.split` on a matching pair. One split is allowed per player. The dealer stands on soft 17 and natural blackjack pays 3:2, with payouts rounded down to the nearest hundredth. |
+| `.blackjack <stake>` | Plays blackjack against the dealer. Use `.hit`, `.stand`, `.double`, or `.split` on a matching pair. One split is allowed per player. The dealer stands on soft 17 and natural blackjack pays 3:2, with payouts rounded down to whole coins. |
 | `.poker solo <stake>` | Plays five-card draw against the dealer. Use `.hold 1 3 5` to keep those card positions or `.draw` to replace all cards. |
 | `.poker <ante> [bet cap]` or `.p <ante>` | Opens Texas Hold’em for 2–6 players. Join with `.join` or the table button. |
 | `.start [game]` | Starts the channel’s waiting group game when enough players have joined. |
@@ -57,9 +57,9 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.account link @member <username>` | Confirms a one-to-one Atomic Puzzles link. Server owner only. |
 | `.account unlink @member` | Removes an account link. Server owner only. |
 
-Results include a PNG generated from the actual cards, coin, or wheel result. Linked members use their Atomic Puzzles balance for bot games, rewards, and site purchases. Discord rewards are handled manually. The site lists shop receipts and shared coin activity. Each player can wager up to 1,000 coins total per game, with up to two decimal places. The cap includes extra roulette bets, blackjack seats, doubles and splits, and all betting rounds in Hold’em. Use `all` when your full spendable balance fits within the cap. Blackjack automatically stands after 30 seconds of inactivity. Poker keeps the original cards after five minutes.
+Results include a PNG generated from the actual cards, coin, or wheel result. Linked members use their Atomic Puzzles balance for bot games, rewards, and site purchases. Discord rewards are handled manually. The site lists shop receipts and shared coin activity. Enter a whole-coin wager within your spendable balance. Use `all` to wager your spendable balance. All-in wagers above 1,000 coins require confirmation. Blackjack automatically stands after 30 seconds of inactivity. Poker keeps the original cards after five minutes.
 
-Baccarat uses an eight-deck shoe for each deal. Player pays 1:1, Banker pays 0.95:1, and Tie pays 8:1. Ties refund Player and Banker wagers. Banker payouts round down to the nearest hundredth. Before rounding, expected return is 98.76% for Player, 98.94% for Banker, and 85.64% for Tie.
+Baccarat uses an eight-deck shoe for each deal. Player pays 1:1, Banker pays 0.95:1, and Tie pays 8:1. Ties refund Player and Banker wagers. Banker payouts round down to whole coins. Before rounding, expected return is 98.76% for Player, 98.94% for Banker, and 85.64% for Tie.
 
 | Pair bet | Winning condition | Profit per coin | Expected ROI |
 | --- | --- | ---: | ---: |

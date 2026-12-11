@@ -11,7 +11,6 @@ import {
 
 import { describeCard } from "./casino-rules.js";
 import { parseCoinAmount } from "../../command-utils.js";
-import { addCoins } from "../../coin-limits.js";
 import { coinEmoji } from "../../coin-emoji.js";
 import {
   holdemHandName,
@@ -24,7 +23,7 @@ import {
 } from "./holdem.js";
 import { renderHoldemTable } from "./table-art.js";
 
-const coins = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const coins = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const cards = (hand) => hand.map((card) => `\`${describeCard(card)}\``).join("  ");
 const mention = (id) => `<@${id}>`;
 const rules = [
@@ -52,7 +51,7 @@ export async function holdemPayload(table, useEmbed, balance) {
   const settled = state.stage === "settled";
   const title = settled ? "Texas Hold’em results" : "Texas Hold’em";
   const board = state.board ?? [];
-  const pot = state.seats.reduce((sum, seat) => addCoins(sum, seat.stake), 0);
+  const pot = state.seats.reduce((sum, seat) => sum + seat.stake, 0);
   let artwork;
   const rulesLine = `${coinEmoji()} ${coins.format(state.ante)} ante · ${coins.format(state.betLimit)} cap`;
   const deadline = `<t:${Math.ceil(table.next_at / 1000)}:R>`;
@@ -86,7 +85,7 @@ export async function holdemPayload(table, useEmbed, balance) {
     const stage =
       state.seats.filter(({ folded }) => !folded).length > 1 ? "Showdown" : "Won by folds";
     const results = state.seats.map((seat) => {
-      const change = seat.change ?? addCoins(seat.payout, -seat.stake);
+      const change = seat.change ?? (seat.payout - seat.stake);
       return {
         cards: seat.cards,
         combo: seat.handName ?? holdemHandName(seat.cards, board),
@@ -261,7 +260,7 @@ export async function pokerCommand(games, message, [action, ...args], onChange, 
 
 export async function pokerInteraction(games, interaction, onChange) {
   if ((!interaction.isButton() && !interaction.isModalSubmit()) || !interaction.inGuild()) return;
-  const match = /^holdem:(\d{17,20}):(\d+):(hand|join|start|check|call|bet|raise|fold|halfpot|pot|allin)(?::(\d+(?:\.\d{1,2})?))?$/.exec(
+  const match = /^holdem:(\d{17,20}):(\d+):(hand|join|start|check|call|bet|raise|fold|halfpot|pot|allin)(?::(\d+))?$/.exec(
     interaction.customId,
   );
   if (!match) return;

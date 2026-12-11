@@ -76,8 +76,7 @@ async function coinRequest(body) {
 
 export const sharedWalletApi = {
   async balances() {
-    const { balances, precision } = await coinRequest({ action: "balances", precision: 2 });
-    if (precision !== 2) throw new Error("The Discord wallet endpoint needs the hundredths update.");
+    const { balances } = await coinRequest({ action: "balances" });
     if (!balances || typeof balances !== "object" || Array.isArray(balances)) {
       throw new Error("Invalid shared wallet balances.");
     }
@@ -92,8 +91,7 @@ export const sharedWalletApi = {
     for (;;) {
       const { transfers } = await coinRequest({
         action: "sync",
-        // The legacy link snapshot is only for transfer reconciliation. Merge credits the exact balance.
-        links: links.map((link) => ({ ...link, balance: Math.floor(games.totalCoins(link.discordId)) })),
+        links: links.map((link) => ({ ...link, balance: games.totalCoins(link.discordId) })),
         delivered,
       });
       if (!Array.isArray(transfers) || transfers.length > 50) {

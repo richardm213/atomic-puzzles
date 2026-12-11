@@ -1,4 +1,4 @@
-import { addCoins, isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "../../coin-limits.js";
+import { isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "../../coin-limits.js";
 
 const wagerLobbyMs = 60_000;
 const wagerPreparationMs = 120_000;
@@ -23,7 +23,7 @@ export function createEloRounds(db, transaction, { balance, setBalance }) {
     CREATE TABLE IF NOT EXISTS elo_round_rewards (
       round_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
-      amount ANY NOT NULL CHECK (amount > 0),
+      amount INTEGER NOT NULL CHECK (amount > 0),
       PRIMARY KEY (round_id, user_id)
     ) STRICT
   `;
@@ -110,7 +110,7 @@ export function createEloRounds(db, transaction, { balance, setBalance }) {
 
   function pay(round, rewards) {
     for (const { user, amount } of rewards) {
-      const next = addCoins(balance(user), amount);
+      const next = balance(user) + amount;
       if (!isCoinAmount(next))
         throw new RangeError("Guess the Elo reward exceeds the supported balance.");
       setBalance(user, next);
@@ -135,7 +135,7 @@ export function createEloRounds(db, transaction, { balance, setBalance }) {
         const funds = balance(host);
         if (funds < stake) return { error: "You don’t have enough spendable coins." };
         const expiresAt = now + wagerLobbyMs;
-        setBalance(host, addCoins(funds, -stake));
+        setBalance(host, funds - stake);
         save.run(channel, roundId, expiresAt, JSON.stringify(previous?.answer ?? {}), host);
         writeWager({ channel_id: channel, round_id: roundId, expires_at: expiresAt }, {
           phase: "lobby", mode, stake, opponent, filters, players: [host],
@@ -159,7 +159,7 @@ export function createEloRounds(db, transaction, { balance, setBalance }) {
         if (wager.stake > maxWagerCoins) return { error: wagerLimitMessage };
         const funds = balance(user);
         if (funds < wager.stake) return { error: "You don’t have enough spendable coins." };
-        setBalance(user, addCoins(funds, -wager.stake));
+        setBalance(user, funds - wager.stake);
         writeWager(round, { ...wager, players: [...wager.players, user] });
         return { joined: true };
       });

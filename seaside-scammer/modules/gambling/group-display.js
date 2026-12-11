@@ -26,7 +26,7 @@ export const groupJoinUsage = {
   betflip: ".join <amount> <heads|tails>",
   roulette: ".join <amount> <bet>",
 };
-const coins = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const coins = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const cards = (hand) => hand.map((card) => (card === null ? "🂠" : describeCard(card))).join("  ");
 const closeTime = (table) => `<t:${Math.ceil(table.next_at / 1000)}:R>`;
 const net = (amount) => `${coinEmoji()} ${amount > 0 ? "+" : ""}${coins.format(amount)}`;

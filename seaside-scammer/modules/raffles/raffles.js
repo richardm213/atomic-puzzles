@@ -1,4 +1,4 @@
-import { addCoins, coinCents, isCoinAmount, isPositiveCoinAmount, maxSharedCoins, maxWagerCoins, wagerLimitMessage } from "../../coin-limits.js";
+import { isCoinAmount, isPositiveCoinAmount, maxSharedCoins } from "../../coin-limits.js";
 import { randomInt } from "../../game-random.js";
 
 export const maxRaffleDuration = 7 * 24 * 60 * 60_000;
@@ -11,7 +11,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
       id TEXT PRIMARY KEY,
       channel_id TEXT NOT NULL,
       creator_id TEXT NOT NULL,
-      prize ANY NOT NULL CHECK (prize > 0),
+      prize INTEGER NOT NULL CHECK (prize > 0),
       closes_at INTEGER NOT NULL,
       closed_at INTEGER,
       winner_id TEXT,
@@ -27,7 +27,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
     CREATE TABLE IF NOT EXISTS coin_raffle_entries (
       raffle_id TEXT NOT NULL REFERENCES coin_raffles(id),
       user_id TEXT NOT NULL,
-      stake ANY NOT NULL DEFAULT 0 CHECK (stake >= 0),
+      stake INTEGER NOT NULL DEFAULT 0 CHECK (stake >= 0),
       request_id TEXT,
       PRIMARY KEY (raffle_id, user_id)
     ) STRICT;
@@ -42,7 +42,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
   }
   if (!entryColumns.some(({ name }) => name === "stake")) {
     db.exec(
-      "ALTER TABLE coin_raffle_entries ADD COLUMN stake ANY NOT NULL DEFAULT 0 CHECK (stake >= 0)",
+      "ALTER TABLE coin_raffle_entries ADD COLUMN stake INTEGER NOT NULL DEFAULT 0 CHECK (stake >= 0)",
     );
   }
   if (!entryColumns.some(({ name }) => name === "request_id")) {
@@ -101,10 +101,10 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
   function raffleWinner(raffle) {
     const players = entrants.all(raffle.id);
     if (raffle.mode === "mixed" && players.length > 1) {
-      let ticket = randomInt(coinCents(raffle.prize));
+      let ticket = randomInt(raffle.prize);
       for (const { user_id, stake } of players) {
-        if (ticket < coinCents(stake)) return user_id;
-        ticket -= coinCents(stake);
+        if (ticket < stake) return user_id;
+        ticket -= stake;
       }
       throw new Error("Currency raffle stakes do not match the pot.");
     }
@@ -115,7 +115,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
   function settle(raffle, now) {
     const winner = raffleWinner(raffle);
     const recipient = winner ?? raffle.creator_id;
-    const nextBalance = addCoins(balance(recipient), raffle.prize);
+    const nextBalance = balance(recipient) + raffle.prize;
     if (!isCoinAmount(nextBalance))
       throw new RangeError("Raffle recipient balance is too large.");
     updateBalance(recipient, nextBalance);
@@ -147,7 +147,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
           return { error: "There’s already a game in progress in this channel." };
         const funds = balance(creator);
         if (funds < prize) return { error: "You don't have enough Discord coins for that prize." };
-        updateBalance(creator, addCoins(funds, -prize));
+        updateBalance(creator, funds - prize);
         insert.run(id, channel, creator, prize, now + duration, "giveaway");
         return find.get(id);
       });
@@ -173,7 +173,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
     },
     wager(id, channel, user, stake, { mixed = false, joinOnly = false, raffleId } = {}, now = Date.now()) {
       if (!isPositiveCoinAmount(stake)) {
-        return { error: "Enter a positive amount with up to two decimal places." };
+        return { error: "Enter a positive whole-coin amount." };
       }
       return transaction(() => {
         const prior = request.get(id);
@@ -184,7 +184,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
             : { error: "That raffle entry was already used." };
         }
 
-        if (stake > maxWagerCoins) return { error: wagerLimitMessage };
+        if (stake > maxSharedCoins) return { error: "That entry would make the pot too large." };
         const raffle = active.get(channel);
         if (raffleId && raffle?.id !== raffleId) return { error: "That raffle has already ended." };
         if (raffle) {
@@ -197,7 +197,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
             if (mixed || stake !== fixedStake)
               return { error: `This fixed raffle requires ${fixedStake} coins per entry.` };
           }
-          if (raffle.prize > addCoins(maxSharedCoins, -stake))
+          if (raffle.prize > maxSharedCoins - stake)
             return { error: "That entry would make the pot too large." };
         } else {
           if (joinOnly) return { error: "There’s no open currency raffle in this channel." };
@@ -207,9 +207,9 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
 
         const funds = balance(user);
         if (funds < stake) return { error: "You don't have enough Discord coins for that entry." };
-        updateBalance(user, addCoins(funds, -stake));
+        updateBalance(user, funds - stake);
         if (raffle) {
-          growPot.run(addCoins(raffle.prize, stake), raffle.id);
+          growPot.run(raffle.prize + stake, raffle.id);
         } else {
           insert.run(
             id,

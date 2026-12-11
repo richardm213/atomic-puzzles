@@ -4,7 +4,7 @@ import { coinEmoji } from "../../coin-emoji.js";
 import { replyWithPages } from "../../paged-reply.js";
 
 const pageSize = 10;
-const coins = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const coins = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 export async function showLeaderboard(message, args, reply) {
   const pageArg = args[0] ?? "1";

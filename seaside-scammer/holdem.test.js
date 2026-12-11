@@ -214,9 +214,9 @@ test("Hold’em side pots split ties, retain dead money and refund the unmatched
 
   const tied = {
     seats: [
-      { cards: [21, 32], stake: 3.01 },
-      { cards: [22, 33], stake: 3.01 },
-      { cards: [20, 31], stake: 3.01, folded: true },
+      { cards: [21, 32], stake: 3 },
+      { cards: [22, 33], stake: 3 },
+      { cards: [20, 31], stake: 3, folded: true },
     ],
     board: state.board,
     first: 1,
@@ -224,10 +224,10 @@ test("Hold’em side pots split ties, retain dead money and refund the unmatched
   holdemSettlement(tied);
   assert.deepEqual(
     tied.seats.map(({ payout }) => payout),
-    [4.51, 4.51, 0],
+    [4, 4, 0],
   );
-  assert.equal(tied.seats[1].refund, 0.01);
-  assert.equal(tied.seats[1].stake, 3);
+  assert.equal(tied.seats[1].refund, 1);
+  assert.equal(tied.seats[1].stake, 2);
 
   const foldedSidePot = {
     seats: [{ stake: 3 }, { stake: 8, folded: true }, { stake: 9, folded: true }],
@@ -264,19 +264,18 @@ test("Hold’em wager presets size from the pot after calling and respect the ta
   assert.deepEqual(holdemPresetWager(state, "allin", 8), { action: "call", amount: 8 });
 });
 
-test("Hold’em counts the ante and earlier streets toward the hand limit", () => {
-  const seat = { user: "caller", stake: 995.5, streetStake: 0 };
+test("Hold’em allows a hand total above 1,000 within the table limit", () => {
+  const seat = { user: "caller", stake: 995, streetStake: 0 };
   const state = {
     high: 10, minRaise: 5, betLimit: 100, turn: 0,
     seats: [seat, { stake: 20, streetStake: 10 }],
   };
-  assert.ok(playHoldem(state, "raise", 15, 100, () => assert.fail("No debit is owed")));
-  assert.equal(playHoldem(state, "call", undefined, 100, (user, debit) => {
+  assert.equal(playHoldem(state, "raise", 15, 100, (user, debit) => {
     assert.equal(user, "caller");
-    assert.equal(debit, 4.5);
+    assert.equal(debit, 15);
   }), undefined);
-  assert.equal(seat.stake, 1_000);
-  assert.equal(seat.allIn, true);
+  assert.equal(seat.stake, 1_010);
+  assert.notEqual(seat.allIn, true);
 });
 
 test("a short Hold’em call settles the shared wallet and side pot together", async (t) => {

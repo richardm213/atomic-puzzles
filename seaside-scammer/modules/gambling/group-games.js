@@ -1,4 +1,4 @@
-import { addCoins, isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "../../coin-limits.js";
+import { isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "../../coin-limits.js";
 import {
   ALL_IN_CONFIRMATION_THRESHOLD,
   baccaratPayout,
@@ -159,7 +159,7 @@ export function createGroupGames(
   }
 
   function credit(user, amount) {
-    const next = addCoins(balance(user), amount);
+    const next = balance(user) + amount;
     if (!isCoinAmount(next)) throw new RangeError("Payout exceeds the supported balance.");
     if (amount) saveBalance(user, next);
     return next;
@@ -182,8 +182,8 @@ export function createGroupGames(
     holdemSettlement(table.state);
     for (const seat of table.state.seats) {
       const { user, stake, payout, refund = 0 } = seat;
-      const balance = credit(user, addCoins(payout, refund));
-      seat.change = addCoins(payout, -stake);
+      const balance = credit(user, payout + refund);
+      seat.change = payout - stake;
       remember(`group:${table.id}:${user}`, user, {
         kind: "poker",
         variant: "holdem",
@@ -226,8 +226,8 @@ export function createGroupGames(
           ...hand,
           ...blackjackPayout(hand.cards, state.dealer, hand.stake, !hand.split),
         }));
-        stake = hands.reduce((sum, hand) => addCoins(sum, hand.stake), 0);
-        const payout = hands.reduce((sum, hand) => addCoins(sum, hand.payout), 0);
+        stake = hands.reduce((sum, hand) => sum + hand.stake, 0);
+        const payout = hands.reduce((sum, hand) => sum + hand.payout, 0);
         round = {
           kind,
           player: hands[0].cards,
@@ -242,7 +242,7 @@ export function createGroupGames(
         const result = state.result;
         const wagers = rouletteWagers(seat);
         const payout = wagers.reduce(
-          (sum, { bet, stake }) => addCoins(sum, roulettePayout(result.number, bet, stake)),
+          (sum, { bet, stake }) => sum + roulettePayout(result.number, bet, stake),
           0,
         );
         round = {
@@ -260,8 +260,8 @@ export function createGroupGames(
             : baccaratPayout(result, seat.bet, stake);
         round = { ...result, payout, bet: seat.bet };
       }
-      const change = addCoins(round.payout, -stake);
-      const next = addCoins(balance(seat.user), round.payout);
+      const change = round.payout - stake;
+      const next = balance(seat.user) + round.payout;
       if (!isCoinAmount(next))
         throw new RangeError("Game payout exceeds the supported balance.");
       saveBalance(seat.user, next);
@@ -515,7 +515,7 @@ export function createGroupGames(
         state.stage = "settled";
         for (const seat of state.seats) {
           const payout = winner === null ? stake : seat.bet === winner ? payoutCoins(stake, 2) : 0;
-          seat.change = addCoins(payout, -stake);
+          seat.change = payout - stake;
           remember(`duel:${table.id}:${seat.user}`, seat.user, {
             ...result, kind: state.game, variant: "duel", bet: seat.bet,
             stake, payout, change: seat.change, balance: credit(seat.user, payout),
@@ -646,7 +646,7 @@ export function createGroupGames(
         const alreadyStaked = kind === "blackjack"
           ? blackjackPlayerStake(state.seats, user)
           : (seat?.stake ?? 0);
-        if (addCoins(alreadyStaked, stake) > maxWagerCoins) return { error: wagerLimitMessage };
+        if (alreadyStaked + stake > maxWagerCoins) return { error: wagerLimitMessage };
         if (stake <= 0 || stake > funds) return { error: "You don’t have enough spendable coins." };
         if (kind === "baccarat" && !baccaratWagerFits(bet, stake, funds))
           return { error: "Choose a smaller Perfect Pair wager." };
@@ -656,10 +656,10 @@ export function createGroupGames(
         if (seat) {
           const wagers = rouletteWagers(seat);
           const existing = wagers.find((wager) => wager.bet === bet);
-          if (existing) existing.stake = addCoins(existing.stake, stake);
+          if (existing) existing.stake += stake;
           else wagers.push({ bet, stake });
           seat.wagers = wagers;
-          seat.stake = addCoins(seat.stake, stake);
+          seat.stake += stake;
         } else {
           state.seats.push({
             user,
@@ -757,7 +757,7 @@ export function createGroupGames(
         const hand = seat.hands[state.turn.hand];
         const funds = balance(user);
         const totalStake = blackjackPlayerStake(state.seats, user);
-        if ((action === "split" || action === "double") && addCoins(totalStake, hand.stake) > maxWagerCoins)
+        if ((action === "split" || action === "double") && totalStake + hand.stake > maxWagerCoins)
           return { error: wagerLimitMessage };
         if (!blackjackMoves(hand.cards, hand.stake, funds, seat.hands.length === 1, totalStake).includes(action)) {
           return {

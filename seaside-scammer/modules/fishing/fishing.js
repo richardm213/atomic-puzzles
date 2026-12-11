@@ -1,4 +1,4 @@
-import { addCoins, isCoinAmount } from "../../coin-limits.js";
+import { isCoinAmount } from "../../coin-limits.js";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { fishIsAvailable, fishingSalvage, fishingSpots } from "./fishing-catalog.js";
@@ -204,7 +204,7 @@ export function createFishing(db, transaction, balance, saveBalance, roll = rand
       const conditions = fishingConditions(now);
       const result = { ...castLine(spot, previous.level, roll, conditions), ...conditions };
       if (result.coins) {
-        const nextBalance = addCoins(balance(user), result.coins);
+        const nextBalance = balance(user) + result.coins;
         if (!isCoinAmount(nextBalance)) return { error: "Your coin balance is too large." };
         saveBalance(user, nextBalance);
       }
