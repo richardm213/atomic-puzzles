@@ -1,19 +1,24 @@
 import { expect, test } from "./fixtures";
 
-test("alt-check notifications open the pending request in Shop redemptions", async ({ page }) => {
-  const redemption = {
+test("the admin fulfills an alt check with findings visible in the buyer's history", async ({
+  page,
+}) => {
+  let viewer = "seaside_tiramisu";
+  const findings = "The names belong to the same player. Both profiles list the same main account.";
+  let redemption = {
     id: 24,
     username: "e2e-player",
     item_key: "alt_check",
     cost: 4,
     status: "pending",
     created_at: "2026-12-11T12:00:00Z",
-    fulfilled_at: null,
-    fulfilled_by: null,
+    fulfilled_at: null as string | null,
+    fulfilled_by: null as string | null,
     request_details: { kind: "alts", accounts: ["first-player", "second-player"] },
+    alt_check_findings: null as string | null,
   };
   await page.route("**/api/auth/session", (route) =>
-    route.fulfill({ json: { user: { username: "seaside_tiramisu" } } }),
+    route.fulfill({ json: { user: { username: viewer } } }),
   );
   await page.route("**/api/notifications", (route) => {
     const { action } = route.request().postDataJSON();
@@ -35,17 +40,41 @@ test("alt-check notifications open the pending request in Shop redemptions", asy
       },
     });
   });
-  await page.route("**/api/coins", (route) =>
-    route.request().postDataJSON().action === "listRedemptions"
-      ? route.fulfill({ json: { redemptions: [redemption] } })
-      : route.fallback(),
-  );
+  await page.route("**/api/coins", (route) => {
+    const input = route.request().postDataJSON();
+    if (input.action === "listRedemptions")
+      return route.fulfill({ json: { redemptions: [redemption] } });
+    if (input.action === "fulfillAltCheck") {
+      expect(input).toEqual({ action: "fulfillAltCheck", id: redemption.id, findings });
+      redemption = {
+        ...redemption,
+        status: "fulfilled",
+        fulfilled_at: redemption.created_at,
+        fulfilled_by: viewer,
+        alt_check_findings: input.findings,
+      };
+      return route.fulfill({ json: { redemption } });
+    }
+    if (input.action === "history") return route.fulfill({ json: { result: [redemption] } });
+    if (input.action === "summary") return route.fulfill({ json: { result: { balance: 6 } } });
+    return route.fallback();
+  });
   await page.goto("/notifications");
   await page.getByRole("button", { name: /e2e-player requested an alt check/ }).click();
   await expect(page).toHaveURL(/\/admin\/shop-redemptions$/);
-  await expect(page.getByRole("listitem").filter({ hasText: "Alt check" })).toContainText(
-    "first-player, second-player",
-  );
+  const request = page.getByRole("listitem").filter({ hasText: "Alt check" });
+  await expect(request).toContainText("first-player, second-player");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await request.getByRole("button", { name: "Enter findings" }).click();
+  await expect(request.getByRole("button", { name: "Mark fulfilled" })).toBeDisabled();
+  await request.getByRole("textbox", { name: /Findings and brief explanation/ }).fill(findings);
+  await request.getByRole("button", { name: "Mark fulfilled" }).click();
+  await expect(request).toHaveCount(0);
+  await page.getByRole("button", { name: /^fulfilled/i }).click();
+  await expect(request).toContainText(findings);
+  viewer = redemption.username;
+  await page.goto("/shop");
+  await expect(page.getByRole("region", { name: "Purchase history" })).toContainText(findings);
 });
 
 test("hidden textures are selectable only for the complimentary account", async ({ page }) => {

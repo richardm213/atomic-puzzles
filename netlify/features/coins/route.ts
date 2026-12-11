@@ -1,7 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { altCheckRequestSchema } from "../../../shared/domain/altCheck";
+import {
+  ALT_CHECK_FINDINGS_MAX_LENGTH,
+  altCheckRequestSchema,
+} from "../../../shared/domain/altCheck";
 import {
   ALT_CHECK_PRICE,
   COIN_TRANSACTION_REASONS,
@@ -53,6 +56,8 @@ const coinTransactionReasonSchema = z.enum(COIN_TRANSACTION_REASONS);
 const coinTransactionsPageSize = 50;
 const leaderboardQueryPageSize = 1_000;
 const hiddenLeaderboardUsernames = new Set(["admin", "prediction_admin"]);
+const redemptionColumns =
+  "id,username,item_key,cost,status,created_at,fulfilled_at,fulfilled_by,request_details,alt_check_findings";
 
 type CoinAccountRow = { username: string; balance: number };
 const loadAllLeaderboardRows = async <Row>(
@@ -94,6 +99,11 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("claimDaily") }),
   z.object({ action: z.literal("listRedemptions") }),
+  z.object({
+    action: z.literal("fulfillAltCheck"),
+    id: z.number().int().positive(),
+    findings: z.string().trim().min(1).max(ALT_CHECK_FINDINGS_MAX_LENGTH),
+  }),
   z.object({
     action: z.literal("updateRedemption"),
     id: z.number().int().positive(),
@@ -283,7 +293,11 @@ export const coinsRoute = async (event: FunctionEvent) => {
   // Version 2 site sessions already contain the canonical username. Do not make
   // purchases depend on a second archive lookup, which can fail independently.
   const username = sessionUsername.trim().toLowerCase();
-  if (input.action === "listRedemptions" || input.action === "updateRedemption") {
+  if (
+    input.action === "listRedemptions" ||
+    input.action === "updateRedemption" ||
+    input.action === "fulfillAltCheck"
+  ) {
     if (username !== coinAdmin) {
       throw new HttpError(403, "Shop administration is restricted.");
     }
@@ -291,13 +305,11 @@ export const coinsRoute = async (event: FunctionEvent) => {
     if (input.action === "listRedemptions") {
       let { data, error } = await supabase
         .from("shop_redemptions")
-        .select(
-          "id,username,item_key,cost,status,created_at,fulfilled_at,fulfilled_by,request_details",
-        )
+        .select(redemptionColumns)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(500);
-      if (error?.code === "42703" && /request_details/i.test(error.message)) {
+      if (error?.code === "42703" && /request_details|alt_check_findings/i.test(error.message)) {
         const legacyResult = await supabase
           .from("shop_redemptions")
           .select("id,username,item_key,cost,status,created_at,fulfilled_at,fulfilled_by")
@@ -308,34 +320,38 @@ export const coinsRoute = async (event: FunctionEvent) => {
           legacyResult.data?.map((redemption) => ({
             ...redemption,
             request_details: {},
+            alt_check_findings: null,
           })) ?? null;
         error = legacyResult.error;
       }
       if (error) throw new Error(`Unable to load shop redemptions: ${error.message}`);
       return identityResponse(identity, 200, { redemptions: data });
     }
-    const { data, error } = input.freeAltLink
-      ? await supabase
-          .from("shop_redemptions")
-          .update({
-            status: input.status,
-            fulfilled_by: username,
-            fulfilled_at: new Date().toISOString(),
-          })
-          .eq("id", input.id)
-          .eq("status", "pending")
-          .eq("item_key", "alt_check")
-          .eq("request_details->>kind", "link_alt")
-          .eq("cost", 0)
-          .select(
-            "id,username,item_key,cost,status,created_at,fulfilled_at,fulfilled_by,request_details",
-          )
-          .maybeSingle()
-      : await supabase.rpc("update_shop_redemption_status", {
-          p_id: input.id,
-          p_status: input.status,
-          p_updated_by: username,
-        });
+    let result;
+    if (input.action === "fulfillAltCheck" || input.freeAltLink) {
+      const update = supabase
+        .from("shop_redemptions")
+        .update({
+          status: input.action === "fulfillAltCheck" ? "fulfilled" : input.status,
+          fulfilled_by: username,
+          fulfilled_at: new Date().toISOString(),
+          ...(input.action === "fulfillAltCheck" && { alt_check_findings: input.findings }),
+        })
+        .eq("id", input.id)
+        .eq("status", "pending")
+        .eq("item_key", "alt_check");
+      if (input.action === "updateRedemption") {
+        update.eq("request_details->>kind", "link_alt").eq("cost", 0);
+      }
+      result = await update.select(redemptionColumns).maybeSingle();
+    } else {
+      result = await supabase.rpc("update_shop_redemption_status", {
+        p_id: input.id,
+        p_status: input.status,
+        p_updated_by: username,
+      });
+    }
+    const { data, error } = result;
     if (error) {
       if (/pending shop redemption not found/i.test(error.message)) {
         throw new HttpError(409, "This redemption is no longer pending.");
@@ -347,7 +363,7 @@ export const coinsRoute = async (event: FunctionEvent) => {
   }
   if (input.action === "history") {
     const supabase = createServerSupabase("Atomic Coins service");
-    const columns = "id,item_key,cost,status,created_at,fulfilled_at";
+    const columns = "id,item_key,cost,status,created_at,fulfilled_at,alt_check_findings";
     const { data, error } = await supabase
       .from("shop_redemptions")
       .select(columns)

@@ -1,7 +1,12 @@
 begin;
 
 alter table public.shop_redemptions
-  add column if not exists request_details jsonb not null default '{}'::jsonb;
+  add column if not exists request_details jsonb not null default '{}'::jsonb,
+  add column if not exists alt_check_findings text
+    check (alt_check_findings is null or (
+      item_key = 'alt_check' and status = 'fulfilled'
+      and length(btrim(alt_check_findings, E' \t\r\n')) between 1 and 1000
+    ));
 
 -- Keep the existing shop rules and allow the correctly priced alt-check batches.
 do $$

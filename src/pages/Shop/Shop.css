@@ -458,6 +458,13 @@
   font-size: 13px;
 }
 
+.redemptionHistoryFindings {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+
 .redemptionHistoryMeta {
   flex: 0 0 auto;
   display: grid;

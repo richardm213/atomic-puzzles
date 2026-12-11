@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const ALT_CHECK_FINDINGS_MAX_LENGTH = 1000;
+
 const accountName = z
   .string()
   .trim()

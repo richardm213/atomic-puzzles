@@ -638,7 +638,9 @@ describe("coins function", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body).redemptions).toEqual([{ ...legacyRow, request_details: {} }]);
+    expect(JSON.parse(response.body).redemptions).toEqual([
+      { ...legacyRow, request_details: {}, alt_check_findings: null },
+    ]);
   });
 
   it("rejects cross-site gifts before contacting the database", async () => {
@@ -841,5 +843,44 @@ describe("coins function", () => {
       p_status: "fulfilled",
       p_updated_by: "seaside_tiramisu",
     });
+  });
+
+  it("stores trimmed findings only when the admin fulfills a pending alt check", async () => {
+    const query = {
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn(async () => ({
+        data: { id: 24, status: "fulfilled", alt_check_findings: "Findings" },
+        error: null,
+      })),
+    };
+    const from = vi.fn(() => query);
+    mocks.createClient.mockReturnValue({ from });
+    const send = (username: string, findings: string) =>
+      handler({
+        httpMethod: "POST",
+        headers: requestHeaders(username),
+        body: JSON.stringify({ action: "fulfillAltCheck", id: 24, findings }),
+      });
+
+    expect((await send("buyer", "Findings")).statusCode).toBe(403);
+    expect((await send("seaside_tiramisu", "  ")).statusCode).toBe(400);
+    expect(from).not.toHaveBeenCalled();
+    const result = await send("seaside_tiramisu", " Findings ");
+    expect(result.statusCode).toBe(200);
+    expect(query.update).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        status: "fulfilled",
+        fulfilled_by: "seaside_tiramisu",
+        alt_check_findings: "Findings",
+      }),
+    );
+    expect(query.eq.mock.calls).toEqual([
+      ["id", 24],
+      ["status", "pending"],
+      ["item_key", "alt_check"],
+    ]);
+    expect(JSON.parse(result.body).redemption.alt_check_findings).toBe("Findings");
   });
 });

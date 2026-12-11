@@ -56,6 +56,16 @@ begin
     or (select balance from public.coin_accounts where username = buyer) <> 6 then
     raise exception 'An unaffordable request changed the queue or wallet';
   end if;
+
+  update public.shop_redemptions
+  set status = 'fulfilled', fulfilled_by = 'seaside_tiramisu', fulfilled_at = now(),
+      alt_check_findings = 'Both names belong to the same player.'
+  where id = (paid->>'redemptionId')::bigint and item_key = 'alt_check' and status = 'pending';
+  if not found or not exists (
+    select 1 from public.shop_redemptions
+    where id = (paid->>'redemptionId')::bigint and username = buyer
+      and status = 'fulfilled' and alt_check_findings = 'Both names belong to the same player.'
+  ) then raise exception 'Findings were not saved on fulfillment'; end if;
 end
 $$;
 rollback;

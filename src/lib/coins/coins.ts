@@ -64,6 +64,7 @@ export type RedemptionHistoryItem = {
   status: ShopRedemptionStatus;
   createdAt: string;
   fulfilledAt: string | null;
+  altCheckFindings: string | null;
 };
 
 const summarySchema = z.object({
@@ -91,6 +92,7 @@ const redemptionHistorySchema = z.object({
         status: z.enum(SHOP_REDEMPTION_STATUSES),
         created_at: z.string(),
         fulfilled_at: z.string().nullable(),
+        alt_check_findings: z.string().nullable().optional(),
       })
       .transform((item) => ({
         id: item.id,
@@ -99,6 +101,7 @@ const redemptionHistorySchema = z.object({
         status: item.status,
         createdAt: item.created_at,
         fulfilledAt: item.fulfilled_at,
+        altCheckFindings: item.alt_check_findings ?? null,
       })),
   ),
 });

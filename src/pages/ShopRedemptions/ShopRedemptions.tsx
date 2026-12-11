@@ -4,6 +4,7 @@ import { faCheck, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useMemo, useState } from "react";
 
+import { ALT_CHECK_FINDINGS_MAX_LENGTH } from "../../../shared/domain/altCheck";
 import { isShopTextureKey, SHOP_TEXTURE_LABELS } from "../../../shared/domain/coins";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
@@ -11,6 +12,7 @@ import { Seo } from "../../components/Seo/Seo";
 import { useAuth } from "../../context/AuthContext";
 import {
   fetchShopRedemptions,
+  fulfillAltCheck,
   type ShopRedemption,
   type ShopRedemptionStatus,
   updateShopRedemption,
@@ -82,6 +84,12 @@ const RedemptionDetails = ({ redemption }: { redemption: ShopRedemption }) => {
             <dd style={{ whiteSpace: "pre-wrap" }}>{reasoning}</dd>
           </div>
         ) : null}
+        {redemption.altCheckFindings ? (
+          <div>
+            <dt>Findings</dt>
+            <dd>{redemption.altCheckFindings}</dd>
+          </div>
+        ) : null}
       </dl>
     );
   }
@@ -128,6 +136,7 @@ export const ShopRedemptionsPage = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<RedemptionFilter>("pending");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [findingsDraft, setFindingsDraft] = useState<{ id: number; text: string } | null>(null);
   const [error, setError] = useState("");
   const isAdmin = normalizeUsername(user?.username) === SHOP_ADMIN;
 
@@ -170,6 +179,13 @@ export const ShopRedemptionsPage = () => {
   );
 
   const updateStatus = async (redemption: ShopRedemption, status: "fulfilled" | "cancelled") => {
+    const isAltFulfillment = status === "fulfilled" && redemption.itemKey === "alt_check";
+    const findings = findingsDraft?.id === redemption.id ? findingsDraft.text.trim() : "";
+    if (isAltFulfillment && !findings) {
+      setFindingsDraft({ id: redemption.id, text: "" });
+      setError("");
+      return;
+    }
     if (
       status === "cancelled" &&
       !window.confirm(
@@ -183,14 +199,17 @@ export const ShopRedemptionsPage = () => {
     setUpdatingId(redemption.id);
     setError("");
     try {
-      const updated = await updateShopRedemption(
-        redemption.id,
-        status,
-        redemption.itemKey === "alt_check" && redemption.cost === 0,
-      );
+      const updated = isAltFulfillment
+        ? await fulfillAltCheck(redemption.id, findings)
+        : await updateShopRedemption(
+            redemption.id,
+            status,
+            redemption.itemKey === "alt_check" && redemption.cost === 0,
+          );
       setRedemptions((current) =>
         current.map((entry) => (entry.id === updated.id ? updated : entry)),
       );
+      if (findingsDraft?.id === updated.id) setFindingsDraft(null);
     } catch (updateError) {
       setError(getErrorMessage(updateError, "Unable to update redemption."));
     } finally {
@@ -235,68 +254,114 @@ export const ShopRedemptionsPage = () => {
 
             {visibleRedemptions.length ? (
               <ol className="shopRedemptionList">
-                {visibleRedemptions.map((redemption) => (
-                  <li key={redemption.id}>
-                    <div className="shopRedemptionTopline">
-                      <div>
-                        <strong>
-                          {isShopTextureKey(redemption.itemKey)
-                            ? `${SHOP_TEXTURE_LABELS[redemption.itemKey]} texture`
-                            : itemNames[redemption.itemKey]}
-                        </strong>
-                        <PlayerLink username={redemption.username}>
-                          {redemption.username}
-                        </PlayerLink>
-                      </div>
-                      <span className={`shopRedemptionStatus ${redemption.status}`}>
-                        {redemption.status}
-                      </span>
-                    </div>
-                    <RedemptionDetails redemption={redemption} />
-                    <div className="shopRedemptionMeta">
-                      <span>
-                        {redemption.cost === 0
-                          ? "Free"
-                          : `${redemption.cost.toLocaleString()} coins`}
-                      </span>
-                      <time dateTime={redemption.createdAt}>
-                        {formatLocalDateTime(redemption.createdAt)}
-                      </time>
-                      {redemption.fulfilledBy && redemption.fulfilledAt ? (
-                        <span>
-                          {redemption.status === "cancelled" ? "Cancelled" : "Fulfilled"} by
-                          {redemption.fulfilledBy} · {formatLocalDateTime(redemption.fulfilledAt)}
+                {visibleRedemptions.map((redemption) => {
+                  const draft = findingsDraft?.id === redemption.id ? findingsDraft : null;
+                  return (
+                    <li key={redemption.id}>
+                      <div className="shopRedemptionTopline">
+                        <div>
+                          <strong>
+                            {isShopTextureKey(redemption.itemKey)
+                              ? `${SHOP_TEXTURE_LABELS[redemption.itemKey]} texture`
+                              : itemNames[redemption.itemKey]}
+                          </strong>
+                          <PlayerLink username={redemption.username}>
+                            {redemption.username}
+                          </PlayerLink>
+                        </div>
+                        <span className={`shopRedemptionStatus ${redemption.status}`}>
+                          {redemption.status}
                         </span>
-                      ) : null}
-                    </div>
-                    {redemption.status === "pending" ? (
-                      <div className="shopRedemptionActions">
-                        <button
-                          type="button"
-                          className="cancel"
-                          disabled={updatingId !== null}
-                          onClick={() => void updateStatus(redemption, "cancelled")}
-                        >
-                          <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
-                          {redemption.cost === 0 ? "Cancel request" : "Cancel & refund"}
-                        </button>
-                        <button
-                          type="button"
-                          className="fulfill"
-                          disabled={updatingId !== null}
-                          onClick={() => void updateStatus(redemption, "fulfilled")}
-                        >
-                          <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
-                          {updatingId === redemption.id
-                            ? "Updating…"
-                            : redemption.itemKey === "username_change"
-                              ? "Approve & fulfill"
-                              : "Mark fulfilled"}
-                        </button>
                       </div>
-                    ) : null}
-                  </li>
-                ))}
+                      <RedemptionDetails redemption={redemption} />
+                      <div className="shopRedemptionMeta">
+                        <span>
+                          {redemption.cost === 0
+                            ? "Free"
+                            : `${redemption.cost.toLocaleString()} coins`}
+                        </span>
+                        <time dateTime={redemption.createdAt}>
+                          {formatLocalDateTime(redemption.createdAt)}
+                        </time>
+                        {redemption.fulfilledBy && redemption.fulfilledAt ? (
+                          <span>
+                            {redemption.status === "cancelled" ? "Cancelled" : "Fulfilled"} by
+                            {redemption.fulfilledBy} · {formatLocalDateTime(redemption.fulfilledAt)}
+                          </span>
+                        ) : null}
+                      </div>
+                      {redemption.status === "pending" && draft ? (
+                        <form
+                          className="shopRedemptionFindingsForm"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void updateStatus(redemption, "fulfilled");
+                          }}
+                        >
+                          <label>
+                            Findings and brief explanation
+                            <textarea
+                              autoFocus
+                              required
+                              rows={4}
+                              maxLength={ALT_CHECK_FINDINGS_MAX_LENGTH}
+                              value={draft.text}
+                              disabled={updatingId !== null}
+                              onChange={(event) =>
+                                setFindingsDraft({ id: redemption.id, text: event.target.value })
+                              }
+                            />
+                            <small>Visible to the requester in their purchase history.</small>
+                          </label>
+                          <div className="shopRedemptionActions">
+                            <button
+                              type="button"
+                              disabled={updatingId !== null}
+                              onClick={() => setFindingsDraft(null)}
+                            >
+                              Back
+                            </button>
+                            <button
+                              type="submit"
+                              className="fulfill"
+                              disabled={updatingId !== null || !draft.text.trim()}
+                            >
+                              <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
+                              {updatingId === redemption.id ? "Updating…" : "Mark fulfilled"}
+                            </button>
+                          </div>
+                        </form>
+                      ) : redemption.status === "pending" ? (
+                        <div className="shopRedemptionActions">
+                          <button
+                            type="button"
+                            className="cancel"
+                            disabled={updatingId !== null}
+                            onClick={() => void updateStatus(redemption, "cancelled")}
+                          >
+                            <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
+                            {redemption.cost === 0 ? "Cancel request" : "Cancel & refund"}
+                          </button>
+                          <button
+                            type="button"
+                            className="fulfill"
+                            disabled={updatingId !== null}
+                            onClick={() => void updateStatus(redemption, "fulfilled")}
+                          >
+                            <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
+                            {updatingId === redemption.id
+                              ? "Updating…"
+                              : redemption.itemKey === "alt_check"
+                                ? "Enter findings"
+                                : redemption.itemKey === "username_change"
+                                  ? "Approve & fulfill"
+                                  : "Mark fulfilled"}
+                          </button>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ol>
             ) : (
               <p className="shopRedemptionsState">

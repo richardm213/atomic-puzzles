@@ -20,6 +20,7 @@ export type ShopRedemption = {
   fulfilledAt: string | null;
   fulfilledBy: string | null;
   requestDetails: Record<string, unknown>;
+  altCheckFindings: string | null;
 };
 
 const itemKeySchema = z.enum(SHOP_ITEM_KEYS);
@@ -35,6 +36,7 @@ const redemptionRowSchema = z
     fulfilled_at: z.string().nullable(),
     fulfilled_by: z.string().nullable(),
     request_details: z.record(z.string(), z.unknown()).optional().default({}),
+    alt_check_findings: z.string().nullable().optional(),
   })
   .transform((row) => ({
     id: row.id,
@@ -46,6 +48,7 @@ const redemptionRowSchema = z
     fulfilledAt: row.fulfilled_at,
     fulfilledBy: row.fulfilled_by,
     requestDetails: row.request_details,
+    altCheckFindings: row.alt_check_findings ?? null,
   }));
 
 const listSchema = z.object({ redemptions: z.array(redemptionRowSchema) });
@@ -64,19 +67,26 @@ export const fetchShopRedemptions = async (): Promise<ShopRedemption[]> => {
   return response.redemptions;
 };
 
-export const updateShopRedemption = async (
+const submitRedemptionUpdate = async (body: Record<string, unknown>): Promise<ShopRedemption> => {
+  const response = await postApi("/api/coins", body, {
+    schema: updateSchema,
+    errorMessage: "Unable to update this redemption.",
+    invalidMessage: "The redemption service returned invalid data.",
+  });
+  return response.redemption;
+};
+
+export const updateShopRedemption = (
   id: number,
   status: Exclude<ShopRedemptionStatus, "pending">,
   freeAltLink = false,
-): Promise<ShopRedemption> => {
-  const response = await postApi(
-    "/api/coins",
-    { action: "updateRedemption", id, status, ...(freeAltLink ? { freeAltLink } : {}) },
-    {
-      schema: updateSchema,
-      errorMessage: "Unable to update this redemption.",
-      invalidMessage: "The redemption service returned invalid data.",
-    },
-  );
-  return response.redemption;
-};
+): Promise<ShopRedemption> =>
+  submitRedemptionUpdate({
+    action: "updateRedemption",
+    id,
+    status,
+    ...(freeAltLink ? { freeAltLink } : {}),
+  });
+
+export const fulfillAltCheck = (id: number, findings: string): Promise<ShopRedemption> =>
+  submitRedemptionUpdate({ action: "fulfillAltCheck", id, findings });

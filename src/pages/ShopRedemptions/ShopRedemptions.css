@@ -186,6 +186,28 @@
   gap: var(--space-2);
 }
 
+.shopRedemptionFindingsForm,
+.shopRedemptionFindingsForm label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.shopRedemptionFindingsForm textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.shopRedemptionFindingsForm small {
+  color: var(--color-muted);
+}
+
 .shopRedemptionActions button {
   min-height: 42px;
   display: inline-flex;
@@ -224,6 +246,7 @@
 
 .shopRedemptionFilters button:focus-visible,
 .shopRedemptionTopline a:focus-visible,
+.shopRedemptionFindingsForm textarea:focus-visible,
 .shopRedemptionActions button:focus-visible {
   outline: 3px solid var(--color-primary-ring);
   outline-offset: 2px;

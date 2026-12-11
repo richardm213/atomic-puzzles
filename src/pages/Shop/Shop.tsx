@@ -54,11 +54,11 @@ type ShopItemIcon =
   | { kind: "lichess" }
   | { kind: "emoji"; value: string };
 
-function catalogIcon(item: (typeof SHOP_CATALOG)[number]): ShopItemIcon {
+const catalogIcon = (item: (typeof SHOP_CATALOG)[number]): ShopItemIcon => {
   if (item.key === "flowers_500") return { kind: "emoji", value: "🌸" };
   if (item.category === "lichess") return { kind: "lichess" };
   return { kind: "fontawesome", icon: item.category === "themes" ? faPalette : faDiscord };
-}
+};
 
 const shopItems = SHOP_CATALOG.map((item) => ({
   ...item,
@@ -73,7 +73,7 @@ const shopItems = SHOP_CATALOG.map((item) => ({
     : COIN_PRICE_IMAGE,
 }));
 
-function purchaseAvailability(purchase: RedemptionHistoryItem, now: Date): string | undefined {
+const purchaseAvailability = (purchase: RedemptionHistoryItem, now: Date): string | undefined => {
   if (purchase.id <= 0 || purchase.status === "cancelled") return;
   if (isShopThemeKey(purchase.itemKey) || isShopTextureKey(purchase.itemKey)) {
     return purchase.status === "fulfilled" ? "Owned" : undefined;
@@ -84,7 +84,7 @@ function purchaseAvailability(purchase: RedemptionHistoryItem, now: Date): strin
     purchasedAt.getUTCMonth() === now.getUTCMonth()
     ? "Bought this month"
     : undefined;
-}
+};
 
 const historicalShopItemNames: Partial<Record<ShopItemKey, string>> = {
   username_change: "Change username",
@@ -180,6 +180,7 @@ export const ShopPage = () => {
             status: "pending",
             createdAt: new Date().toISOString(),
             fulfilledAt: null,
+            altCheckFindings: null,
           },
           ...previousHistory,
         ]);
@@ -536,6 +537,9 @@ export const ShopPage = () => {
                         <time dateTime={redemption.createdAt}>
                           {redemptionDateFormatter.format(new Date(redemption.createdAt))}
                         </time>
+                        {redemption.altCheckFindings ? (
+                          <p className="redemptionHistoryFindings">{redemption.altCheckFindings}</p>
+                        ) : null}
                       </div>
                       <div className="redemptionHistoryMeta">
                         <span className={`redemptionStatus ${redemption.status}`}>
