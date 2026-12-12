@@ -539,3 +539,35 @@ test("tournament game details show post-game scores and clear the clinch marker 
   await expect(details.getByLabel(/match points$/)).toHaveCount(0);
   await expect(comments).toHaveCount(0);
 });
+
+test("deleting a move from a puzzle draft also removes its transposed copy", async ({ page }) => {
+  const fixture = transpositionFixtures.find((puzzle) => puzzle.id === "shared-delete")!;
+  await page.route("**/api/puzzles/submit", (route) => route.fulfill({ json: { puzzleId: null } }));
+  await page.goto("/analysis");
+  const fen = page.getByRole("textbox", { name: "FEN", exact: true });
+  await fen.fill(fixture.fen);
+  await fen.press("Enter");
+  await page.getByRole("button", { name: "Submit puzzle", exact: true }).click();
+
+  const pgn = page.getByRole("textbox", { name: "PGN", exact: true });
+  await pgn.fill(fixture.solution);
+  await pgn.press("Enter");
+  const composer = page.getByRole("form", { name: "Puzzle draft" });
+  const deletedMove = composer.getByRole("button", { name: /cxd4$/ });
+  await expect(deletedMove).toHaveCount(1);
+  await deletedMove.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+
+  await expect(deletedMove).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: /b6$/ })).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+  const lines = (pgn: string) =>
+    parseSolutionUciLines(fixture.fen, pgn)
+      .map((line) => convertUciLineToSan(fixture.fen, line).join(" "))
+      .sort();
+  await expect
+    .poll(async () => lines(await pgn.inputValue()))
+    .toEqual(lines(fixture.solution.replaceAll(" cxd4", "")));
+});

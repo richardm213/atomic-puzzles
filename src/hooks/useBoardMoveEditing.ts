@@ -9,20 +9,20 @@ import {
   serializeSanLinesToPgn,
   splitSolutionMove,
 } from "../lib/chess/pgn";
+import { synchronizeTranspositions } from "../lib/chess/transpositions";
 import type { BoardLineRef, SolutionNavigation } from "../types/chessboard";
 
 const editedLineNavigation = (
   fen: string,
   lines: string[][],
-  lineIndex: number,
-  ply: number,
+  retainedMoves: string[],
 ): SolutionNavigation => {
   const pgn = serializeSanLinesToPgn(fen, lines);
   return buildBoardLoadNavigation({
     fen,
     pgn,
-    line: pgnLineIndexForPrefix(fen, pgn, lines[lineIndex]?.slice(0, ply) ?? []),
-    ply,
+    line: pgnLineIndexForPrefix(fen, pgn, retainedMoves),
+    ply: retainedMoves.length,
   });
 };
 
@@ -54,7 +54,7 @@ export const useBoardMoveEditing = ({
               )
             : line,
         );
-        onNavigate(editedLineNavigation(fen, next, lineIndex, moveIndex + 1));
+        onNavigate(editedLineNavigation(fen, next, next[lineIndex]?.slice(0, moveIndex + 1) ?? []));
         return;
       }
       const navigation = boardLineAnnotationNavigation(target, moveIndex + 1, annotation);
@@ -66,7 +66,9 @@ export const useBoardMoveEditing = ({
     (lineIndex: number, moveIndex: number) => {
       const pruned = prunePgnLinesFromMove(lines, lineIndex, moveIndex, sameSolutionMove);
       if (!pruned.changed) return;
-      onNavigate(editedLineNavigation(fen, pruned.lines, pruned.lineIndex, pruned.ply));
+      const retainedMoves = pruned.lines[pruned.lineIndex]?.slice(0, pruned.ply) ?? [];
+      const next = synchronizeTranspositions(fen, pruned.lines, lines);
+      onNavigate(editedLineNavigation(fen, next, retainedMoves));
     },
     [fen, lines, onNavigate],
   );

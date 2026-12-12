@@ -22,5 +22,11 @@
     "fen": "rnbqkb1r/p1p3p1/5p1n/1p2p2p/3P1B2/N1P4N/PP3PPP/R2QKB1R w KQkq - 1 9",
     "solution": "9. Bc4 (9. f3 Ng4 10. Bc4 Nf2 11. Qb1 Nd3+ 12. Bxd3 g6 13. O-O Bh6 14. Re1 O-O 15. Qc1) Ng4 10. f3 Nf2 11. Qb1 Nd3+ 12. Bxd3 g6 13. O-O Bh6 14. Re1 O-O 15. Qc1 *",
     "transpositions": 1
+  },
+  {
+    "id": "shared-delete",
+    "fen": "1n2k2r/2p5/8/1P6/3P2n1/8/5P2/2BQK3 w - - 0 9",
+    "solution": "9. f3 Na6 10. fxg4 (10. Ba3 Nb4 11. fxg4 c5 12. Bxb4 (12. Qh5 Rxh5 13. b6 cxd4)) Nb4 11. Ba3 c5 12. Bxb4 (12. Qh5 Rxh5 13. b6 cxd4)",
+    "transpositions": 1
   }
 ]

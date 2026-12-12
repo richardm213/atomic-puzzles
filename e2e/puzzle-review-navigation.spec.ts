@@ -843,3 +843,33 @@ test("explanations and comment reactions share emotes without extra discussion r
   await page.keyboard.press("Escape");
   await expect(controls.getByRole("button", { name: "Comment actions" })).toBeFocused();
 });
+
+test("deleting a shared puzzle variation preserves both move orders", async ({ page }) => {
+  const fixture = transpositionFixtures.find((puzzle) => puzzle.id === "shared-delete")!;
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username: "seaside_tiramisu" } } }),
+  );
+  await page.route("**/api/puzzles/admin", (route) =>
+    route.fulfill({
+      json: {
+        puzzle: { ...queuePuzzle, fen: fixture.fen, solution: fixture.solution, tags: [] },
+        attempts: [],
+      },
+    }),
+  );
+  await page.route("**/api/puzzles/submit", (route) => route.fulfill({ json: { puzzleId: null } }));
+  await page.goto("/puzzles/recent");
+  await page.getByRole("button", { name: "Edit puzzle", exact: true }).click();
+  const moves = page.getByRole("region", { name: "Solution moves" });
+  await moves.getByRole("button", { name: /Qh5\+?$/ }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+
+  const pgn = page.getByRole("textbox", { name: "Solution PGN", exact: true });
+  await expect
+    .poll(async () =>
+      parseSolutionUciLines(fixture.fen, await pgn.inputValue()).map((line) =>
+        convertUciLineToSan(fixture.fen, line).at(-1),
+      ),
+    )
+    .toEqual(["Bxb4", "Bxb4"]);
+});
