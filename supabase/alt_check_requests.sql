@@ -108,6 +108,32 @@ $$;
 revoke all on function public.request_alt_check(text, uuid, text, text[], text, text) from public, anon, authenticated;
 grant execute on function public.request_alt_check(text, uuid, text, text[], text, text) to service_role;
 
+create or replace function public.notify_fulfilled_alt_check()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.notifications (
+    recipient_username, notification_type, feature_key, feature_message, feature_path
+  ) values (
+    new.username, 'feature', 'alt-check-fulfilled:' || new.id,
+    'Your alt check is complete. ' || new.alt_check_findings, '/shop'
+  ) on conflict do nothing;
+  return new;
+end;
+$$;
+
+revoke all on function public.notify_fulfilled_alt_check() from public, anon, authenticated;
+drop trigger if exists notify_fulfilled_alt_check on public.shop_redemptions;
+create trigger notify_fulfilled_alt_check
+after update of status on public.shop_redemptions
+for each row
+when (old.status = 'pending' and new.status = 'fulfilled'
+      and new.item_key = 'alt_check' and new.alt_check_findings is not null)
+execute function public.notify_fulfilled_alt_check();
+
 notify pgrst, 'reload schema';
 
 commit;

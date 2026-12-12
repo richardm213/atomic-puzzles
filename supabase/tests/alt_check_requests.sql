@@ -66,6 +66,19 @@ begin
     where id = (paid->>'redemptionId')::bigint and username = buyer
       and status = 'fulfilled' and alt_check_findings = 'Both names belong to the same player.'
   ) then raise exception 'Findings were not saved on fulfillment'; end if;
+
+  update public.shop_redemptions set status = 'fulfilled' where id = (paid->>'redemptionId')::bigint;
+  update public.shop_redemptions set status = 'cancelled' where id = (free->>'redemptionId')::bigint;
+  if (select count(*) from public.notifications
+      where recipient_username = buyer and feature_key = 'alt-check-fulfilled:' || (paid->>'redemptionId')) <> 1
+    or not exists (select 1 from public.notifications
+      where recipient_username = buyer and feature_key = 'alt-check-fulfilled:' || (paid->>'redemptionId')
+        and feature_message = 'Your alt check is complete. Both names belong to the same player.'
+        and feature_path = '/shop' and read_at is null)
+    or exists (select 1 from public.notifications
+      where recipient_username = buyer and feature_key = 'alt-check-fulfilled:' || (free->>'redemptionId')) then
+    raise exception 'Expected one unread fulfillment notification with findings and none for cancellation';
+  end if;
 end
 $$;
 rollback;

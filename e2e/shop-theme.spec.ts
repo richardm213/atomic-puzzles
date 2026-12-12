@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("the admin fulfills an alt check with findings visible in the buyer's history", async ({
+test("the buyer receives the alt check findings when the admin fulfills the request", async ({
   page,
 }) => {
   let viewer = "seaside_tiramisu";
@@ -22,17 +22,28 @@ test("the admin fulfills an alt check with findings visible in the buyer's histo
   );
   await page.route("**/api/notifications", (route) => {
     const { action } = route.request().postDataJSON();
+    const admin = viewer === "seaside_tiramisu";
     return route.fulfill({
       json: {
         unreadCount: action === "markRead" ? 0 : 1,
         notifications: [
           {
-            id: 1,
-            recipient_username: "seaside_tiramisu",
-            actor_username: redemption.username,
-            notification_type: "shop_redemption",
-            shop_item_key: redemption.item_key,
-            redemption_id: redemption.id,
+            ...(admin
+              ? {
+                  id: 1,
+                  actor_username: redemption.username,
+                  notification_type: "shop_redemption",
+                  shop_item_key: redemption.item_key,
+                  redemption_id: redemption.id,
+                }
+              : {
+                  id: 2,
+                  notification_type: "feature",
+                  feature_key: `alt-check-fulfilled:${redemption.id}`,
+                  feature_message: `Your alt check is complete. ${redemption.alt_check_findings}`,
+                  feature_path: "/shop",
+                }),
+            recipient_username: viewer,
             created_at: redemption.created_at,
             read_at: action === "markRead" ? redemption.created_at : null,
           },
@@ -73,7 +84,11 @@ test("the admin fulfills an alt check with findings visible in the buyer's histo
   await page.getByRole("button", { name: /^fulfilled/i }).click();
   await expect(request).toContainText(findings);
   viewer = redemption.username;
-  await page.goto("/shop");
+  await page.goto("/notifications");
+  const completion = page.getByRole("button", { name: /Your alt check is complete/ });
+  await expect(completion).toContainText(findings);
+  await completion.click();
+  await expect(page).toHaveURL(/\/shop$/);
   await expect(page.getByRole("region", { name: "Purchase history" })).toContainText(findings);
 });
 
