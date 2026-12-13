@@ -214,6 +214,12 @@ export const puzzleMotifs: PuzzleMotif[] = [
       "A player makes a more useful move instead of spending a tempo on a capture. A forcing move may make the opponent capture instead, leaving the player free to continue the attack.",
   },
   {
+    tag: "mating_net",
+    name: "Mating net",
+    description:
+      "The attacking pieces cut off the king’s escape squares and create an unavoidable mate or king explosion.",
+  },
+  {
     tag: "discovered_mate",
     name: "Discovered mate",
     description:

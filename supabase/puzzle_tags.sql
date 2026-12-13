@@ -41,6 +41,7 @@ alter table public.puzzles
       'pin',
       'unpinning',
       'tempo',
+      'mating_net',
       'discovered_mate',
       'rook_mate',
       'bishop_knight_mate',

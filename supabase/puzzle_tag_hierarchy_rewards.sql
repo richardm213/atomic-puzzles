@@ -41,6 +41,7 @@ insert into public.puzzle_tag_hierarchy (tag, parent_tag) values
   ('pin', null),
   ('unpinning', null),
   ('tempo', null),
+  ('mating_net', null),
   ('discovered_mate', null),
   ('rook_mate', null),
   ('bishop_knight_mate', null),
