@@ -877,10 +877,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     hasSolvedPuzzle || isCustomSetRoute || isDashboardSetSolveMode
       ? SOLVED_BEFORE_BADGE_LABEL
       : ATTEMPTED_PUZZLE_BADGE_LABEL;
-  const canManagePuzzleExplanation =
-    isPuzzleExplanationEditor && (isAnalysisMode || gradingState?.graded === false);
-  const canViewExplanation =
-    (hasExplanation || isPuzzleExplanationEditor) && (isAnalysisMode || canManagePuzzleExplanation);
+  const hasExplanationTab = hasExplanation || isPuzzleExplanationEditor;
+  const canViewExplanation = isAnalysisMode && hasExplanationTab;
+  const canManagePuzzleExplanation = isAnalysisMode && isPuzzleExplanationEditor;
   const showSolution = activePuzzleInfoTab === "solution";
   const showExplanation = activePuzzleInfoTab === "explanation";
   const otherPuzzleAttemptsOpen = activePuzzleInfoTab === "attempts";
@@ -1772,7 +1771,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         onToggle: canGiveUp ? handleGiveUp : handleSelectSolutionTab,
       }}
       explanation={{
-        available: hasExplanation || isPuzzleExplanationEditor,
+        available: hasExplanationTab,
         canView: canViewExplanation,
         canManage: canManagePuzzleExplanation,
         hasContent: hasExplanation,
@@ -2265,7 +2264,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   activePuzzleSetMetadata.eventName
                 )}
               </strong>
-              {isStudyIntro && hasExplanation ? (
+              {isStudyIntro && canViewExplanation && hasExplanation ? (
                 <span className="puzzleHeaderSetDetails">{explanation}</span>
               ) : null}
               {isOpeningIntro && fen && !isAnalysisMode ? (
@@ -2592,7 +2591,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
 
       {isMobileLayout &&
       !isStudyIntro &&
-      (hasAttemptedActivePuzzle || canGiveUp || resigning || canManagePuzzleExplanation) ? (
+      (hasAttemptedActivePuzzle || canGiveUp || resigning) ? (
         <div className="mobileWorkflowPanel">
           <div className="mobileActionCard">{renderPuzzleInfoSection(true)}</div>
         </div>

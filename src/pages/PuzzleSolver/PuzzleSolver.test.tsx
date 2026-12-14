@@ -1590,7 +1590,7 @@ See ${studyUrl}.`;
     },
   );
 
-  it("lets an ungraded author edit an explanation on mobile without an attempt", async () => {
+  it("locks an ungraded author's explanation on mobile until analysis", async () => {
     mocks.username = "puzzle_author";
     mocks.puzzleAuthor = "puzzle_author";
     mocks.attemptedPuzzleIds = new Set();
@@ -1615,7 +1615,6 @@ See ${studyUrl}.`;
           removeEventListener: vi.fn(),
         }) as unknown as MediaQueryList,
     );
-    const user = userEvent.setup();
     render(<PuzzleSolverPage />);
 
     await screen.findByTestId("mock-board");
@@ -1624,36 +1623,25 @@ See ${studyUrl}.`;
     const gradingBadges = await screen.findAllByLabelText(/Ungraded for/);
     expect(gradingBadges.length).toBeGreaterThan(0);
     gradingBadges.forEach((badge) => expect(badge).not.toHaveAttribute("title"));
-    const explanationTab = await screen.findByRole("tab", { name: "Explain" });
-    expect(explanationTab).toBeEnabled();
+    expect(screen.queryByRole("tab", { name: "Explain" })).not.toBeInTheDocument();
+    expect(screen.queryByText(mocks.puzzleExplanation)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(mocks.recordPuzzleProgress).not.toHaveBeenCalled();
-    await user.click(explanationTab);
-    await user.click(screen.getByRole("button", { name: "Edit" }));
-    expect(screen.getByRole("textbox", { name: "Puzzle explanation" })).toHaveTextContent(
-      mocks.puzzleExplanation,
-    );
-    const explanationInput = screen.getByRole("textbox", { name: "Puzzle explanation" });
-    explanationInput.focus();
-    const range = document.createRange();
-    range.selectNodeContents(explanationInput);
-    range.collapse(false);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(range);
-    fireEvent(document, new Event("selectionchange"));
-    await user.keyboard(" Updated.");
-    await user.click(screen.getByRole("button", { name: "Save explanation" }));
-    await waitFor(() =>
-      expect(mocks.updatePuzzleExplanation).toHaveBeenCalledWith(
-        1369,
-        mocks.puzzleExplanation + " Updated.",
-      ),
-    );
-    expect(mocks.recordPuzzleProgress).not.toHaveBeenCalled();
-    expect(mocks.chessboardProps.at(-1)?.showSolution).toBe(false);
+
+    act(() => {
+      mocks.chessboardProps.at(-1)?.onAttemptResolved?.({
+        puzzleId: 1369,
+        puzzleCorrect: true,
+        incorrectMove: null,
+        correctMove: "12... O-O",
+      });
+    });
+    expect(await screen.findByText(mocks.puzzleExplanation)).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Explain" })).toBeEnabled();
   });
 
   it.each([true, false])(
-    "keeps attempts locked but allows explanation editing on an ungraded author revisit (correct: %s)",
+    "locks attempts and explanation on an ungraded author revisit until analysis (correct: %s)",
     async (puzzleCorrect) => {
       mocks.puzzleAuthor = mocks.username;
       mocks.fetchPuzzleProgressRowsForUsername.mockResolvedValue([]);
@@ -1715,7 +1703,8 @@ See ${studyUrl}.`;
       const restored = await screen.findByRole("tab", { name: "Other attempts" });
       await screen.findByTestId("mock-board");
       expect(restored).toBeDisabled();
-      expect(screen.getByRole("tab", { name: "Explanation" })).toBeEnabled();
+      expect(screen.getByRole("tab", { name: "Explanation" })).toBeDisabled();
+      expect(screen.queryByText(mocks.puzzleExplanation)).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Puzzle tags" })).not.toBeInTheDocument();
 
       act(() =>
@@ -1734,6 +1723,7 @@ See ${studyUrl}.`;
         await user.click(await screen.findByRole("button", { name: "Confirm resignation" }));
       }
       await waitFor(() => expect(restored).toBeEnabled());
+      expect(screen.getByRole("tab", { name: "Explanation" })).toBeEnabled();
       await user.click(restored);
       expect(await screen.findByRole("list", { name: "Other puzzle attempts" })).toBeVisible();
     },

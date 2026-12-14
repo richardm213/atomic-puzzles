@@ -173,7 +173,7 @@ export const PuzzleInfoSection = ({
   comments,
 }: PuzzleInfoSectionProps) => {
   const showSolution = mobile && activeTab === "solution";
-  const showExplanation = activeTab === "explanation";
+  const showExplanation = activeTab === "explanation" && explanation.canView;
   const showAttempts = activeTab === "attempts";
   const showComments = activeTab === "comments";
   let panel = null;
@@ -193,7 +193,7 @@ export const PuzzleInfoSection = ({
         />
       </div>
     );
-  } else if (showExplanation && explanation.canView) {
+  } else if (showExplanation) {
     panel = (
       <div className="puzzleInfoPanel">
         <section className="puzzleExplanation" aria-live="polite">
