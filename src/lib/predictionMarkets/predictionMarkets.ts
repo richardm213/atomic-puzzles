@@ -153,6 +153,13 @@ export const predictionOutcomeLabel = (
   outcome: PredictionOutcome,
 ): string => definition?.outcomeLabels?.[outcome] ?? (outcome === "yes" ? "Yes" : "No");
 
+const fiveFivePresentation = {
+  sportsbookLabels: { yes: "5–5 tie", no: "No 5–5 tie" },
+  strikeRule:
+    "Yes wins if the match score reaches 5–5 at any point, even if a player wins in the tiebreaks.",
+  sortPriority: 1,
+};
+
 const marketPresentation: Record<
   string,
   {
@@ -165,12 +172,8 @@ const marketPresentation: Record<
     sortPriority: number;
   }
 > = {
-  "awc2026-wb-final-5-5": {
-    sportsbookLabels: { yes: "5–5 tie", no: "No 5–5 tie" },
-    strikeRule:
-      "Yes wins if the match score reaches 5–5 at any point, even if a player wins in the tiebreaks.",
-    sortPriority: 1,
-  },
+  "awc2026-wb-final-5-5": fiveFivePresentation,
+  "awc2026-lb-final-5-5": fiveFivePresentation,
   "awc2026-wb-final-armageddon": {
     sportsbookLabels: { yes: "Armageddon", no: "No Armageddon" },
     strikeRule:
