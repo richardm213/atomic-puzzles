@@ -6,6 +6,7 @@ import type { PredictionMarketDefinition } from "../../lib/predictionMarkets/pre
 import {
   predictionMarketDisplayOutcomes,
   predictionMarketMatchupLabel,
+  predictionMarketStrikeTitle,
   predictionOutcomeCountryCode,
 } from "../../lib/predictionMarkets/predictionMarkets";
 import { countryCodeToFlagUrl } from "../../utils/countryFlags";
@@ -19,7 +20,9 @@ export const PredictionMarketIdentity = ({
   definition,
   density = "comfortable",
 }: PredictionMarketIdentityProps) => {
-  if (!definition.outcomeLabels) {
+  const strikeTitle = predictionMarketStrikeTitle(definition.id);
+  if (strikeTitle || !definition.outcomeLabels) {
+    const title = strikeTitle ?? definition.username;
     return (
       <span className={`predictionSharedIdentity predictionSharedIdentity--${density}`}>
         {definition.countryCode ? (
@@ -32,7 +35,7 @@ export const PredictionMarketIdentity = ({
             aria-hidden="true"
           />
         ) : null}
-        <strong title={definition.username}>{definition.username}</strong>
+        <strong title={title}>{title}</strong>
       </span>
     );
   }

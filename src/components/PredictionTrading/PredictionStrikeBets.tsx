@@ -10,6 +10,7 @@ import { predictionMarketCatalogQueryOptions } from "../../lib/predictionMarkets
 import {
   type PredictionMarketDefinition,
   predictionMarketDisplayOutcomes,
+  predictionMarketStrikeTitle,
   predictionOutcomeLabel,
 } from "../../lib/predictionMarkets/predictionMarkets";
 import { BetHistoryTable } from "../../pages/Betting/BettingHistory";
@@ -78,11 +79,13 @@ export const PredictionStrikeBets = ({
   const [tab, setTab] = useState<"pnl" | "chart">("pnl");
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const title = definition.outcomeLabels
-    ? predictionMarketDisplayOutcomes(definition.id)
-        .map((outcome) => predictionOutcomeLabel(definition, outcome))
-        .join(" vs ")
-    : definition.username;
+  const title =
+    predictionMarketStrikeTitle(definition.id) ??
+    (definition.outcomeLabels
+      ? predictionMarketDisplayOutcomes(definition.id)
+          .map((outcome) => predictionOutcomeLabel(definition, outcome))
+          .join(" vs ")
+      : definition.username);
   useEffect(() => {
     const pane = dialog.current;
     if (!open || !pane) return;

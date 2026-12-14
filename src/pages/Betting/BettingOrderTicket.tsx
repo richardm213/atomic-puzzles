@@ -12,6 +12,7 @@ import {
   MAX_PREDICTION_ORDER_QUANTITY,
   PREDICTION_NEGATIVE_BALANCE_MESSAGE,
   PREDICTION_ORDER_NET_WORTH_MESSAGE,
+  predictionMarketStrikeTitle,
   predictionOrderExceedsNetWorth,
   predictionOutcomeCountryCode,
   predictionSportsbookOutcomeLabel,
@@ -54,6 +55,7 @@ export const BettingOrderTicket = ({
   clearSuccess,
 }: ReturnType<typeof useBettingWorkspace>["ticket"]) => {
   const sportsbook = mode === "book";
+  const strikeTitle = definition && predictionMarketStrikeTitle(definition.id);
   const outcome = selection?.outcome ?? "yes";
   const book = state?.book[outcome];
   const price = sportsbook ? (book?.asks[0]?.priceCents ?? 0) : Number(priceInput);
@@ -159,17 +161,21 @@ export const BettingOrderTicket = ({
           <form onSubmit={submit}>
             {sportsbook ? (
               <div className="betSlipSelection">
-                <small>{group.title}</small>
+                <small>{strikeTitle ?? group.title}</small>
                 <div className="betSlipContract">
                   <span>
-                    <img
-                      src={countryCodeToFlagUrl(predictionOutcomeCountryCode(definition, outcome))}
-                      alt=""
-                      crossOrigin="anonymous"
-                      aria-hidden="true"
-                    />
+                    {predictionOutcomeCountryCode(definition, outcome) || !strikeTitle ? (
+                      <img
+                        src={countryCodeToFlagUrl(
+                          predictionOutcomeCountryCode(definition, outcome),
+                        )}
+                        alt=""
+                        crossOrigin="anonymous"
+                        aria-hidden="true"
+                      />
+                    ) : null}
                     <strong>{predictionSportsbookOutcomeLabel(definition, outcome)}</strong>
-                    {winnerMarket || definition.outcomeLabels ? (
+                    {!strikeTitle && (winnerMarket || definition.outcomeLabels) ? (
                       <em>
                         {definition.outcomeLabels || outcome === "yes" ? "to win" : "not to win"}
                       </em>

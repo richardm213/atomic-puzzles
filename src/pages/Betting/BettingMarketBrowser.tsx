@@ -21,6 +21,7 @@ import {
   isPredictionTradingOpen,
   predictionMarketDisplayOutcomes,
   predictionMarketRuleNote,
+  predictionMarketStrikeTitle,
   predictionOutcomeCountryCode,
   predictionOutcomeLabel,
   predictionSportsbookOutcomeLabel,
@@ -176,6 +177,7 @@ export const BettingMarketBrowser = ({
               const state = predictionStateByMarketId.get(definition.id);
               const userProfit = personalPredictionPnlByMarketId.get(definition.id);
               const ruleNote = predictionMarketRuleNote(definition.id);
+              const strikeTitle = predictionMarketStrikeTitle(definition.id);
               const displayOutcomes = predictionMarketDisplayOutcomes(definition.id);
               const sportsbookOutcomes = winnerMarket ? [winnerPosition] : displayOutcomes;
               if (state && !isPredictionTradingOpen(state.market, currentTime)) {
@@ -212,6 +214,7 @@ export const BettingMarketBrowser = ({
                   data-prediction-first-outcome={displayOutcomes[0]}
                   key={definition.id}
                 >
+                  {strikeTitle ? <h3 className="bettingStrikeTitle">{strikeTitle}</h3> : null}
                   <div
                     className={`bettingOutcomes${
                       winnerMarket ? " bettingPredictionBookOutcome" : ""
@@ -252,14 +255,16 @@ export const BettingMarketBrowser = ({
                           key={entry}
                         >
                           <span className="bettingOutcomePlayer">
-                            <img
-                              src={countryCodeToFlagUrl(entryCountryCode)}
-                              alt=""
-                              crossOrigin="anonymous"
-                              loading="lazy"
-                              decoding="async"
-                              aria-hidden="true"
-                            />
+                            {entryCountryCode || !strikeTitle ? (
+                              <img
+                                src={countryCodeToFlagUrl(entryCountryCode)}
+                                alt=""
+                                crossOrigin="anonymous"
+                                loading="lazy"
+                                decoding="async"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             <span>{entryLabel}</span>
                           </span>
                           <span className="bettingOutcomeQuote">

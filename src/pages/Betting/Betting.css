@@ -277,6 +277,12 @@
   grid-column: 1 / -1;
 }
 
+.bettingStrikeTitle {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-body);
+}
+
 @media (pointer: coarse) {
   .bettingMarketCard--inline-rules .predictionMarketExplainerButton {
     width: 44px;

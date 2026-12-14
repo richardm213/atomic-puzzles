@@ -167,6 +167,7 @@ const marketPresentation: Record<
     matchupLabels?: Partial<Record<PredictionOutcome, string>>;
     buttonLabels?: Partial<Record<PredictionOutcome, string>>;
     clinchRule?: string;
+    strikeTitle?: string;
     strikeRule?: string;
     displayOutcomes?: readonly PredictionOutcome[];
     sortPriority: number;
@@ -179,6 +180,21 @@ const marketPresentation: Record<
     strikeRule:
       "Yes wins if the Armageddon game starts. The match goes to Armageddon if it reaches 7–7.",
     sortPriority: 2,
+  },
+  "awc2026-lb-final-armageddon": {
+    strikeTitle: "Armageddon",
+    buttonLabels: { yes: "Yes", no: "No" },
+    strikeRule:
+      "Yes wins if the Armageddon game starts. The match goes to Armageddon if it reaches 7–7.",
+    sortPriority: 2,
+  },
+  "awc2026-lb-final-first-black-win": {
+    strikeTitle: "First Black Win",
+    buttonLabels: { yes: "Natso", no: "Max" },
+    displayOutcomes: ["no", "yes"],
+    strikeRule:
+      "The first player to win a game as Black wins this strike. If neither player wins as Black, bets are refunded.",
+    sortPriority: 3,
   },
   "awc-2026-semifinal-jude-3-plus-points": {
     sportsbookLabels: {
@@ -211,6 +227,9 @@ const marketPresentation: Record<
 export const predictionMarketDisplayOutcomes = (id: PredictionMarketId) =>
   marketPresentation[id]?.displayOutcomes ?? predictionOutcomes;
 
+export const predictionMarketStrikeTitle = (id: PredictionMarketId) =>
+  marketPresentation[id]?.strikeTitle;
+
 export const predictionMarketMatchupLabel = (
   definition: PredictionMarketDefinition,
   outcome: PredictionOutcome,
@@ -234,9 +253,14 @@ export const predictionMarketRuleNote = (marketId: PredictionMarketId) => {
 export const predictionSportsbookOutcomeLabel = (
   definition: PredictionMarketDefinition | undefined,
   outcome: PredictionOutcome,
-): string =>
-  marketPresentation[definition?.id ?? ""]?.sportsbookLabels?.[outcome] ??
-  predictionOutcomeLabel(definition, outcome);
+): string => {
+  const presentation = marketPresentation[definition?.id ?? ""];
+  return (
+    presentation?.sportsbookLabels?.[outcome] ??
+    (presentation?.strikeTitle ? presentation.buttonLabels?.[outcome] : undefined) ??
+    predictionOutcomeLabel(definition, outcome)
+  );
+};
 
 export const comparePredictionMarketPriority = (
   left: PredictionMarketDefinition,
