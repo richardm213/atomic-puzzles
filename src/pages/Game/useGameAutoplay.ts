@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useGameReplaySettings } from "../../context/AppSettings";
 import type { ArchiveGame } from "../../lib/archive/games";
@@ -62,7 +62,7 @@ export const useGameAutoplay = (
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ready && savedTurn.current?.position !== position) savedTurn.current = null;
     if (blocked || (ready && !onRecordedLine)) {
       if (playing) setPlaying(false);

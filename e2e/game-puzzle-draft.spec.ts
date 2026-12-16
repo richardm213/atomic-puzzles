@@ -542,7 +542,9 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await expect(details.getByLabel(/Rating change/)).toHaveCount(0);
   await expect(firstMove).toHaveCount(0);
   await expect(secondMove).toHaveCount(0);
-  await page.clock.runFor(1_500);
+  await page.clock.runFor(1);
+  await expect(whiteClock).toHaveText("00:05.9");
+  await page.clock.runFor(1_499);
   await expect(whiteClock).toHaveText("00:04.5");
   await expect(details.getByLabel("Bob clock, waiting", { exact: true })).toHaveText("00:06.0");
   await page.clock.runFor(1_499);
