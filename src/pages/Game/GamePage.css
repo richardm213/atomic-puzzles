@@ -167,7 +167,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  min-width: 4ch;
+  min-width: 2ch;
   color: var(--color-heading);
   font-size: 14px;
   font-weight: 700;
@@ -182,6 +182,13 @@
 .gameAnalysisPlayer--clinched {
   background: color-mix(in srgb, var(--color-success) 10%, transparent);
   box-shadow: inset 2px 0 var(--color-success);
+}
+
+.gameAnalysisPlayerIdentity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .gameAnalysisPlayerName {
@@ -214,18 +221,13 @@
 }
 
 .gameAnalysisRating {
-  min-width: 9.5ch;
-  display: inline-grid;
-  grid-template-columns: 5ch 1fr;
+  display: inline-flex;
+  justify-content: flex-end;
   align-items: baseline;
-  gap: 5px;
+  gap: var(--space-1);
   color: color-mix(in srgb, var(--color-heading) 76%, var(--color-muted));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.gameAnalysisRating > span:first-child {
-  text-align: right;
 }
 
 .gameAnalysisRatingChange {
@@ -1713,8 +1715,6 @@
 }
 
 .gameReplayPlayerStatus {
-  display: grid;
-  gap: var(--space-1);
   padding-block: var(--space-1);
 }
 
@@ -1733,10 +1733,12 @@
 }
 
 .gameReplayMaterial {
-  display: flex;
+  display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--space-4);
+  min-width: 0;
+  max-width: 55%;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 650;

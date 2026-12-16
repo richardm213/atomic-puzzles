@@ -117,11 +117,9 @@ export const GameAnalysisHeader = ({
   const scores = showResult ? matchScore?.scores : matchScore?.scoresBefore;
   const material = replay ? materialCountFromFen(replay.fen) : null;
   const replayClock = (color: GameColor) => {
-    if (!replay || !material) return null;
+    if (!replay) return null;
     const clock = gameClockAtPly(game, replay.ply, color, replay.sideToMove);
     const active = clock.active && !showResult;
-    const pieces = color === "white" ? material.whitePieces : material.blackPieces;
-    const advantage = color === material.advantage ? material.difference : 0;
     return (
       <div className="gameReplayPlayerStatus">
         <BoardClock
@@ -138,24 +136,30 @@ export const GameAnalysisHeader = ({
             )
           }
         />
-        <div className="gameReplayMaterial">
-          <MaterialDifferencePieces pieces={pieces} side={color} compact />
-          {advantage > 0 ? <span>+{advantage}</span> : null}
-        </div>
       </div>
     );
   };
   const player = (username: string, color: GameColor) => {
     const score = scores?.get(username.toLowerCase());
     const clinched = showResult && matchScore?.clinchedBy === username.toLowerCase();
+    const pieces = color === "white" ? material?.whitePieces : material?.blackPieces;
+    const advantage = material?.advantage === color ? material.difference : 0;
     return (
       <div
         className={`gameAnalysisPlayer${matchScore ? " gameAnalysisPlayer--withScore" : ""}${clinched ? " gameAnalysisPlayer--clinched" : ""}`}
       >
         <span className={`playerColorMarker ${color}`} aria-label={`${color} pieces`} />
-        <PlayerLink username={username} className="gameAnalysisPlayerName">
-          {username}
-        </PlayerLink>
+        <div className="gameAnalysisPlayerIdentity">
+          <PlayerLink username={username} className="gameAnalysisPlayerName">
+            {username}
+          </PlayerLink>
+          {pieces?.length ? (
+            <span className="gameReplayMaterial">
+              <MaterialDifferencePieces pieces={pieces} side={color} compact />
+              {advantage > 0 ? <span>+{advantage}</span> : null}
+            </span>
+          ) : null}
+        </div>
         <PlayerRating game={game} username={username} showResult={showResult} />
         {score !== undefined ? (
           <span
