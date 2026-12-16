@@ -425,9 +425,9 @@ test("game replay follows recorded timing and carries playback to the next tourn
           game_id: id,
           game_index: index,
           result: index === 10 ? 1 : 2,
-          moves: ["e2e4", "e7e5"],
-          clocks: [5_000, 4_000],
-          move_ts: [1_700_000_003_000, 1_700_000_009_000],
+          moves: ["e2e4", "e7e5", "g1f3"],
+          clocks: [6_000, 6_000, 4_000],
+          move_ts: [1_700_000_003_000, 1_700_000_009_000, 1_700_000_015_000],
           initial_fen: null,
           external_match_id: ordinary ? "ordinary-match" : "score-match",
           mode: "blitz",
@@ -527,11 +527,12 @@ test("game replay follows recorded timing and carries playback to the next tourn
   const pause = details.getByRole("button", { name: "Pause game replay" });
   const firstMove = page.getByRole("button", { name: "1. e4", exact: true });
   const secondMove = page.getByRole("button", { name: /e5$/ }).first();
+  const thirdMove = page.getByRole("button", { name: "2. Nf3", exact: true });
   const whiteClock = details.getByLabel("Alice clock, to move", { exact: true });
   const blackClock = details.getByLabel("Bob clock, to move", { exact: true });
-  const compactBlackClock = page
+  const compactWhiteClock = page
     .locator(".analysisBoardColumn")
-    .getByLabel("Bob clock, to move", { exact: true });
+    .getByLabel("Alice clock, to move", { exact: true });
   const board = page.getByLabel("Atomic chess board", { exact: true });
   await expect(play).toBeEnabled();
   await expect(secondMove).toBeVisible();
@@ -542,37 +543,38 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await expect(details.getByLabel(/Rating change/)).toHaveCount(0);
   await expect(firstMove).toHaveCount(0);
   await expect(secondMove).toHaveCount(0);
-  await page.clock.runFor(1);
-  await expect(whiteClock).toHaveText("00:05.9");
-  await page.clock.runFor(1_499);
-  await expect(whiteClock).toHaveText("00:04.5");
-  await expect(details.getByLabel("Bob clock, waiting", { exact: true })).toHaveText("00:06.0");
-  await page.clock.runFor(1_499);
+  await page.clock.runFor(1_999);
+  await expect(whiteClock).toHaveText("00:06.0");
   await expect(firstMove).toHaveCount(0);
   await page.clock.runFor(1);
   await expect(firstMove).toHaveAttribute("aria-current", "step");
   await page.clock.runFor(1_000);
-  await expect(blackClock).toHaveText("00:05.0");
+  await expect(blackClock).toHaveText("00:06.0");
+  await expect(secondMove).toHaveCount(0);
   await board.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(pause).toBeVisible();
   await expect(firstMove).toHaveCount(0);
   await expect(whiteClock).toHaveText("00:06.0");
-  await page.clock.runFor(1_000);
-  await expect(whiteClock).toHaveText("00:05.0");
   await page.keyboard.press("ArrowRight");
   await expect(firstMove).toHaveAttribute("aria-current", "step");
   await expect(pause).toBeVisible();
+  await page.clock.runFor(1_999);
+  await expect(secondMove).toHaveCount(0);
   await expect(blackClock).toHaveText("00:06.0");
-  await page.clock.runFor(500);
+  await page.clock.runFor(1);
+  await expect(secondMove).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(1);
+  await expect(whiteClock).toHaveText("00:05.9");
+  await page.clock.runFor(499);
   await pause.click();
   await page.clock.runFor(4_000);
-  await expect(blackClock).toHaveCount(0);
-  await expect(compactBlackClock).toHaveText("00:05.5");
-  await expect(secondMove).toHaveCount(0);
+  await expect(whiteClock).toHaveCount(0);
+  await expect(compactWhiteClock).toHaveText("00:05.5");
+  await expect(thirdMove).toHaveCount(0);
   await play.click();
   await page.clock.runFor(3_500);
-  await expect(secondMove).toHaveAttribute("aria-current", "step");
+  await expect(thirdMove).toHaveAttribute("aria-current", "step");
   await expect(details.getByLabel("Alice: 5 match points", { exact: true })).toBeVisible();
   await expect(details.getByLabel("Rating change +5", { exact: true })).toBeVisible();
   await expect(details.getByLabel("Alice final clock", { exact: true })).toBeVisible();
@@ -585,8 +587,18 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await expect(comments).toHaveCount(0);
   await expect(details.getByLabel("Alice: 5 match points", { exact: true })).toBeVisible();
   await expect(details.getByRole("img", { name: "Match clinched" })).toHaveCount(0);
+  await details.getByRole("link", { name: "Previous game, game 9", exact: true }).click();
+  await expect(page).toHaveURL(/\/game\/score-9/);
+  await expect(pause).toBeVisible();
+  await expect(details.getByLabel("Alice: 4 match points", { exact: true })).toBeVisible();
+  await expect(details.getByLabel(/Rating change/)).toHaveCount(0);
+  await details.getByRole("link", { name: "Next game, game 10", exact: true }).click();
+  await expect(page).toHaveURL(/\/game\/score-10/);
+  await expect(pause).toBeVisible();
+  await expect(details.getByLabel("Alice: 5 match points", { exact: true })).toBeVisible();
+  await expect(details.getByLabel(/Rating change/)).toHaveCount(0);
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
-  await page.clock.runFor(8_000);
+  await page.clock.runFor(9_000);
   await expect(details.getByLabel("Alice: 5.5 match points", { exact: true })).toBeVisible();
   await expect(details.getByRole("img", { name: "Match clinched" })).toBeVisible();
   await expect(details.getByText("1900", { exact: true })).toBeVisible();
@@ -608,6 +620,8 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await expect(firstMove).toHaveAttribute("aria-current", "step");
   await page.clock.runFor(2_000);
   await expect(secondMove).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(2_000);
+  await expect(thirdMove).toHaveAttribute("aria-current", "step");
   await expect(play).toBeEnabled();
   await page.clock.runFor(10_000);
   await expect(page).toHaveURL(/\/game\/score-9/);

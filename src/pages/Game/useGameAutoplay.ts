@@ -22,7 +22,7 @@ export type GameReplayTurn = {
   thinkMs: number;
 };
 
-const blitzMoveMs = 2_000;
+const defaultMoveMs = 2_000;
 const nextGameDelayMs = 10_000;
 
 export const useGameAutoplay = (
@@ -33,8 +33,10 @@ export const useGameAutoplay = (
   loadingMatch: boolean,
 ) => {
   const { timing, nextGame: autoplayNextGame } = useGameReplaySettings();
-  const [playing, setPlaying] = useState(board?.initiallyPlaying ?? false);
-  const [replayStarted, setReplayStarted] = useState(playing);
+  const [status, setStatus] = useState<"idle" | "playing" | "paused">(
+    board?.initiallyPlaying ? "playing" : "idle",
+  );
+  const playing = status === "playing";
   const [turn, setTurn] = useState<GameReplayTurn | null>(null);
   const savedTurn = useRef<GameReplayTurn | null>(null);
   const controls = useRef({ goToPly: board?.goToPly, nextGame });
@@ -52,20 +54,19 @@ export const useGameAutoplay = (
 
   const toggle = () => {
     if (playing) {
-      setPlaying(false);
+      setStatus("paused");
     } else if (canToggle) {
       if (!onRecordedLine || currentPly >= moveCount || currentPly < firstPly) {
         controls.current.goToPly?.(firstPly);
       }
-      setReplayStarted(true);
-      setPlaying(true);
+      setStatus("playing");
     }
   };
 
   useLayoutEffect(() => {
     if (ready && savedTurn.current?.position !== position) savedTurn.current = null;
     if (blocked || (ready && !onRecordedLine)) {
-      if (playing) setPlaying(false);
+      if (playing) setStatus("paused");
       setTurn(null);
       return;
     }
@@ -82,15 +83,17 @@ export const useGameAutoplay = (
       setTurn(null);
       if (autoplayNextGame && loadingMatch && !hasNextGame) return;
       if (!autoplayNextGame || !hasNextGame) {
-        setPlaying(false);
+        setStatus("paused");
         return;
       }
       const timer = window.setTimeout(() => controls.current.nextGame?.(), nextGameDelayMs);
       return () => window.clearTimeout(timer);
     }
 
-    const thinkMs = durations[currentPly] ?? blitzMoveMs;
-    const durationMs = timing === "recorded" ? thinkMs : blitzMoveMs;
+    const openingTurn = currentPly < firstPly + 2;
+    const recordedDelay = durations[currentPly] ?? defaultMoveMs;
+    const durationMs = !openingTurn && timing === "recorded" ? recordedDelay : defaultMoveMs;
+    const thinkMs = openingTurn ? 0 : recordedDelay;
     const previousTurn = savedTurn.current;
     const elapsedMs =
       previousTurn?.position === position && previousTurn.durationMs === durationMs
@@ -117,6 +120,7 @@ export const useGameAutoplay = (
     blocked,
     currentPly,
     durations,
+    firstPly,
     hasNextGame,
     loadingMatch,
     moveCount,
@@ -131,7 +135,7 @@ export const useGameAutoplay = (
     playing,
     canToggle,
     toggle,
-    replayStarted,
+    replayStarted: status !== "idle",
     turn: turn?.position === position ? turn : null,
   };
 };

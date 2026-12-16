@@ -47,6 +47,6 @@ export const GameReplayClock = ({
 
   return formatGameClock(
     clockRemaining(remainingMs, turn, elapsedInTurn(turn)),
-    turn.startedAt !== null,
+    turn.startedAt !== null && turn.thinkMs > 0,
   );
 };

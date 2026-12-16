@@ -16,12 +16,7 @@ import {
 } from "../../lib/matches/routes";
 import { getErrorMessage } from "../../utils/errors";
 import { AnalysisPage } from "../Analysis/Analysis";
-
-declare module "@tanstack/history" {
-  interface HistoryState {
-    autoplayGameId?: string;
-  }
-}
+import { gameReplayRoute } from "./gameReplayRoute";
 
 export const GamePage = () => {
   const { gameId: gameIdParam } = useParams({ strict: false });
@@ -31,11 +26,7 @@ export const GamePage = () => {
   const autoplayGameId = useLocation({ select: (location) => location.state.autoplayGameId });
   const autoplayNext = useCallback(
     (nextGameId: string) => {
-      void navigate({
-        to: "/game/$gameId",
-        params: { gameId: nextGameId },
-        state: { autoplayGameId: nextGameId },
-      });
+      void navigate(gameReplayRoute(nextGameId, true));
     },
     [navigate],
   );
