@@ -741,6 +741,33 @@ describe("Chessboard orchestration", () => {
     },
   );
 
+  it.each([
+    { solution: "2... d5", feedback: "retry", correct: undefined },
+    { solution: "2... d5 (2... Ng8)", feedback: "correct", correct: true },
+  ])("treats a repeat from the game lead-in as $feedback", ({ solution, feedback, correct }) => {
+    vi.useFakeTimers();
+    const onAttemptResolved = vi.fn();
+    const states = renderBoard({
+      fen: "rnbqkb1r/pppppppp/5n2/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 3 2",
+      analysisMode: false,
+      repetitionLeadIn: { beforeFen: STARTING_FEN, moves: ["Nf3", "Nf6", "Ng1"] },
+      solution,
+      onAttemptResolved,
+    });
+    play("f6", "g8");
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+
+    expect(states.at(-1)?.feedback).toBe(feedback);
+    if (correct === undefined) expect(onAttemptResolved).not.toHaveBeenCalled();
+    else
+      expect(onAttemptResolved).toHaveBeenCalledWith(
+        expect.objectContaining({ puzzleCorrect: true }),
+      );
+    vi.useRealTimers();
+  });
+
   it("reports the first move when the main solution is played", () => {
     vi.useFakeTimers();
     const onAttemptResolved = vi.fn();

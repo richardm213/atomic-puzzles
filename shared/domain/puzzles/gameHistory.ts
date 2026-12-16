@@ -94,6 +94,29 @@ export const puzzleContextFromGameHistory = (row: {
   return { intro: match?.intro ?? null, leadIn: match?.leadIn ?? null };
 };
 
+export const puzzleLeadInPositionKeys = (
+  fen: string,
+  leadIn: PuzzleLeadIn | null | undefined,
+): ReadonlySet<string> | undefined => {
+  if (!leadIn?.moves.length) return undefined;
+  try {
+    const target = startingFenKey(makeFen(createAtomicPosition(fen).toSetup()));
+    const position = createAtomicPosition(leadIn.beforeFen);
+    const keys = new Set<string>();
+    for (const san of leadIn.moves) {
+      const key = startingFenKey(makeFen(position.toSetup()));
+      const move = parseAtomicMove(position, san);
+      if (!key || !move) return undefined;
+      keys.add(key);
+      position.play(move);
+    }
+    // Only use the prefix if the entire line leads to this puzzle position.
+    return startingFenKey(makeFen(position.toSetup())) === target ? keys : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export const rewindPuzzleLeadIn = (
   leadIn: PuzzleLeadIn,
   plies: number | "start",

@@ -2426,6 +2426,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
               <Chessboard
                 key={`${puzzleVisitKey}:${blindMode}:${Boolean(activeGameReview)}`}
                 intro={activeGameReview ? null : activePuzzle?.intro}
+                repetitionLeadIn={leadIn}
                 autoplayIntro={autoplayIntro && !activeGameReview}
                 opponentReplyDelayMs={PUZZLE_REPLY_DELAYS_MS[puzzleReplySpeed]}
                 blindFen={blindPosition?.beforeFen}

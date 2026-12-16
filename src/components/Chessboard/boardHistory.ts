@@ -60,9 +60,11 @@ export const historyContainsPosition = (
   history: BoardHistory,
   fen: string,
   beforeIntroFen?: string,
+  leadInPositionKeys?: ReadonlySet<string>,
 ): boolean => {
   const target = repetitionKey(fen);
   return (
+    leadInPositionKeys?.has(target) === true ||
     (beforeIntroFen !== undefined && repetitionKey(beforeIntroFen) === target) ||
     history.plies.slice(0, history.index + 1).some((ply) => repetitionKey(ply.fen) === target)
   );

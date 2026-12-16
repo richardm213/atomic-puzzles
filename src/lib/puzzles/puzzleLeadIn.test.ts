@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_BLIND_PUZZLE_PLIES,
   puzzleContextFromGameHistory,
+  puzzleLeadInPositionKeys,
   rewindPuzzleLeadIn,
 } from "../../../shared/domain/puzzles/gameHistory";
 import { createAtomicPosition } from "../chess/pgn";
@@ -34,6 +35,16 @@ describe("blind puzzle lead-in", () => {
     });
     expect(puzzleContextFromGameHistory({ fen, position_moves: ["d4"] }).leadIn).toBeNull();
   });
+  it("ignores repetition history if the lead-in continues past the puzzle", () => {
+    const fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    expect(
+      puzzleLeadInPositionKeys(fen, {
+        beforeFen: INITIAL_FEN,
+        moves: ["e4", "e5"],
+      }),
+    ).toBeUndefined();
+  });
+
   it("rewinds Chess960 castling history past 50 plies to its original starting position", () => {
     const position = createAtomicPosition(
       "bbrqnkrn/pppppppp/8/8/8/8/PPPPPPPP/BBRQNKRN w GCgc - 0 1",

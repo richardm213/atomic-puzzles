@@ -18,7 +18,11 @@ import {
   correctAttemptMoveIndex,
   formatPuzzleAttemptPgn,
 } from "../../../shared/domain/puzzles/attemptPgn";
-import type { PuzzleIntro } from "../../../shared/domain/puzzles/gameHistory";
+import {
+  type PuzzleIntro,
+  type PuzzleLeadIn,
+  puzzleLeadInPositionKeys,
+} from "../../../shared/domain/puzzles/gameHistory";
 import { useAppSettings } from "../../context/AppSettings";
 import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { playBoardMoveSound } from "../../lib/boardSounds/boardSounds";
@@ -104,6 +108,7 @@ export type ChessboardProps = {
   solutionUciLines?: UciSolutionLine[];
   showSolution: boolean;
   intro?: PuzzleIntro | null | undefined;
+  repetitionLeadIn?: PuzzleLeadIn | null | undefined;
   autoplayIntro?: boolean;
   opponentReplyDelayMs?: number | undefined;
   blindFen?: string | undefined;
@@ -196,6 +201,7 @@ const ChessboardComponent = ({
   solutionUciLines: suppliedSolutionUciLines,
   showSolution,
   intro,
+  repetitionLeadIn,
   autoplayIntro = true,
   opponentReplyDelayMs = MOVE_EVALUATION_DELAY_MS,
   blindFen,
@@ -269,6 +275,10 @@ const ChessboardComponent = ({
   const disabledRef = useLatestRef(disabled);
   const blindFenRef = useLatestRef(blindFen);
   const initialIntroRef = useRef(intro);
+  const leadInPositionKeys = useMemo(
+    () => (analysisMode ? undefined : puzzleLeadInPositionKeys(fen, repetitionLeadIn)),
+    [analysisMode, fen, repetitionLeadIn],
+  );
   const initialAutoplayIntroRef = useRef(autoplayIntro);
   const introPlayingRef = useRef(false);
   const analysisPlaybackRunningRef = useRef(false);
@@ -969,6 +979,7 @@ const ChessboardComponent = ({
             historyRef.current,
             makeFen(nextPosition.toSetup()),
             initialIntroRef.current?.beforeFen,
+            leadInPositionKeys,
           );
         }
       }
@@ -1074,6 +1085,7 @@ const ChessboardComponent = ({
       emitState,
       getCorrectLineMove,
       getAttemptPgn,
+      leadInPositionKeys,
       onAttemptResolvedRef,
       opponentReplyDelayMs,
       playMoveSound,
