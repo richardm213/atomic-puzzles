@@ -17,15 +17,23 @@ const clockAtPly = (
   return index >= 0 ? (clocks[index] ?? null) : null;
 };
 
-export const formatGameClock = (milliseconds: number | null): string => {
+const padClock = (value: number): string => String(value).padStart(2, "0");
+
+export const formatGameClock = (milliseconds: number | null, running = false): string => {
   if (milliseconds === null) return "—";
-  const totalTenths = Math.max(0, Math.ceil(milliseconds / 100));
-  const minutes = Math.floor(totalTenths / 600);
-  const seconds = Math.floor((totalTenths % 600) / 10);
-  const tenths = totalTenths % 10;
-  return minutes > 0
-    ? `${minutes}:${String(seconds).padStart(2, "0")}`
-    : `00:${String(seconds).padStart(2, "0")}.${tenths}`;
+  const remaining = Math.max(0, milliseconds);
+  const totalSeconds = Math.floor(remaining / 1_000);
+  const hours = Math.floor(totalSeconds / 3_600);
+  const minutes = Math.floor(totalSeconds / 60) % 60;
+  const seconds = totalSeconds % 60;
+  const clock = `${padClock(minutes)}:${padClock(seconds)}`;
+
+  if (hours > 0) return `${padClock(hours)}:${clock}`;
+  if (remaining >= 10_000) return clock;
+
+  return !running && remaining < 1_000
+    ? `${clock}.${padClock(Math.floor(remaining / 10))}`
+    : `${clock}.${Math.floor((remaining % 1_000) / 100)}`;
 };
 
 export const gameClockAtPly = (
