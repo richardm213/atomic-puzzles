@@ -553,11 +553,11 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await expect(blackClock).toHaveText("00:05.0");
   await board.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(play).toBeVisible();
+  await expect(pause).toBeVisible();
   await expect(firstMove).toHaveCount(0);
-  await expect(whiteClock).toHaveCount(0);
-  await play.click();
-  await board.focus();
+  await expect(whiteClock).toHaveText("00:06.0");
+  await page.clock.runFor(1_000);
+  await expect(whiteClock).toHaveText("00:05.0");
   await page.keyboard.press("ArrowRight");
   await expect(firstMove).toHaveAttribute("aria-current", "step");
   await expect(pause).toBeVisible();

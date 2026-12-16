@@ -37,8 +37,6 @@ export const useGameAutoplay = (
   const [replayStarted, setReplayStarted] = useState(playing);
   const [turn, setTurn] = useState<GameReplayTurn | null>(null);
   const savedTurn = useRef<GameReplayTurn | null>(null);
-  const expectedPly = useRef<number | null>(null);
-  const observedPosition = useRef<{ position: string; ply: number }>();
   const controls = useRef({ goToPly: board?.goToPly, nextGame });
   controls.current = { goToPly: board?.goToPly, nextGame };
   const durations = useMemo(() => (game ? moveDurationsMilliseconds(game) : []), [game]);
@@ -53,11 +51,9 @@ export const useGameAutoplay = (
 
   const toggle = () => {
     if (playing) {
-      expectedPly.current = null;
       setPlaying(false);
     } else if (canToggle) {
       if (!onRecordedLine || currentPly >= moveCount || currentPly < firstPly) {
-        expectedPly.current = firstPly;
         controls.current.goToPly?.(firstPly);
       }
       setReplayStarted(true);
@@ -66,16 +62,8 @@ export const useGameAutoplay = (
   };
 
   useEffect(() => {
-    const previous = observedPosition.current;
-    const moved = ready && previous !== undefined && previous.position !== position;
-    if (ready && position) observedPosition.current = { position, ply: currentPly };
-    if (moved) savedTurn.current = null;
-    // Stepping forward on the recorded line skips the remaining time for that move.
-    const leftReplay =
-      moved &&
-      (!onRecordedLine || (expectedPly.current !== currentPly && currentPly <= previous.ply));
-    if (blocked || leftReplay) {
-      expectedPly.current = null;
+    if (ready && savedTurn.current?.position !== position) savedTurn.current = null;
+    if (blocked || (ready && !onRecordedLine)) {
       if (playing) setPlaying(false);
       setTurn(null);
       return;
@@ -87,8 +75,7 @@ export const useGameAutoplay = (
       setTurn(savedTurn.current);
       return;
     }
-    if (!onRecordedLine || !position) return;
-    expectedPly.current = null;
+    if (!position) return;
 
     if (currentPly >= moveCount) {
       setTurn(null);
@@ -113,10 +100,7 @@ export const useGameAutoplay = (
     setTurn(nextTurn);
 
     const timer = window.setTimeout(
-      () => {
-        expectedPly.current = currentPly + 1;
-        controls.current.goToPly?.(currentPly + 1);
-      },
+      () => controls.current.goToPly?.(currentPly + 1),
       Math.max(0, durationMs - elapsedMs),
     );
     return () => {
