@@ -35,4 +35,13 @@ describe("moveDurationsMilliseconds", () => {
     expect(moveDurationsMilliseconds(game({}))).toEqual([3_484, 3_405, 1_549]);
     expect(moveDurationsMilliseconds(game({ move_ts: null }))).toEqual([3_484, 3_249, 1_268]);
   });
+
+  it("uses the clock readings when replaying a game with stretched timestamps", () => {
+    expect(moveDurationsMilliseconds(game({}), "clocks")).toEqual([3_484, 3_249, 1_268]);
+    expect(moveDurationsMilliseconds(game({ clocks: null }), "clocks")).toEqual([
+      null,
+      3_405,
+      1_549,
+    ]);
+  });
 });

@@ -39,7 +39,8 @@ export const useGameAutoplay = (
   const savedTurn = useRef<GameReplayTurn | null>(null);
   const controls = useRef({ goToPly: board?.goToPly, nextGame });
   controls.current = { goToPly: board?.goToPly, nextGame };
-  const durations = useMemo(() => (game ? moveDurationsMilliseconds(game) : []), [game]);
+  // Replay the time the clock actually counted down. Archive timestamps can be stretched.
+  const durations = useMemo(() => (game ? moveDurationsMilliseconds(game, "clocks") : []), [game]);
   const moveCount = game?.moves?.length ?? 0;
   const firstPly = board?.firstPly ?? 0;
   const currentPly = board?.currentPly ?? 0;

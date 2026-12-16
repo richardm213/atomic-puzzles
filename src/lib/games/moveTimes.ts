@@ -26,7 +26,10 @@ const clockDurations = (game: ArchiveGame, plyCount: number): Array<number | nul
   });
 };
 
-export const moveDurationsMilliseconds = (game: ArchiveGame): Array<number | null> => {
+export const moveDurationsMilliseconds = (
+  game: ArchiveGame,
+  source: "timestamps" | "clocks" = "timestamps",
+): Array<number | null> => {
   const plyCount = Math.max(
     game.moves?.length ?? 0,
     game.clocks?.length ?? 0,
@@ -36,6 +39,9 @@ export const moveDurationsMilliseconds = (game: ArchiveGame): Array<number | nul
 
   const fromClocks = clockDurations(game, plyCount);
   return Array.from({ length: plyCount }, (_, ply) => {
+    const clockDuration = fromClocks[ply] ?? null;
+    if (source === "clocks" && clockDuration !== null) return clockDuration;
+
     const currentTimestamp = game.move_ts?.[ply];
     const previousTimestamp = ply > 0 ? game.move_ts?.[ply - 1] : undefined;
     if (
@@ -47,8 +53,7 @@ export const moveDurationsMilliseconds = (game: ArchiveGame): Array<number | nul
       return currentTimestamp - previousTimestamp;
     }
 
-    const clockDuration = fromClocks[ply];
-    if (clockDuration !== null && clockDuration !== undefined) return clockDuration;
+    if (clockDuration !== null) return clockDuration;
 
     if (
       ply === 0 &&

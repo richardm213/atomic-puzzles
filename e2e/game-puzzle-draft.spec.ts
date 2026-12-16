@@ -427,7 +427,7 @@ test("game replay follows recorded timing and carries playback to the next tourn
           result: index === 10 ? 1 : 2,
           moves: ["e2e4", "e7e5"],
           clocks: [5_000, 4_000],
-          move_ts: [1_700_000_003_000, 1_700_000_007_000],
+          move_ts: [1_700_000_003_000, 1_700_000_009_000],
           initial_fen: null,
           external_match_id: ordinary ? "ordinary-match" : "score-match",
           mode: "blitz",
