@@ -163,6 +163,28 @@ export const SiteSettings = ({
               }}
             />
           </label>
+          <label className="navSettingsCheckbox">
+            <span>Show all moves during replay</span>
+            <input
+              type="checkbox"
+              checked={gameReplay.showAllMoves}
+              onChange={(event) => {
+                const showAllMoves = event.target.checked;
+                setGameReplay((current) => ({ ...current, showAllMoves }));
+              }}
+            />
+          </label>
+          <label className="navSettingsCheckbox">
+            <span>Hide move annotations</span>
+            <input
+              type="checkbox"
+              checked={gameReplay.hideAnnotations}
+              onChange={(event) => {
+                const hideAnnotations = event.target.checked;
+                setGameReplay((current) => ({ ...current, hideAnnotations }));
+              }}
+            />
+          </label>
         </section>
       ) : null}
       {showPuzzleSpeed ? (

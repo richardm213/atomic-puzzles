@@ -17,9 +17,9 @@ const clockAtPly = (
   return index >= 0 ? (clocks[index] ?? null) : null;
 };
 
-const formatClock = (milliseconds: number | null): string => {
+export const formatGameClock = (milliseconds: number | null): string => {
   if (milliseconds === null) return "—";
-  const totalTenths = Math.max(0, Math.round(milliseconds / 100));
+  const totalTenths = Math.max(0, Math.ceil(milliseconds / 100));
   const minutes = Math.floor(totalTenths / 600);
   const seconds = Math.floor((totalTenths % 600) / 10);
   const tenths = totalTenths % 10;
@@ -28,13 +28,20 @@ const formatClock = (milliseconds: number | null): string => {
     : `00:${String(seconds).padStart(2, "0")}.${tenths}`;
 };
 
-export const gameClockAtPly = (game: ArchiveGame, currentPly: number, color: "white" | "black") => {
+export const gameClockAtPly = (
+  game: ArchiveGame,
+  currentPly: number,
+  color: "white" | "black",
+  turn?: "white" | "black",
+) => {
   const players = decodeGameResult(game);
-  const side = color === "white" ? 0 : 1;
+  const firstColor = game.initial_fen?.trim().split(/\s+/)[1] === "b" ? "black" : "white";
+  const side = color === firstColor ? 0 : 1;
   const clock = clockAtPly(game.clocks, currentPly, side, initialClock(game.time_control));
-  const active = currentPly % 2 === side;
+  const active = turn ? turn === color : currentPly % 2 === side;
   return {
-    value: formatClock(clock),
+    remainingMs: clock,
+    value: formatGameClock(clock),
     ariaLabel: `${players[color]} clock, ${active ? "to move" : "waiting"}`,
     active,
   };

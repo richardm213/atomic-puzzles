@@ -20,6 +20,7 @@ import { MoveNotation } from "../../components/MoveNotation/MoveNotation";
 import { PracticeMoveButtons } from "../../components/PracticeMoveButtons/PracticeMoveButtons";
 import { Seo } from "../../components/Seo/Seo";
 import { UsernamePickerModal } from "../../components/UsernamePickerModal/UsernamePickerModal";
+import { useGameReplaySettings } from "../../context/AppSettings";
 import { useAuth } from "../../context/AuthContext";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisToolbar } from "../../features/analysisWorkspace/AnalysisToolbar";
@@ -79,7 +80,7 @@ import {
   getBoardMoveState,
 } from "../../lib/analysis/boardState";
 import { readAnalysisHandoff } from "../../lib/analysis/handoff";
-import { openingBoardDocument,openOpeningInNewTab } from "../../lib/analysis/openingBoard";
+import { openingBoardDocument, openOpeningInNewTab } from "../../lib/analysis/openingBoard";
 import { gameClockAtPly } from "../../lib/archive/gameClock";
 import { type ArchiveGame, decodeGameResult } from "../../lib/archive/games";
 import { isAtomicTablebasePosition } from "../../lib/atomicTablebase/material";
@@ -89,6 +90,7 @@ import {
   sameSolutionMove,
   serializeSanLinesToPgn,
   startingPlyFromFen,
+  stripSolutionMoveAnnotation,
 } from "../../lib/chess/pgn";
 import {
   DEFAULT_PRACTICE_MOVE_SETTINGS,
@@ -111,10 +113,16 @@ import {
   type ExplorerRequestNavigation,
   fetchExplorerApiResponse,
 } from "../../utils/openingExplorer";
-import { GameAnalysisHeader, GameMatchNavigation } from "../Game/GameAnalysisHeader";
+import {
+  GameAnalysisHeader,
+  GameMatchNavigation,
+  useGameMatchNavigation,
+} from "../Game/GameAnalysisHeader";
 import { GameComments } from "../Game/GameComments";
 import { GameComputerAnalysis, GameComputerAnalysisPlayers } from "../Game/GameComputerAnalysis";
+import { GameReplayClock } from "../Game/GameReplayClock";
 import { GameUnderboard, type GameUnderboardTab } from "../Game/GameUnderboard";
+import { useGameAutoplay } from "../Game/useGameAutoplay";
 import type { usePracticeSettings } from "../Practice/usePracticeSettings";
 
 const EXPLORER_RESIZE_STEP = 24;
@@ -391,6 +399,37 @@ export const AnalysisPage = ({
     moveList,
     terminalOutcome,
   } = getBoardMoveState(boardState, rootFen);
+  const replaySettings = useGameReplaySettings();
+  const gameMatch = useGameMatchNavigation(game, Boolean(puzzleDraft));
+  const nextGameId = gameMatch.nextGameId;
+  const replay = useGameAutoplay(
+    game,
+    game
+      ? {
+          initiallyPlaying: autoplayOnStart,
+          ready: Boolean(gameBoardState && navigation === null),
+          firstPly: defaultGamePly,
+          currentPly,
+          fen: gameBoardState?.fen ?? "",
+          onRecordedLine:
+            currentPly <= recordedMoves.length &&
+            currentMoves.every((move, index) => sameSolutionMove(move, recordedMoves[index])),
+          goToPly: (ply) => {
+            setNavigation(
+              boardPrefixNavigation(gameBoardState, routeFen, recordedMoves.slice(0, ply)),
+            );
+          },
+        }
+      : undefined,
+    Boolean(puzzleDraft),
+    nextGameId && onAutoplayNext ? () => onAutoplayNext(nextGameId) : undefined,
+    gameMatch.loadingMatch,
+  );
+  const limitReplayMoves = Boolean(
+    game && !puzzleDraft && replay.replayStarted && !replaySettings.showAllMoves,
+  );
+  const hideReplayReview = limitReplayMoves && currentPly < recordedMoves.length;
+  const hideAnnotations = Boolean(game && !puzzleDraft && replaySettings.hideAnnotations);
   const [randomOpponentLoading, setRandomOpponentLoading] = useState(false);
   const [practiceError, setPracticeError] = useState("");
   const practiceOpponent = usePracticeOpponent({
@@ -986,10 +1025,14 @@ export const AnalysisPage = ({
     },
   });
 
+  const displayLines = hideAnnotations
+    ? analysisLines.map((line) => line.map(stripSolutionMoveAnnotation))
+    : analysisLines;
+  const displayMoves = hideAnnotations ? moveList.map(stripSolutionMoveAnnotation) : moveList;
   const continuationChoices = (
     <AnalysisContinuationChoices
-      lines={analysisLines}
-      moves={moveList}
+      lines={displayLines}
+      moves={displayMoves}
       currentPly={currentPly}
       initialPly={startingPlyFromFen(rootFen)}
       pinnedLineIndex={activeLineIndex}
@@ -998,18 +1041,30 @@ export const AnalysisPage = ({
   );
   const moveNotation = (
     <MoveNotation
-      lines={analysisLines}
+      lines={limitReplayMoves ? [] : displayLines}
       initialFen={rootFen}
-      moves={moveList}
+      moves={limitReplayMoves ? displayMoves.slice(0, currentPly) : displayMoves}
       currentPly={currentPly}
       pinnedLineIndex={activeLineIndex}
       inline={notationLayout === "inline"}
       onNavigate={navigateToPly}
       onSelectVariation={navigateToAnalysisMove}
-      {...moveEditing}
+      onAnnotate={
+        limitReplayMoves && moveEditing.onAnnotate
+          ? (_, moveIndex, annotation) =>
+              moveEditing.onAnnotate?.(activeLineIndex, moveIndex, annotation)
+          : moveEditing.onAnnotate
+      }
+      onDelete={
+        limitReplayMoves && moveEditing.onDelete
+          ? (_, moveIndex) => moveEditing.onDelete?.(activeLineIndex, moveIndex)
+          : moveEditing.onDelete
+      }
       moveActions={workspace?.moveActions}
       assessments={
-        game && !puzzleDraft && gameComputerAnalysisEnabled ? gameAssessments : undefined
+        game && !puzzleDraft && !hideAnnotations && gameComputerAnalysisEnabled
+          ? gameAssessments
+          : undefined
       }
     />
   );
@@ -1066,7 +1121,7 @@ export const AnalysisPage = ({
   ) : null;
 
   const gameUnderboard =
-    game && !puzzleDraft ? (
+    game && !puzzleDraft && !hideReplayReview ? (
       <GameUnderboard
         game={game}
         currentPly={currentPly}
@@ -1102,24 +1157,9 @@ export const AnalysisPage = ({
       <aside className="gameAnalysisSidebar" aria-label="Game details">
         <GameAnalysisHeader game={game} />
         <GameMatchNavigation
-          game={game}
+          match={gameMatch}
           puzzleDraftOpen={Boolean(puzzleDraft)}
-          onAutoplayNext={onAutoplayNext}
-          replayBoard={{
-            initiallyPlaying: autoplayOnStart,
-            ready: Boolean(gameBoardState && navigation === null),
-            firstPly: defaultGamePly,
-            currentPly,
-            fen: gameBoardState?.fen ?? "",
-            onRecordedLine:
-              currentPly <= recordedMoves.length &&
-              currentMoves.every((move, index) => sameSolutionMove(move, recordedMoves[index])),
-            goToPly: (ply) => {
-              setNavigation(
-                boardPrefixNavigation(gameBoardState, routeFen, recordedMoves.slice(0, ply)),
-              );
-            },
-          }}
+          replay={replay}
         />
       </aside>
       {puzzleConfirmation}
@@ -1303,7 +1343,9 @@ export const AnalysisPage = ({
             }
             {...(puzzleDraft ? {} : { moveContentRef })}
             explorer={openingExplorerPanel}
-            continuationChoices={training || puzzleDraft ? null : continuationChoices}
+            continuationChoices={
+              training || puzzleDraft || limitReplayMoves ? null : continuationChoices
+            }
           />
 
           <AnalysisToolbar
@@ -1335,7 +1377,12 @@ export const AnalysisPage = ({
         </AnalysisWorkspacePanel>
 
         {singleColumnLayout ? gameDetails : null}
-        {game && !puzzleDraft && gameComputerAnalysisEnabled && gameUnderboardTab === "analysis" ? (
+        {game &&
+        !puzzleDraft &&
+        !hideReplayReview &&
+        !hideAnnotations &&
+        gameComputerAnalysisEnabled &&
+        gameUnderboardTab === "analysis" ? (
           <div className="gameComputerSummaryDock">
             <GameComputerAnalysisPlayers game={game} analysis={gameAnalysis.analysis} />
           </div>
@@ -1384,6 +1431,7 @@ export const AnalysisPage = ({
           engineMoves: training ? undefined : engineMoves,
           analysisMarker:
             gameComputerAnalysisEnabled &&
+            !hideAnnotations &&
             boardState?.view.line.source !== "custom" &&
             currentVisibleAssessment
               ? {
@@ -1434,8 +1482,23 @@ export const AnalysisPage = ({
           lowerRowRef: lowerClockRef,
           ...(game
             ? {
-                clockFor: (color) =>
-                  gameClockAtPly(game, puzzleDraft ? boardPly(gameBoardState) : currentPly, color),
+                clockFor: (color) => {
+                  const { remainingMs, ...clock } = gameClockAtPly(
+                    game,
+                    puzzleDraft ? boardPly(gameBoardState) : currentPly,
+                    color,
+                    gameBoardState?.turn || undefined,
+                  );
+                  return {
+                    ...clock,
+                    value:
+                      !puzzleDraft && clock.active && replay.turn && remainingMs !== null ? (
+                        <GameReplayClock remainingMs={remainingMs} turn={replay.turn} />
+                      ) : (
+                        clock.value
+                      ),
+                  };
+                },
               }
             : {}),
         }}

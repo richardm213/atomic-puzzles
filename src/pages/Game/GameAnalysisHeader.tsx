@@ -24,7 +24,7 @@ import { buildExternalGameUrl } from "../../lib/matches/routes";
 import { tournamentGameScore } from "../../lib/matches/tournamentGameScore";
 import { getTournamentRouteId } from "../../lib/matches/tournaments";
 import { formatLocalDateTime, formatScore } from "../../utils/formatters";
-import { type GameReplayBoard, useGameAutoplay } from "./useGameAutoplay";
+import type { useGameAutoplay } from "./useGameAutoplay";
 import { useGameTournament } from "./useGameTournament";
 
 const ratingForPlayer = (game: ArchiveGame, username: string) =>
@@ -159,44 +159,43 @@ export const GameAnalysisHeader = ({ game }: { game: ArchiveGame }) => {
   );
 };
 
-export const GameMatchNavigation = ({
-  game,
-  puzzleDraftOpen = false,
-  replayBoard,
-  onAutoplayNext,
-}: {
-  game: ArchiveGame;
-  puzzleDraftOpen?: boolean;
-  replayBoard?: GameReplayBoard;
-  onAutoplayNext?: ((gameId: string) => void) | undefined;
-}) => {
-  const navigate = useNavigate();
+export const useGameMatchNavigation = (game: ArchiveGame | undefined, puzzleDraftOpen: boolean) => {
+  const matchId = game?.external_match_id ?? "";
   const matchQuery = useQuery({
-    queryKey: ["games", "match-crosstable", game.external_match_id],
-    queryFn: () => loadRawMatchById(game.external_match_id),
-    enabled: Boolean(game.external_match_id),
+    queryKey: ["games", "match-crosstable", matchId],
+    queryFn: () => loadRawMatchById(matchId),
+    enabled: Boolean(matchId),
     staleTime: 10 * 60 * 1_000,
   });
   const games = matchQuery.data?.games ?? [];
-  const currentIndex = games.findIndex((matchGame) => matchGame.id === game.game_id);
-  const previousGame = puzzleDraftOpen ? null : (games[currentIndex - 1] ?? null);
-  const nextGame = !puzzleDraftOpen && currentIndex >= 0 ? (games[currentIndex + 1] ?? null) : null;
-  const previousGameId = previousGame?.id;
-  const nextGameId = nextGame?.id;
-  const hasMatchNavigation = games.length > 1 && currentIndex >= 0;
-  const { playing, canToggle, toggle } = useGameAutoplay(
-    game,
-    replayBoard,
-    puzzleDraftOpen,
-    nextGameId && onAutoplayNext ? () => onAutoplayNext(nextGameId) : undefined,
-    Boolean(game.external_match_id && matchQuery.isPending),
-  );
+  const currentIndex = games.findIndex((matchGame) => matchGame.id === game?.game_id);
+  return {
+    currentIndex,
+    previousGameId: !puzzleDraftOpen ? games[currentIndex - 1]?.id : undefined,
+    nextGameId: !puzzleDraftOpen && currentIndex >= 0 ? games[currentIndex + 1]?.id : undefined,
+    hasMatchNavigation: games.length > 1 && currentIndex >= 0,
+    loadingMatch: Boolean(matchId && matchQuery.isPending),
+  };
+};
+
+export const GameMatchNavigation = ({
+  match,
+  puzzleDraftOpen = false,
+  replay,
+}: {
+  match: ReturnType<typeof useGameMatchNavigation>;
+  puzzleDraftOpen?: boolean;
+  replay?: ReturnType<typeof useGameAutoplay>;
+}) => {
+  const navigate = useNavigate();
+  const { currentIndex, previousGameId, nextGameId, hasMatchNavigation } = match;
+  const { playing, canToggle, toggle } = replay ?? {};
   const settings = useKeyboardShortcutSettings();
   const replayHint = keyboardShortcutHint(settings, "toggleGameAutoplay");
   const replayLabel = playing ? "Pause game replay" : "Play game replay";
   useBoardActionShortcuts(
-    { toggleGameAutoplay: toggle },
-    !puzzleDraftOpen && (canToggle || playing),
+    toggle ? { toggleGameAutoplay: toggle } : {},
+    !puzzleDraftOpen && Boolean(canToggle || playing),
     true,
   );
 
@@ -213,11 +212,11 @@ export const GameMatchNavigation = ({
       : undefined,
   });
 
-  if (!hasMatchNavigation && !replayBoard) return null;
+  if (!hasMatchNavigation && !replay) return null;
 
   return (
     <nav className="gameAnalysisGameNavigation" aria-label="Game replay and navigation">
-      {replayBoard ? (
+      {replay ? (
         <button
           type="button"
           className="gameAnalysisGameNavigationButton"
@@ -231,11 +230,11 @@ export const GameMatchNavigation = ({
         </button>
       ) : null}
       {hasMatchNavigation ? (
-        previousGame ? (
+        previousGameId ? (
           <Link
             className="gameAnalysisGameNavigationButton"
             to="/game/$gameId"
-            params={{ gameId: previousGame.id }}
+            params={{ gameId: previousGameId }}
             aria-label={`Previous game, game ${currentIndex}`}
             title={`Previous game, game ${currentIndex}${previousHint ? ` (${previousHint})` : ""}`}
             aria-keyshortcuts={previousAria}
@@ -263,11 +262,11 @@ export const GameMatchNavigation = ({
         )
       ) : null}
       {hasMatchNavigation ? (
-        nextGame ? (
+        nextGameId ? (
           <Link
             className="gameAnalysisGameNavigationButton"
             to="/game/$gameId"
-            params={{ gameId: nextGame.id }}
+            params={{ gameId: nextGameId }}
             aria-label={`Next game, game ${currentIndex + 2}`}
             title={`Next game, game ${currentIndex + 2}${nextHint ? ` (${nextHint})` : ""}`}
             aria-keyshortcuts={nextAria}

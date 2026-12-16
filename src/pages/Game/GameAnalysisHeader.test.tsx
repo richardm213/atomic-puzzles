@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 import type { ArchiveGame } from "../../lib/archive/games";
-import { GameAnalysisHeader, GameMatchNavigation } from "./GameAnalysisHeader";
+import {
+  GameAnalysisHeader,
+  GameMatchNavigation,
+  useGameMatchNavigation,
+} from "./GameAnalysisHeader";
 
 const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
@@ -74,6 +78,10 @@ it("shows running scores for a three-game casual match and hides them for a two-
   expect(screen.queryByLabelText(/match points/)).not.toBeInTheDocument();
 });
 
+const MatchNavigation = ({ game: archiveGame }: { game: typeof game }) => (
+  <GameMatchNavigation match={useGameMatchNavigation(archiveGame, false)} />
+);
+
 describe("GameMatchNavigation", () => {
   beforeEach(() => {
     mocks.useQuery.mockReset();
@@ -87,7 +95,7 @@ describe("GameMatchNavigation", () => {
       },
     });
 
-    render(<GameMatchNavigation game={game} />);
+    render(<MatchNavigation game={game} />);
 
     expect(screen.getByRole("link", { name: "Previous game, game 1" })).toHaveAttribute(
       "href",
@@ -103,7 +111,7 @@ describe("GameMatchNavigation", () => {
     mocks.useQuery.mockReturnValue({
       data: { games: [{ id: "game-1" }, { id: "game-2" }, { id: "game-3" }] },
     });
-    render(<GameMatchNavigation game={game} />);
+    render(<MatchNavigation game={game} />);
     fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: "/game/$gameId",
@@ -136,10 +144,10 @@ describe("GameMatchNavigation", () => {
     mocks.useQuery.mockReturnValue({
       data: { games: [{ id: "game-1" }, { id: "game-2" }, { id: "game-3" }] },
     });
-    const { rerender } = render(<GameMatchNavigation game={{ ...game, game_id: "game-1" }} />);
+    const { rerender } = render(<MatchNavigation game={{ ...game, game_id: "game-1" }} />);
     fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
     expect(mocks.navigate).not.toHaveBeenCalled();
-    rerender(<GameMatchNavigation game={{ ...game, game_id: "game-3" }} />);
+    rerender(<MatchNavigation game={{ ...game, game_id: "game-3" }} />);
     fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
@@ -147,7 +155,7 @@ describe("GameMatchNavigation", () => {
   it("stays hidden for a single-game match", () => {
     mocks.useQuery.mockReturnValue({ data: { games: [{ id: "game-2" }] } });
 
-    const { container } = render(<GameMatchNavigation game={game} />);
+    const { container } = render(<MatchNavigation game={game} />);
 
     expect(container).toBeEmptyDOMElement();
   });

@@ -14,11 +14,19 @@ export type GameReplayBoard = {
   goToPly: (ply: number) => void;
 };
 
+export type GameReplayTurn = {
+  position: string;
+  startedAt: number | null;
+  elapsedMs: number;
+  durationMs: number;
+  thinkMs: number;
+};
+
 const blitzMoveMs = 2_000;
 const nextGameDelayMs = 10_000;
 
 export const useGameAutoplay = (
-  game: ArchiveGame,
+  game: ArchiveGame | undefined,
   board: GameReplayBoard | undefined,
   blocked: boolean,
   nextGame: (() => void) | undefined,
@@ -26,12 +34,15 @@ export const useGameAutoplay = (
 ) => {
   const { timing, nextGame: autoplayNextGame } = useGameReplaySettings();
   const [playing, setPlaying] = useState(board?.initiallyPlaying ?? false);
+  const [replayStarted, setReplayStarted] = useState(playing);
+  const [turn, setTurn] = useState<GameReplayTurn | null>(null);
+  const savedTurn = useRef<GameReplayTurn | null>(null);
   const expectedPly = useRef<number | null>(null);
   const observedPosition = useRef<string | undefined>();
   const controls = useRef({ goToPly: board?.goToPly, nextGame });
   controls.current = { goToPly: board?.goToPly, nextGame };
-  const durations = useMemo(() => moveDurationsMilliseconds(game), [game]);
-  const moveCount = game.moves?.length ?? 0;
+  const durations = useMemo(() => (game ? moveDurationsMilliseconds(game) : []), [game]);
+  const moveCount = game?.moves?.length ?? 0;
   const firstPly = board?.firstPly ?? 0;
   const currentPly = board?.currentPly ?? 0;
   const ready = board?.ready ?? false;
@@ -49,6 +60,7 @@ export const useGameAutoplay = (
         expectedPly.current = firstPly;
         controls.current.goToPly?.(firstPly);
       }
+      setReplayStarted(true);
       setPlaying(true);
     }
   };
@@ -56,18 +68,25 @@ export const useGameAutoplay = (
   useEffect(() => {
     const moved = observedPosition.current !== undefined && observedPosition.current !== position;
     if (ready) observedPosition.current = position;
-    if (!playing) return;
-
-    // A move we didn't request belongs to the user, including navigation into a variation.
+    if (moved && ready) savedTurn.current = null;
     if (blocked || (ready && moved && (expectedPly.current !== currentPly || !onRecordedLine))) {
       expectedPly.current = null;
-      setPlaying(false);
+      if (playing) setPlaying(false);
+      setTurn(null);
       return;
     }
-    if (!ready || !onRecordedLine) return;
+    // Keep the countdown visible while the board processes navigation. It is replaced
+    // once the new position is ready.
+    if (!ready) return;
+    if (!playing) {
+      setTurn(savedTurn.current);
+      return;
+    }
+    if (!onRecordedLine || !position) return;
     expectedPly.current = null;
 
     if (currentPly >= moveCount) {
+      setTurn(null);
       if (autoplayNextGame && loadingMatch && !hasNextGame) return;
       if (!autoplayNextGame || !hasNextGame) {
         setPlaying(false);
@@ -77,16 +96,32 @@ export const useGameAutoplay = (
       return () => window.clearTimeout(timer);
     }
 
-    const recordedDelay = durations[currentPly];
-    const delay =
-      timing === "recorded" && typeof recordedDelay === "number" && Number.isFinite(recordedDelay)
-        ? recordedDelay
-        : blitzMoveMs;
-    const timer = window.setTimeout(() => {
-      expectedPly.current = currentPly + 1;
-      controls.current.goToPly?.(currentPly + 1);
-    }, delay);
-    return () => window.clearTimeout(timer);
+    const thinkMs = durations[currentPly] ?? blitzMoveMs;
+    const durationMs = timing === "recorded" ? thinkMs : blitzMoveMs;
+    const previousTurn = savedTurn.current;
+    const elapsedMs =
+      previousTurn?.position === position && previousTurn.durationMs === durationMs
+        ? previousTurn.elapsedMs
+        : 0;
+    const startedAt = performance.now();
+    const nextTurn = { position, startedAt, elapsedMs, durationMs, thinkMs };
+    setTurn(nextTurn);
+
+    const timer = window.setTimeout(
+      () => {
+        expectedPly.current = currentPly + 1;
+        controls.current.goToPly?.(currentPly + 1);
+      },
+      Math.max(0, durationMs - elapsedMs),
+    );
+    return () => {
+      window.clearTimeout(timer);
+      savedTurn.current = {
+        ...nextTurn,
+        startedAt: null,
+        elapsedMs: Math.min(durationMs, elapsedMs + performance.now() - startedAt),
+      };
+    };
   }, [
     autoplayNextGame,
     blocked,
@@ -102,5 +137,11 @@ export const useGameAutoplay = (
     timing,
   ]);
 
-  return { playing, canToggle, toggle };
+  return {
+    playing,
+    canToggle,
+    toggle,
+    replayStarted,
+    turn: turn?.position === position ? turn : null,
+  };
 };

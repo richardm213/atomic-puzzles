@@ -1,6 +1,6 @@
 import "./BoardClock.css";
 
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { MaterialCount } from "../../lib/chess/materialCount";
 import { MaterialDifferencePieces } from "../MaterialDifferencePieces/MaterialDifferencePieces";
@@ -14,7 +14,7 @@ export const BoardClock = ({
   material,
   color,
 }: {
-  value?: string | undefined;
+  value?: ReactNode;
   ariaLabel?: string | undefined;
   color: "white" | "black";
   active?: boolean;

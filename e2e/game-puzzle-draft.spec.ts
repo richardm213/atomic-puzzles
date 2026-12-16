@@ -426,7 +426,7 @@ test("game replay follows recorded timing and carries playback to the next tourn
           game_index: index,
           result: index === 10 ? 1 : 2,
           moves: ["e2e4", "e7e5"],
-          clocks: [179_000, 178_000],
+          clocks: [5_000, 4_000],
           move_ts: [1_700_000_003_000, 1_700_000_007_000],
           initial_fen: null,
           external_match_id: ordinary ? "ordinary-match" : "score-match",
@@ -435,7 +435,7 @@ test("game replay follows recorded timing and carries playback to the next tourn
           source: "friend",
           player_1: "Alice",
           player_2: "Bob",
-          time_control: "3+2",
+          time_control: "0.1+2",
           tournament: ordinary ? null : "awc2026",
           spectator_chat:
             ordinary || index === 9
@@ -471,7 +471,7 @@ test("game replay follows recorded timing and carries playback to the next tourn
                   player_1: "Alice",
                   player_2: "Bob",
                   start_ts: 1_700_000_000_000,
-                  time_control: "3+2",
+                  time_control: "0.1+2",
                   source: "friend",
                   tournament_id: "awc2026",
                   games,
@@ -527,19 +527,43 @@ test("game replay follows recorded timing and carries playback to the next tourn
   const pause = details.getByRole("button", { name: "Pause game replay" });
   const firstMove = page.getByRole("button", { name: "1. e4", exact: true });
   const secondMove = page.getByRole("button", { name: /e5$/ }).first();
+  const whiteClock = page.getByLabel("Alice clock, to move", { exact: true });
+  const blackClock = page.getByLabel("Bob clock, to move", { exact: true });
+  const board = page.getByLabel("Atomic chess board", { exact: true });
   await expect(play).toBeEnabled();
-  await page.getByLabel("Atomic chess board", { exact: true }).focus();
+  await expect(secondMove).toBeVisible();
+  await board.focus();
   await page.keyboard.press("Shift+Space");
   await expect(pause).toBeVisible();
-  await page.clock.runFor(2_999);
-  await expect(firstMove).not.toHaveAttribute("aria-current", "step");
+  await expect(firstMove).toHaveCount(0);
+  await expect(secondMove).toHaveCount(0);
+  await page.clock.runFor(1_500);
+  await expect(whiteClock).toHaveText("00:04.5");
+  await expect(page.getByLabel("Bob clock, waiting", { exact: true })).toHaveText("00:06.0");
+  await page.clock.runFor(1_499);
+  await expect(firstMove).toHaveCount(0);
   await page.clock.runFor(1);
   await expect(firstMove).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(1_000);
+  await expect(blackClock).toHaveText("00:05.0");
   await pause.click();
   await page.clock.runFor(4_000);
+  await expect(blackClock).toHaveText("00:05.0");
+  await expect(secondMove).toHaveCount(0);
+  await board.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(firstMove).toHaveCount(0);
+  await expect(whiteClock).toHaveText("00:06.0");
+  await page.keyboard.press("ArrowRight");
   await expect(firstMove).toHaveAttribute("aria-current", "step");
+  await expect(blackClock).toHaveText("00:06.0");
   await play.click();
+  await page.clock.runFor(500);
+  await pause.click();
   await page.clock.runFor(4_000);
+  await expect(blackClock).toHaveText("00:05.5");
+  await play.click();
+  await page.clock.runFor(3_500);
   await expect(secondMove).toHaveAttribute("aria-current", "step");
   await page.clock.runFor(9_999);
   await expect(page).toHaveURL(/\/game\/score-9/);
@@ -558,10 +582,12 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await expect(comments.getByText("<b>Great move!</b>", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.getByLabel("Autoplay speed").selectOption("blitz");
+  await page.getByRole("checkbox", { name: "Show all moves during replay" }).check();
   await page.getByRole("checkbox", { name: "Autoplay next game after 10 seconds" }).uncheck();
   await page.keyboard.press("Escape");
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
   await play.click();
+  await expect(secondMove).toBeVisible();
   await page.clock.runFor(2_000);
   await expect(firstMove).toHaveAttribute("aria-current", "step");
   await page.clock.runFor(2_000);
@@ -570,6 +596,15 @@ test("game replay follows recorded timing and carries playback to the next tourn
   await page.clock.runFor(10_000);
   await expect(page).toHaveURL(/\/game\/score-9/);
   await page.clock.resume();
+  await firstMove.click({ button: "right" });
+  await page.getByRole("menuitemcheckbox", { name: "Annotate with ?", exact: true }).click();
+  const annotatedMove = page.getByRole("button", { name: "1. e4?", exact: true });
+  await expect(annotatedMove).toBeVisible();
+  await page.getByRole("button", { name: "Open settings", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Hide move annotations" }).check();
+  await page.keyboard.press("Escape");
+  await expect(annotatedMove).toHaveCount(0);
+  await expect(firstMove).toBeVisible();
   await page.goto("/game/score-8");
   await expect(details.getByLabel(/match points$/).first()).toBeVisible();
   await expect(comments).toHaveCount(0);

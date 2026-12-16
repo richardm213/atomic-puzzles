@@ -326,9 +326,11 @@ export const getDefaultBoardTheme = (theme: Theme): string => DEFAULT_BOARD_THEM
 const gameReplaySchema = z.object({
   timing: z.enum(["recorded", "blitz"]),
   nextGame: z.boolean(),
+  showAllMoves: z.boolean().default(false),
+  hideAnnotations: z.boolean().default(false),
 });
 type GameReplaySettings = z.infer<typeof gameReplaySchema>;
-const defaultGameReplay: GameReplaySettings = { timing: "recorded", nextGame: true };
+const defaultGameReplay = gameReplaySchema.parse({ timing: "recorded", nextGame: true });
 
 export type AppSettingsContextValue = {
   keyboardShortcuts: KeyboardShortcutSettings;
