@@ -1,6 +1,10 @@
 import type { CSSProperties } from "react";
 
-export const analysisBoardSize = (viewportWidth: number, game = false): number => {
+export const analysisBoardSize = (
+  viewportWidth: number,
+  game = false,
+  reclaimedClockSpace = 0,
+): number => {
   if (viewportWidth <= 560) return Math.max(320, Math.min(920, viewportWidth - 20));
   const controls = Math.min(
     340,
@@ -21,10 +25,21 @@ export const analysisBoardSize = (viewportWidth: number, game = false): number =
     viewportWidth < 1280
       ? Math.min(600, viewportWidth / 2)
       : Math.min(820, 600 + (viewportWidth - 1280) / 8);
-  return Math.min(Math.max(516, Math.round(Math.max(320, preferred))), maximum);
+  return Math.min(
+    Math.max(516, Math.round(Math.max(320, preferred))) + reclaimedClockSpace,
+    maximum,
+  );
 };
 
-export const analysisBoardStyle = (viewportWidth: number, game = false): CSSProperties =>
-  ({
-    "--analysis-board-size": `var(--board-user-size, min(${analysisBoardSize(viewportWidth, game)}px, calc(100dvh - var(--nav-height) - ${game ? 88 : 44}px)))`,
-  }) as CSSProperties;
+export const analysisBoardStyle = (
+  viewportWidth: number,
+  game = false,
+  sidebarClocks = false,
+): CSSProperties => {
+  const reclaimedClockSpace = game && sidebarClocks ? 44 : 0;
+  const verticalAllowance = (game ? 88 : 44) - reclaimedClockSpace;
+  const boardSize = analysisBoardSize(viewportWidth, game, reclaimedClockSpace);
+  return {
+    "--analysis-board-size": `var(--board-user-size, min(${boardSize}px, calc(100dvh - var(--nav-height) - ${verticalAllowance}px)))`,
+  } as CSSProperties;
+};

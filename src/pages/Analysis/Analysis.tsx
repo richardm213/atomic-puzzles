@@ -566,7 +566,7 @@ export const AnalysisPage = ({
         "--analysis-board-size":
           "var(--board-user-size, min(var(--analysis-preferred-board-size), calc(100dvh - var(--nav-height) - 44px)))",
       } as CSSProperties)
-    : analysisBoardStyle(viewportWidth, Boolean(game));
+    : analysisBoardStyle(viewportWidth, Boolean(game), showLargeReplayClocks);
   const showExplorerResults = !filtersOpen;
   const playerRatingValue = clampRating(minRating);
   const activeStartDate = explorerScope === "player" ? playerStartDate : generalStartDate;
@@ -574,7 +574,7 @@ export const AnalysisPage = ({
   const alignedPanelHeight = useBoardAlignedPanelHeight(
     rightPanelRef,
     boardPanelRef,
-    lowerClockRef,
+    showLargeReplayClocks ? undefined : lowerClockRef,
   );
   const {
     movePanelHeight,
