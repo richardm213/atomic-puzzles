@@ -402,6 +402,9 @@ export const AnalysisPage = ({
   const replaySettings = useGameReplaySettings();
   const gameMatch = useGameMatchNavigation(game, Boolean(puzzleDraft));
   const nextGameId = gameMatch.nextGameId;
+  const onRecordedGameLine =
+    currentPly <= recordedMoves.length &&
+    currentMoves.every((move, index) => sameSolutionMove(move, recordedMoves[index]));
   const replay = useGameAutoplay(
     game,
     game
@@ -411,9 +414,7 @@ export const AnalysisPage = ({
           firstPly: defaultGamePly,
           currentPly,
           fen: gameBoardState?.fen ?? "",
-          onRecordedLine:
-            currentPly <= recordedMoves.length &&
-            currentMoves.every((move, index) => sameSolutionMove(move, recordedMoves[index])),
+          onRecordedLine: onRecordedGameLine,
           goToPly: (ply) => {
             setNavigation(
               boardPrefixNavigation(gameBoardState, routeFen, recordedMoves.slice(0, ply)),
@@ -428,6 +429,9 @@ export const AnalysisPage = ({
   const limitReplayMoves = Boolean(
     game && !puzzleDraft && replay.replayStarted && !replaySettings.showAllMoves,
   );
+  const showLargeReplayClocks = Boolean(game && replay.playing && !puzzleDraft);
+  const showGameResult =
+    !replay.replayStarted || (onRecordedGameLine && currentPly === recordedMoves.length);
   const hideReplayReview = limitReplayMoves && currentPly < recordedMoves.length;
   const hideAnnotations = Boolean(game && !puzzleDraft && replaySettings.hideAnnotations);
   const [randomOpponentLoading, setRandomOpponentLoading] = useState(false);
@@ -1155,7 +1159,21 @@ export const AnalysisPage = ({
   const gameDetails = game ? (
     <div className="gameAnalysisSidebarRail">
       <aside className="gameAnalysisSidebar" aria-label="Game details">
-        <GameAnalysisHeader game={game} />
+        <GameAnalysisHeader
+          game={game}
+          showResult={showGameResult}
+          replay={
+            showLargeReplayClocks
+              ? {
+                  orientation,
+                  fen: currentFen,
+                  ply: currentPly,
+                  sideToMove: gameBoardState?.turn || undefined,
+                  turn: replay.turn,
+                }
+              : undefined
+          }
+        />
         <GameMatchNavigation
           match={gameMatch}
           puzzleDraftOpen={Boolean(puzzleDraft)}
@@ -1172,7 +1190,7 @@ export const AnalysisPage = ({
       data-board-resize={game ? "game" : "analysis"}
       className={
         game
-          ? "gameAnalysisPage"
+          ? `gameAnalysisPage${showLargeReplayClocks ? " gameAnalysisPage--replaying" : ""}`
           : workspace
             ? `embeddedAnalysisWorkspace fluidWorkspace${workspace.leftPanel ? " threePanelWorkspace" : ""}`
             : undefined
@@ -1492,7 +1510,11 @@ export const AnalysisPage = ({
                   return {
                     ...clock,
                     value:
-                      !puzzleDraft && clock.active && replay.turn && remainingMs !== null ? (
+                      !showLargeReplayClocks &&
+                      !puzzleDraft &&
+                      clock.active &&
+                      replay.turn &&
+                      remainingMs !== null ? (
                         <GameReplayClock remainingMs={remainingMs} turn={replay.turn} />
                       ) : (
                         clock.value

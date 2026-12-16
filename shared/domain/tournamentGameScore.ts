@@ -65,7 +65,12 @@ export const tournamentGameScore = (
           );
         })
       : undefined;
+  const before = mappedGames[current.index - 1];
   return {
+    scoresBefore: new Map([
+      [playerA, before?.scoreAAfter ?? 0],
+      [playerB, before?.scoreBAfter ?? 0],
+    ]),
     scores: new Map([
       [playerA, current.scoreAAfter],
       [playerB, current.scoreBAfter],

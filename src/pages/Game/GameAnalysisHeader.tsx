@@ -9,14 +9,18 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 
+import { BoardClock } from "../../components/BoardClock/BoardClock";
+import { MaterialDifferencePieces } from "../../components/MaterialDifferencePieces/MaterialDifferencePieces";
 import { lichessIcons } from "../../components/PlayerHoverCard/lichessIcons";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { modeLabels } from "../../constants/matches";
 import { useKeyboardShortcutSettings } from "../../context/AppSettings";
 import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardItemShortcuts } from "../../hooks/useBoardItemShortcuts";
+import { gameClockAtPly } from "../../lib/archive/gameClock";
 import type { ArchiveGame } from "../../lib/archive/games";
 import { decodeGameResult } from "../../lib/archive/games";
+import { materialCountFromFen } from "../../lib/chess/materialCount";
 import { gameTerminationLabel } from "../../lib/games/termination";
 import { keyboardShortcutAria, keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import { loadRawMatchById } from "../../lib/matches/data";
@@ -24,7 +28,8 @@ import { buildExternalGameUrl } from "../../lib/matches/routes";
 import { tournamentGameScore } from "../../lib/matches/tournamentGameScore";
 import { getTournamentRouteId } from "../../lib/matches/tournaments";
 import { formatLocalDateTime, formatScore } from "../../utils/formatters";
-import type { useGameAutoplay } from "./useGameAutoplay";
+import { GameReplayClock } from "./GameReplayClock";
+import type { GameReplayTurn, useGameAutoplay } from "./useGameAutoplay";
 import { useGameTournament } from "./useGameTournament";
 
 const ratingForPlayer = (game: ArchiveGame, username: string) =>
@@ -46,7 +51,15 @@ const gameModeIcons = {
   atomic960: lichessIcons.chess960,
 } as const;
 
-const PlayerRating = ({ game, username }: { game: ArchiveGame; username: string }) => {
+const PlayerRating = ({
+  game,
+  username,
+  showResult,
+}: {
+  game: ArchiveGame;
+  username: string;
+  showResult: boolean;
+}) => {
   if (game.ratings_are_per_game !== true) return null;
   const { before, after, beforeRd } = ratingForPlayer(game, username);
   const change = before !== null && after !== null ? after - before : null;
@@ -58,7 +71,7 @@ const PlayerRating = ({ game, username }: { game: ArchiveGame; username: string 
   return (
     <span className="gameAnalysisRating">
       <span>{`${formatRating(before)}${(beforeRd ?? 0) >= 100 ? "?" : ""}`}</span>
-      {roundedChange !== null && formattedChange !== null ? (
+      {showResult && roundedChange !== null && formattedChange !== null ? (
         <span
           className={`gameAnalysisRatingChange ${roundedChange > 0 ? "positive" : roundedChange < 0 ? "negative" : "neutral"}`}
           aria-label={`Rating change ${formattedChange}`}
@@ -70,7 +83,25 @@ const PlayerRating = ({ game, username }: { game: ArchiveGame; username: string 
   );
 };
 
-export const GameAnalysisHeader = ({ game }: { game: ArchiveGame }) => {
+type GameColor = "white" | "black";
+
+export const GameAnalysisHeader = ({
+  game,
+  showResult = true,
+  replay,
+}: {
+  game: ArchiveGame;
+  showResult?: boolean;
+  replay?:
+    | {
+        orientation: GameColor;
+        fen: string;
+        ply: number;
+        sideToMove: GameColor | undefined;
+        turn: GameReplayTurn | null;
+      }
+    | undefined;
+}) => {
   const { white, black } = decodeGameResult(game);
   const { tournamentLocation, match } = useGameTournament(game);
   const matchScore =
@@ -83,9 +114,40 @@ export const GameAnalysisHeader = ({ game }: { game: ArchiveGame }) => {
         )
       : null;
 
-  const player = (username: string, color: "white" | "black") => {
-    const score = matchScore?.scores.get(username.toLowerCase());
-    const clinched = matchScore?.clinchedBy === username.toLowerCase();
+  const scores = showResult ? matchScore?.scores : matchScore?.scoresBefore;
+  const material = replay ? materialCountFromFen(replay.fen) : null;
+  const replayClock = (color: GameColor) => {
+    if (!replay || !material) return null;
+    const clock = gameClockAtPly(game, replay.ply, color, replay.sideToMove);
+    const active = clock.active && !showResult;
+    const pieces = color === "white" ? material.whitePieces : material.blackPieces;
+    const advantage = color === material.advantage ? material.difference : 0;
+    return (
+      <div className="gameReplayPlayerStatus">
+        <BoardClock
+          color={color}
+          active={active}
+          ariaLabel={
+            showResult ? `${color === "white" ? white : black} final clock` : clock.ariaLabel
+          }
+          value={
+            active && replay.turn && clock.remainingMs !== null ? (
+              <GameReplayClock remainingMs={clock.remainingMs} turn={replay.turn} />
+            ) : (
+              clock.value
+            )
+          }
+        />
+        <div className="gameReplayMaterial">
+          <MaterialDifferencePieces pieces={pieces} side={color} compact />
+          {advantage > 0 ? <span>+{advantage}</span> : null}
+        </div>
+      </div>
+    );
+  };
+  const player = (username: string, color: GameColor) => {
+    const score = scores?.get(username.toLowerCase());
+    const clinched = showResult && matchScore?.clinchedBy === username.toLowerCase();
     return (
       <div
         className={`gameAnalysisPlayer${matchScore ? " gameAnalysisPlayer--withScore" : ""}${clinched ? " gameAnalysisPlayer--clinched" : ""}`}
@@ -94,12 +156,12 @@ export const GameAnalysisHeader = ({ game }: { game: ArchiveGame }) => {
         <PlayerLink username={username} className="gameAnalysisPlayerName">
           {username}
         </PlayerLink>
-        <PlayerRating game={game} username={username} />
+        <PlayerRating game={game} username={username} showResult={showResult} />
         {score !== undefined ? (
           <span
             className="gameAnalysisMatchScore"
             aria-label={`${username}: ${formatScore(score)} match points`}
-            title={`Match score after game ${matchScore!.gameNumber}`}
+            title={`Match score ${showResult ? "after" : "before"} game ${matchScore!.gameNumber}`}
           >
             {clinched ? (
               <span
@@ -151,10 +213,23 @@ export const GameAnalysisHeader = ({ game }: { game: ArchiveGame }) => {
         </div>
       </div>
       <div className="gameAnalysisPlayers">
-        {player(white, "white")}
-        {player(black, "black")}
+        {replay?.orientation === "white" ? (
+          <>
+            {replayClock("black")}
+            {player(black, "black")}
+            {player(white, "white")}
+            {replayClock("white")}
+          </>
+        ) : (
+          <>
+            {replayClock("white")}
+            {player(white, "white")}
+            {player(black, "black")}
+            {replayClock("black")}
+          </>
+        )}
       </div>
-      <p className="gameAnalysisResult">{gameTerminationLabel(game)}</p>
+      {showResult ? <p className="gameAnalysisResult">{gameTerminationLabel(game)}</p> : null}
     </header>
   );
 };

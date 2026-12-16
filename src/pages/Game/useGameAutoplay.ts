@@ -38,7 +38,7 @@ export const useGameAutoplay = (
   const [turn, setTurn] = useState<GameReplayTurn | null>(null);
   const savedTurn = useRef<GameReplayTurn | null>(null);
   const expectedPly = useRef<number | null>(null);
-  const observedPosition = useRef<string | undefined>();
+  const observedPosition = useRef<{ position: string; ply: number }>();
   const controls = useRef({ goToPly: board?.goToPly, nextGame });
   controls.current = { goToPly: board?.goToPly, nextGame };
   const durations = useMemo(() => (game ? moveDurationsMilliseconds(game) : []), [game]);
@@ -66,10 +66,15 @@ export const useGameAutoplay = (
   };
 
   useEffect(() => {
-    const moved = observedPosition.current !== undefined && observedPosition.current !== position;
-    if (ready) observedPosition.current = position;
-    if (moved && ready) savedTurn.current = null;
-    if (blocked || (ready && moved && (expectedPly.current !== currentPly || !onRecordedLine))) {
+    const previous = observedPosition.current;
+    const moved = ready && previous !== undefined && previous.position !== position;
+    if (ready && position) observedPosition.current = { position, ply: currentPly };
+    if (moved) savedTurn.current = null;
+    // Stepping forward on the recorded line skips the remaining time for that move.
+    const leftReplay =
+      moved &&
+      (!onRecordedLine || (expectedPly.current !== currentPly && currentPly <= previous.ply));
+    if (blocked || leftReplay) {
       expectedPly.current = null;
       if (playing) setPlaying(false);
       setTurn(null);
