@@ -12,7 +12,7 @@ export const GameComments = ({ game }: { game: ArchiveGame }) => {
   const messages = game.spectator_chat;
   const showChat = isTournament || game.source === "pychess";
   const displayName = usePlayerDisplayNames(showChat && Boolean(messages?.length));
-  if (!showChat) return null;
+  if (!showChat || !messages?.length) return null;
   return (
     <section className="gameComments" aria-label="Spectator chat">
       <header className="gameCommentsHeader">
@@ -26,7 +26,7 @@ export const GameComments = ({ game }: { game: ArchiveGame }) => {
           Hide chat
         </label>
       </header>
-      {hideChat ? null : messages?.length ? (
+      {!hideChat ? (
         <ol className="gameCommentsMessages">
           {messages.map(({ username, text }, index) => {
             const author = displayName(username);
@@ -38,11 +38,7 @@ export const GameComments = ({ game }: { game: ArchiveGame }) => {
             );
           })}
         </ol>
-      ) : (
-        <p className="gameCommentsEmpty">
-          {messages ? "No spectator chat." : "Spectator chat hasn’t been captured yet."}
-        </p>
-      )}
+      ) : null}
     </section>
   );
 };

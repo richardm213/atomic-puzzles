@@ -77,6 +77,8 @@ export const SiteSettings = ({
     setShowPuzzleTimer,
     puzzleReplySpeed,
     setPuzzleReplySpeed,
+    gameReplay,
+    setGameReplay,
     blindPuzzles,
     setBlindPuzzles,
     puzzleAnalysisTarget,
@@ -134,6 +136,35 @@ export const SiteSettings = ({
             </button>
           ))}
       </nav>
+      {/^\/game\/[^/]+(?:\/(?:white|black))?\/?$/.test(pathname) ? (
+        <section className="navSettingsSection navSettingsStack">
+          <h3 className="navSettingsGroupTitle">Game replay</h3>
+          <label className="navSettingsField">
+            <span className="navSettingsLabel">Autoplay speed</span>
+            <select
+              value={gameReplay.timing}
+              onChange={(event) => {
+                const timing = event.target.value === "blitz" ? "blitz" : "recorded";
+                setGameReplay((current) => ({ ...current, timing }));
+              }}
+            >
+              <option value="recorded">Recorded game timing</option>
+              <option value="blitz">Blitz (2 seconds per move)</option>
+            </select>
+          </label>
+          <label className="navSettingsCheckbox">
+            <span>Autoplay next game after 10 seconds</span>
+            <input
+              type="checkbox"
+              checked={gameReplay.nextGame}
+              onChange={(event) => {
+                const nextGame = event.target.checked;
+                setGameReplay((current) => ({ ...current, nextGame }));
+              }}
+            />
+          </label>
+        </section>
+      ) : null}
       {showPuzzleSpeed ? (
         <section className="navSettingsSection navSettingsStack">
           <h3 className="navSettingsGroupTitle">Puzzles</h3>

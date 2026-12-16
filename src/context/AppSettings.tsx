@@ -63,6 +63,7 @@ const STORAGE_KEYS = {
   // v3 makes the timer visible by default for everyone while preserving later changes.
   showPuzzleTimer: "atomic-puzzles.puzzles.show-timer-v3",
   puzzleReplySpeed: "atomic-puzzles.puzzles.reply-speed",
+  gameReplay: "atomic-puzzles.games.replay",
   excludeOwnPuzzles: "atomic-puzzles.puzzles.exclude-own",
   newPuzzlesOnly: "atomic-puzzles.puzzles.new-only",
   blindPuzzles: "atomic-puzzles.puzzles.blind",
@@ -322,6 +323,13 @@ const DEFAULT_BOARD_THEME_BY_PALETTE: Record<Theme, string> = {
 
 export const getDefaultBoardTheme = (theme: Theme): string => DEFAULT_BOARD_THEME_BY_PALETTE[theme];
 
+const gameReplaySchema = z.object({
+  timing: z.enum(["recorded", "blitz"]),
+  nextGame: z.boolean(),
+});
+type GameReplaySettings = z.infer<typeof gameReplaySchema>;
+const defaultGameReplay: GameReplaySettings = { timing: "recorded", nextGame: true };
+
 export type AppSettingsContextValue = {
   keyboardShortcuts: KeyboardShortcutSettings;
   setKeyboardShortcuts: Dispatch<SetStateAction<KeyboardShortcutSettings>>;
@@ -383,6 +391,8 @@ export type AppSettingsContextValue = {
   setShowPuzzleTimer: Dispatch<SetStateAction<boolean>>;
   puzzleReplySpeed: PuzzleReplySpeed;
   setPuzzleReplySpeed: Dispatch<SetStateAction<PuzzleReplySpeed>>;
+  gameReplay: GameReplaySettings;
+  setGameReplay: Dispatch<SetStateAction<GameReplaySettings>>;
   blindPuzzles: BlindPuzzleSettings;
   setBlindPuzzles: Dispatch<SetStateAction<BlindPuzzleSettings>>;
   puzzleAnalysisTarget: "atomic-puzzles" | "lichess";
@@ -689,6 +699,11 @@ export const ResolvedAppSettingsProvider = ({
     z.custom<PuzzleReplySpeed>(isPuzzleReplySpeed),
     "Blitz",
   );
+  const [gameReplay, setGameReplay] = usePersistedState(
+    STORAGE_KEYS.gameReplay,
+    gameReplaySchema,
+    defaultGameReplay,
+  );
   const [excludeOwnPuzzles, setExcludeOwnPuzzles] = usePersistedState(
     STORAGE_KEYS.excludeOwnPuzzles,
     z.boolean(),
@@ -841,6 +856,8 @@ export const ResolvedAppSettingsProvider = ({
       setShowPuzzleTimer,
       puzzleReplySpeed,
       setPuzzleReplySpeed,
+      gameReplay,
+      setGameReplay,
       blindPuzzles,
       setBlindPuzzles,
       puzzleAnalysisTarget,
@@ -902,6 +919,8 @@ export const ResolvedAppSettingsProvider = ({
       setShowPuzzleTimer,
       puzzleReplySpeed,
       setPuzzleReplySpeed,
+      gameReplay,
+      setGameReplay,
       blindPuzzles,
       setBlindPuzzles,
       puzzleAnalysisTarget,
@@ -936,6 +955,9 @@ export const useAppSettings = (): AppSettingsContextValue => {
 
 export const useColorMode = (): ColorMode =>
   useContext(AppSettingsContext)?.colorMode ?? DEFAULT_COLOR_MODE;
+
+export const useGameReplaySettings = (): GameReplaySettings =>
+  useContext(AppSettingsContext)?.gameReplay ?? defaultGameReplay;
 
 // Standalone board embeds keep the default bindings without requiring the site shell.
 export const useKeyboardShortcutSettings = (): KeyboardShortcutSettings =>

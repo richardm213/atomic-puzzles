@@ -1,4 +1,10 @@
-import { faArrowLeft, faArrowRight, faCheck } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowLeft,
+  faArrowRight,
+  faCheck,
+  faPause,
+  faPlay,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -6,15 +12,19 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { lichessIcons } from "../../components/PlayerHoverCard/lichessIcons";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { modeLabels } from "../../constants/matches";
+import { useKeyboardShortcutSettings } from "../../context/AppSettings";
+import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardItemShortcuts } from "../../hooks/useBoardItemShortcuts";
 import type { ArchiveGame } from "../../lib/archive/games";
 import { decodeGameResult } from "../../lib/archive/games";
 import { gameTerminationLabel } from "../../lib/games/termination";
+import { keyboardShortcutAria, keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import { loadRawMatchById } from "../../lib/matches/data";
 import { buildExternalGameUrl } from "../../lib/matches/routes";
 import { tournamentGameScore } from "../../lib/matches/tournamentGameScore";
 import { getTournamentRouteId } from "../../lib/matches/tournaments";
 import { formatLocalDateTime, formatScore } from "../../utils/formatters";
+import { type GameReplayBoard, useGameAutoplay } from "./useGameAutoplay";
 import { useGameTournament } from "./useGameTournament";
 
 const ratingForPlayer = (game: ArchiveGame, username: string) =>
@@ -152,9 +162,13 @@ export const GameAnalysisHeader = ({ game }: { game: ArchiveGame }) => {
 export const GameMatchNavigation = ({
   game,
   puzzleDraftOpen = false,
+  replayBoard,
+  onAutoplayNext,
 }: {
   game: ArchiveGame;
   puzzleDraftOpen?: boolean;
+  replayBoard?: GameReplayBoard;
+  onAutoplayNext?: ((gameId: string) => void) | undefined;
 }) => {
   const navigate = useNavigate();
   const matchQuery = useQuery({
@@ -169,6 +183,22 @@ export const GameMatchNavigation = ({
   const nextGame = !puzzleDraftOpen && currentIndex >= 0 ? (games[currentIndex + 1] ?? null) : null;
   const previousGameId = previousGame?.id;
   const nextGameId = nextGame?.id;
+  const hasMatchNavigation = games.length > 1 && currentIndex >= 0;
+  const { playing, canToggle, toggle } = useGameAutoplay(
+    game,
+    replayBoard,
+    puzzleDraftOpen,
+    nextGameId && onAutoplayNext ? () => onAutoplayNext(nextGameId) : undefined,
+    Boolean(game.external_match_id && matchQuery.isPending),
+  );
+  const settings = useKeyboardShortcutSettings();
+  const replayHint = keyboardShortcutHint(settings, "toggleGameAutoplay");
+  const replayLabel = playing ? "Pause game replay" : "Play game replay";
+  useBoardActionShortcuts(
+    { toggleGameAutoplay: toggle },
+    !puzzleDraftOpen && (canToggle || playing),
+    true,
+  );
 
   const { previousHint, nextHint, previousAria, nextAria } = useBoardItemShortcuts({
     onPrevious: previousGameId
@@ -183,68 +213,85 @@ export const GameMatchNavigation = ({
       : undefined,
   });
 
-  if (games.length <= 1 || currentIndex < 0) return null;
+  if (!hasMatchNavigation && !replayBoard) return null;
 
   return (
-    <nav className="gameAnalysisGameNavigation" aria-label="Games in this match">
-      {previousGame ? (
-        <Link
-          className="gameAnalysisGameNavigationButton"
-          to="/game/$gameId"
-          params={{ gameId: previousGame.id }}
-          aria-label={`Previous game, game ${currentIndex}`}
-          title={`Previous game, game ${currentIndex}${previousHint ? ` (${previousHint})` : ""}`}
-          aria-keyshortcuts={previousAria}
-        >
-          <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
-        </Link>
-      ) : (
+    <nav className="gameAnalysisGameNavigation" aria-label="Game replay and navigation">
+      {replayBoard ? (
         <button
           type="button"
           className="gameAnalysisGameNavigationButton"
-          aria-label={
-            puzzleDraftOpen
-              ? "Previous game unavailable while creating a puzzle"
-              : "No previous game"
-          }
-          title={
-            puzzleDraftOpen
-              ? "Finish creating the puzzle to switch games"
-              : `No previous game${previousHint ? ` (${previousHint})` : ""}`
-          }
-          disabled
+          aria-label={replayLabel}
+          aria-keyshortcuts={keyboardShortcutAria(settings, "toggleGameAutoplay")}
+          title={replayHint ? `${replayLabel} (${replayHint})` : replayLabel}
+          disabled={puzzleDraftOpen || (!canToggle && !playing)}
+          onClick={toggle}
         >
-          <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+          <FontAwesomeIcon icon={playing ? faPause : faPlay} aria-hidden="true" />
         </button>
-      )}
-      {nextGame ? (
-        <Link
-          className="gameAnalysisGameNavigationButton"
-          to="/game/$gameId"
-          params={{ gameId: nextGame.id }}
-          aria-label={`Next game, game ${currentIndex + 2}`}
-          title={`Next game, game ${currentIndex + 2}${nextHint ? ` (${nextHint})` : ""}`}
-          aria-keyshortcuts={nextAria}
-        >
-          <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
-        </Link>
-      ) : (
-        <button
-          type="button"
-          className="gameAnalysisGameNavigationButton"
-          aria-label={
-            puzzleDraftOpen ? "Next game unavailable while creating a puzzle" : "No next game"
-          }
-          title={
-            puzzleDraftOpen
-              ? "Finish creating the puzzle to switch games"
-              : `No next game${nextHint ? ` (${nextHint})` : ""}`
-          }
-          disabled
-        >
-          <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
-        </button>
-      )}
+      ) : null}
+      {hasMatchNavigation ? (
+        previousGame ? (
+          <Link
+            className="gameAnalysisGameNavigationButton"
+            to="/game/$gameId"
+            params={{ gameId: previousGame.id }}
+            aria-label={`Previous game, game ${currentIndex}`}
+            title={`Previous game, game ${currentIndex}${previousHint ? ` (${previousHint})` : ""}`}
+            aria-keyshortcuts={previousAria}
+          >
+            <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="gameAnalysisGameNavigationButton"
+            aria-label={
+              puzzleDraftOpen
+                ? "Previous game unavailable while creating a puzzle"
+                : "No previous game"
+            }
+            title={
+              puzzleDraftOpen
+                ? "Finish creating the puzzle to switch games"
+                : `No previous game${previousHint ? ` (${previousHint})` : ""}`
+            }
+            disabled
+          >
+            <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+          </button>
+        )
+      ) : null}
+      {hasMatchNavigation ? (
+        nextGame ? (
+          <Link
+            className="gameAnalysisGameNavigationButton"
+            to="/game/$gameId"
+            params={{ gameId: nextGame.id }}
+            aria-label={`Next game, game ${currentIndex + 2}`}
+            title={`Next game, game ${currentIndex + 2}${nextHint ? ` (${nextHint})` : ""}`}
+            aria-keyshortcuts={nextAria}
+          >
+            <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="gameAnalysisGameNavigationButton"
+            aria-label={
+              puzzleDraftOpen ? "Next game unavailable while creating a puzzle" : "No next game"
+            }
+            title={
+              puzzleDraftOpen
+                ? "Finish creating the puzzle to switch games"
+                : `No next game${nextHint ? ` (${nextHint})` : ""}`
+            }
+            disabled
+          >
+            <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+          </button>
+        )
+      ) : null}
     </nav>
   );
 };

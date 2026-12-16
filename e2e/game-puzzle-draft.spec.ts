@@ -379,9 +379,12 @@ test("puzzle drafting detects a played transposition and keeps saved copies sync
   ]);
 });
 
-test("tournament game details show post-game scores and clear the clinch marker when navigating", async ({
+test("game replay follows recorded timing and carries playback to the next tournament game", async ({
   page,
 }) => {
+  const clockStart = new Date("2026-01-01T00:00:00Z");
+  await page.clock.install({ time: clockStart });
+  await page.clock.pauseAt(new Date(clockStart.getTime() + 1_000));
   const winners = ["Alice", "Bob", "Alice", "Bob", "Alice", "Bob", "Alice", "Bob", "Alice", "draw"];
   const games = winners.map((winner, index) => {
     const whiteSlot = index % 2 ? 2 : 1;
@@ -423,8 +426,8 @@ test("tournament game details show post-game scores and clear the clinch marker 
           game_index: index,
           result: index === 10 ? 1 : 2,
           moves: ["e2e4", "e7e5"],
-          clocks: null,
-          move_ts: null,
+          clocks: [179_000, 178_000],
+          move_ts: [1_700_000_003_000, 1_700_000_007_000],
           initial_fen: null,
           external_match_id: ordinary ? "ordinary-match" : "score-match",
           mode: "blitz",
@@ -520,8 +523,31 @@ test("tournament game details show post-game scores and clear the clinch marker 
   const details = page.getByRole("complementary", { name: "Game details", exact: true });
   await expect(details.getByLabel("Alice: 5 match points", { exact: true })).toBeVisible();
   await expect(details.getByRole("img", { name: "Match clinched" })).toHaveCount(0);
-  await details.getByRole("link", { name: "Next game, game 10", exact: true }).click();
-  await expect(comments.getByText("No spectator chat.", { exact: true })).toBeVisible();
+  const play = details.getByRole("button", { name: "Play game replay" });
+  const pause = details.getByRole("button", { name: "Pause game replay" });
+  const firstMove = page.getByRole("button", { name: "1. e4", exact: true });
+  const secondMove = page.getByRole("button", { name: /e5$/ }).first();
+  await expect(play).toBeEnabled();
+  await page.getByLabel("Atomic chess board", { exact: true }).focus();
+  await page.keyboard.press("Shift+Space");
+  await expect(pause).toBeVisible();
+  await page.clock.runFor(2_999);
+  await expect(firstMove).not.toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(1);
+  await expect(firstMove).toHaveAttribute("aria-current", "step");
+  await pause.click();
+  await page.clock.runFor(4_000);
+  await expect(firstMove).toHaveAttribute("aria-current", "step");
+  await play.click();
+  await page.clock.runFor(4_000);
+  await expect(secondMove).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(9_999);
+  await expect(page).toHaveURL(/\/game\/score-9/);
+  await page.clock.runFor(1);
+  await expect(page).toHaveURL(/\/game\/score-10/);
+  await page.clock.resume();
+  await expect(pause).toBeVisible();
+  await expect(comments).toHaveCount(0);
   await expect(details.getByLabel("Alice: 5.5 match points", { exact: true })).toBeVisible();
   await expect(details.getByRole("img", { name: "Match clinched" })).toBeVisible();
   await expect(details.getByText("1900", { exact: true })).toBeVisible();
@@ -530,10 +556,23 @@ test("tournament game details show post-game scores and clear the clinch marker 
   await details.getByRole("link", { name: "Previous game, game 9", exact: true }).click();
   await expect(details.getByRole("img", { name: "Match clinched" })).toHaveCount(0);
   await expect(comments.getByText("<b>Great move!</b>", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open settings", exact: true }).click();
+  await page.getByLabel("Autoplay speed").selectOption("blitz");
+  await page.getByRole("checkbox", { name: "Autoplay next game after 10 seconds" }).uncheck();
+  await page.keyboard.press("Escape");
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
+  await play.click();
+  await page.clock.runFor(2_000);
+  await expect(firstMove).toHaveAttribute("aria-current", "step");
+  await page.clock.runFor(2_000);
+  await expect(secondMove).toHaveAttribute("aria-current", "step");
+  await expect(play).toBeEnabled();
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveURL(/\/game\/score-9/);
+  await page.clock.resume();
   await page.goto("/game/score-8");
-  await expect(
-    comments.getByText("Spectator chat hasn’t been captured yet.", { exact: true }),
-  ).toBeVisible();
+  await expect(details.getByLabel(/match points$/).first()).toBeVisible();
+  await expect(comments).toHaveCount(0);
   await page.goto("/game/ordinary-game");
   await expect(details.getByText("1900", { exact: true })).toBeVisible();
   await expect(details.getByLabel(/match points$/)).toHaveCount(0);

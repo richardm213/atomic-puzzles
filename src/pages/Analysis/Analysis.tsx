@@ -29,7 +29,6 @@ import {
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import { AtomicDbAnalysisBlock } from "../../features/analysisWorkspace/AtomicDbAnalysisBlock";
 import { OpeningExplorerControls } from "../../features/analysisWorkspace/OpeningExplorerControls";
-import { OpeningSearch } from "../../features/analysisWorkspace/OpeningSearch";
 import {
   OpeningExplorerPanel,
   OpeningExplorerResizeHandle,
@@ -43,6 +42,7 @@ import {
   SPEED_FILTERS,
   type StoredExplorerSettings,
 } from "../../features/analysisWorkspace/openingExplorerSettings";
+import { OpeningSearch } from "../../features/analysisWorkspace/OpeningSearch";
 import {
   PuzzleComposer,
   PuzzleComposerButton,
@@ -73,14 +73,20 @@ import {
   loadPuzzleDraftPgn,
   puzzlePrefillPgn,
 } from "../../lib/analysis/boardLoading";
-import { boardVariationNavigation, getBoardMoveState } from "../../lib/analysis/boardState";
+import {
+  boardPrefixNavigation,
+  boardVariationNavigation,
+  getBoardMoveState,
+} from "../../lib/analysis/boardState";
 import { readAnalysisHandoff } from "../../lib/analysis/handoff";
-import { openOpeningInNewTab, openingBoardDocument } from "../../lib/analysis/openingBoard";
+import { openingBoardDocument,openOpeningInNewTab } from "../../lib/analysis/openingBoard";
 import { gameClockAtPly } from "../../lib/archive/gameClock";
 import { type ArchiveGame, decodeGameResult } from "../../lib/archive/games";
 import { isAtomicTablebasePosition } from "../../lib/atomicTablebase/material";
 import {
+  convertUciLineToSan,
   createAtomicPosition,
+  sameSolutionMove,
   serializeSanLinesToPgn,
   startingPlyFromFen,
 } from "../../lib/chess/pgn";
@@ -177,12 +183,16 @@ type AnalysisPageProps = {
   game?: ArchiveGame;
   initialFen?: string;
   initialMoves?: string[];
+  autoplayOnStart?: boolean;
+  onAutoplayNext?: (gameId: string) => void;
 };
 
 export const AnalysisPage = ({
   game,
   initialFen,
   initialMoves,
+  autoplayOnStart = false,
+  onAutoplayNext,
   workspace,
 }: AnalysisPageProps = {}) => {
   const navigate = useNavigate();
@@ -203,6 +213,16 @@ export const AnalysisPage = ({
   );
   const routeFen = initialFen ?? analysisHandoff?.fen ?? fenFromRoute(fenPath);
   const defaultGamePly = game?.mode === "wolfrandom" ? WOLFRANDOM_RANDOMIZED_PLIES : 0;
+  const recordedMoves = useMemo(
+    () =>
+      game && initialMoves
+        ? convertUciLineToSan(
+            routeFen,
+            initialMoves.map((uci) => ({ uci, key: uci, annotation: "", retry: false })),
+          )
+        : [],
+    [game, initialMoves, routeFen],
+  );
   const initialBoardNavigation = useMemo(() => {
     if (game) {
       const moves = initialMoves ?? [];
@@ -1081,7 +1101,26 @@ export const AnalysisPage = ({
     <div className="gameAnalysisSidebarRail">
       <aside className="gameAnalysisSidebar" aria-label="Game details">
         <GameAnalysisHeader game={game} />
-        <GameMatchNavigation game={game} puzzleDraftOpen={Boolean(puzzleDraft)} />
+        <GameMatchNavigation
+          game={game}
+          puzzleDraftOpen={Boolean(puzzleDraft)}
+          onAutoplayNext={onAutoplayNext}
+          replayBoard={{
+            initiallyPlaying: autoplayOnStart,
+            ready: Boolean(gameBoardState && navigation === null),
+            firstPly: defaultGamePly,
+            currentPly,
+            fen: gameBoardState?.fen ?? "",
+            onRecordedLine:
+              currentPly <= recordedMoves.length &&
+              currentMoves.every((move, index) => sameSolutionMove(move, recordedMoves[index])),
+            goToPly: (ply) => {
+              setNavigation(
+                boardPrefixNavigation(gameBoardState, routeFen, recordedMoves.slice(0, ply)),
+              );
+            },
+          }}
+        />
       </aside>
       {puzzleConfirmation}
       {!singleColumnLayout ? gameChat : null}

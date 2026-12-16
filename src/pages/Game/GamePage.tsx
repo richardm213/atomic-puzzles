@@ -1,8 +1,8 @@
 import "./GamePage.css";
 
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { archivedGameInitialFen } from "../../../shared/domain/chess/initialFen";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
@@ -17,14 +17,41 @@ import {
 import { getErrorMessage } from "../../utils/errors";
 import { AnalysisPage } from "../Analysis/Analysis";
 
+declare module "@tanstack/history" {
+  interface HistoryState {
+    autoplayGameId?: string;
+  }
+}
+
 export const GamePage = () => {
   const { gameId: gameIdParam } = useParams({ strict: false });
   const decodedGameId = decodeRouteParam(gameIdParam);
   const gameId = decodedGameId.replace(/^(?:chesscom|pychess):/i, "").trim();
+  const navigate = useNavigate();
+  const autoplayGameId = useLocation({ select: (location) => location.state.autoplayGameId });
+  const autoplayNext = useCallback(
+    (nextGameId: string) => {
+      void navigate({
+        to: "/game/$gameId",
+        params: { gameId: nextGameId },
+        state: { autoplayGameId: nextGameId },
+      });
+    },
+    [navigate],
+  );
   const hasValidGameId = Boolean(gameId);
   const gameQuery = useQuery({ ...gameDetailQueryOptions(gameId), enabled: hasValidGameId });
   const game = gameQuery.data;
   const initialFen = useMemo(() => (game ? archivedGameInitialFen(game) : null), [game]);
+  const autoplayOnStart = Boolean(game && autoplayGameId === game.game_id);
+  useEffect(() => {
+    if (autoplayOnStart && window.history.state?.autoplayGameId === autoplayGameId) {
+      // Consume the handoff so reloading or returning to this game opens it paused.
+      const state = { ...window.history.state };
+      delete state.autoplayGameId;
+      window.history.replaceState(state, "");
+    }
+  }, [autoplayGameId, autoplayOnStart]);
   if (hasValidGameId && gameQuery.isPending) return <RouteLoadingFallback />;
 
   if (!game || !initialFen || !game.moves?.length) {
@@ -63,6 +90,8 @@ export const GamePage = () => {
       game={game}
       initialFen={initialFen}
       initialMoves={game.moves}
+      autoplayOnStart={autoplayOnStart}
+      onAutoplayNext={autoplayNext}
     />
   );
 };

@@ -19,6 +19,11 @@ export const keyboardShortcutDefinitions = {
     section: "Board navigation",
     keys: ["Shift+ArrowRight"],
   },
+  toggleGameAutoplay: {
+    label: "Play / pause game replay",
+    section: "Board navigation",
+    keys: ["Shift+Space"],
+  },
   flipBoard: { label: "Flip board", section: "Analysis and practice", keys: ["f"] },
   toggleExplorer: {
     label: "Toggle opening explorer",
