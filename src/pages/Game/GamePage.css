@@ -1728,8 +1728,8 @@
 }
 
 .gameReplayPlayerStatus .boardClockRow.active .boardClock {
-  border-color: color-mix(in srgb, var(--color-success) 48%, var(--color-border));
-  background: color-mix(in srgb, var(--color-success) 20%, var(--color-surface-inset-strong));
+  border-color: color-mix(in srgb, var(--color-primary) 48%, var(--color-border));
+  background: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface-inset-strong));
 }
 
 .gameReplayMaterial {
@@ -1745,6 +1745,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gameReplayMaterial .materialDifferencePieces {
-  flex-wrap: wrap;
+.gameReplayMaterial .materialDifferencePiece {
+  flex: 0 1 var(--space-4);
+  min-width: 0;
+  margin-left: 0;
 }
