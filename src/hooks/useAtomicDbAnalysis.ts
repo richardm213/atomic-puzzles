@@ -52,6 +52,7 @@ type AtomicDbAnalysisOptions = {
   suspended?: boolean;
   fallbackToEngine?: boolean;
   waitForAtomicDb?: boolean;
+  allAtomicDbMoves?: boolean;
   engineThinkTimeMs?: number;
   engineMaxDepth?: number;
   candidateLimit?: number;
@@ -95,6 +96,7 @@ export const useAtomicDbAnalysis = (
     suspended = false,
     fallbackToEngine = false,
     waitForAtomicDb = false,
+    allAtomicDbMoves = false,
     engineThinkTimeMs,
     engineMaxDepth,
     candidateLimit = MAX_ATOMIC_DB_LINES,
@@ -105,6 +107,7 @@ export const useAtomicDbAnalysis = (
     atomicDbFollowUps,
     fallbackToEngine,
     waitForAtomicDb,
+    allAtomicDbMoves,
     requestedLineCount,
     requestedPlyCount,
     engineThinkTimeMs,
@@ -156,7 +159,7 @@ export const useAtomicDbAnalysis = (
     const databaseLineCount = Math.min(lineCount, MAX_ATOMIC_DB_LINES);
     const databasePlyCount = atomicDbFollowUps ? plyCount : 1;
     const { databaseResult, linesForMoves, engineResult, withEngineFollowUps } =
-      createAnalysisMoveComposer(fen, lineCount, plyCount);
+      createAnalysisMoveComposer(fen, lineCount, plyCount, allAtomicDbMoves);
     const needsEngine = (position: AtomicDbPosition | null) =>
       fallbackToEngine && (!position || analyzedAtomicDbMoves(fen, position).length < lineCount);
     const previewLinesFor = (position: AtomicDbPosition) =>
@@ -341,7 +344,12 @@ export const useAtomicDbAnalysis = (
       return abort;
     }
 
-    const completeBundle = peekAtomicDbAnalysisBundle(fen, databaseLineCount, databasePlyCount);
+    const completeBundle = peekAtomicDbAnalysisBundle(
+      fen,
+      databaseLineCount,
+      databasePlyCount,
+      allAtomicDbMoves,
+    );
     if (completeBundle) {
       publishAtomicDbOrFallback(completeBundle.position, completeBundle.lines);
       return abort;
@@ -379,7 +387,13 @@ export const useAtomicDbAnalysis = (
       }
       if (progressivePreview && databasePlyCount > 1 && !preview) {
         previewTimer = window.setTimeout(() => {
-          void loadAtomicDbAnalysisBundle(fen, databaseLineCount, 1, previewController.signal)
+          void loadAtomicDbAnalysisBundle(
+            fen,
+            databaseLineCount,
+            1,
+            previewController.signal,
+            allAtomicDbMoves,
+          )
             .then(({ position }) => {
               if (!position?.moves.length || previewController.signal.aborted) return;
               preview = position;
@@ -394,6 +408,7 @@ export const useAtomicDbAnalysis = (
           databaseLineCount,
           databasePlyCount,
           controller.signal,
+          allAtomicDbMoves,
         );
         if (controller.signal.aborted) return;
         databasePending = false;
@@ -443,6 +458,7 @@ export const useAtomicDbAnalysis = (
     storedPosition,
     fallbackToEngine,
     waitForAtomicDb,
+    allAtomicDbMoves,
     engineFocusEpoch,
     fen,
     requestedLineCount,

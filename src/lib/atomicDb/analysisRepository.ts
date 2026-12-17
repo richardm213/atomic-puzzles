@@ -137,15 +137,24 @@ const positions = new AtomicDbRequestStore<AtomicDbPosition | null>(128);
 const previewPositions = new AtomicDbRequestStore<AtomicDbPosition>(128);
 const analysisBundles = new AtomicDbRequestStore<AtomicDbAnalysisBundle>(64);
 const variationLines = new AtomicDbRequestStore<string[]>(128);
-const analysisBundleKey = (fen: string, lineCount: number, plyCount: number): string =>
-  `${fen}\n${lineCount}\n${plyCount}`;
+const analysisBundleKey = (
+  fen: string,
+  lineCount: number,
+  plyCount: number,
+  allMoves: boolean,
+): string => `${fen}\n${lineCount}\n${plyCount}\n${allMoves}`;
 const variationLineKey = (fen: string, rootMove: string, plyCount: number): string =>
   `${fen}\n${rootMove}\n${plyCount}`;
 
-const coveringBundleKeys = function* (fen: string, lineCount: number, plyCount: number) {
+const coveringBundleKeys = function* (
+  fen: string,
+  lineCount: number,
+  plyCount: number,
+  allMoves: boolean,
+) {
   for (let lines = lineCount; lines <= MAX_ATOMIC_DB_LINES; lines += 1) {
     for (let plies = plyCount; plies <= MAX_ATOMIC_DB_PLIES; plies += 1) {
-      yield analysisBundleKey(fen, lines, plies);
+      yield analysisBundleKey(fen, lines, plies, allMoves);
     }
   }
 };
@@ -154,8 +163,9 @@ export const peekAtomicDbAnalysisBundle = (
   fen: string,
   lineCount: number,
   plyCount: number,
+  allMoves = false,
 ): AtomicDbAnalysisBundle | null => {
-  for (const key of coveringBundleKeys(fen, lineCount, plyCount)) {
+  for (const key of coveringBundleKeys(fen, lineCount, plyCount, allMoves)) {
     const cached = analysisBundles.peek(key);
     if (cached.found) return cached.value;
   }
@@ -222,16 +232,17 @@ export const loadAtomicDbAnalysisBundle = async (
   lineCount: number,
   plyCount: number,
   signal: AbortSignal,
+  allMoves = false,
 ): Promise<AtomicDbAnalysisBundle> => {
   signal.throwIfAborted();
-  const cached = peekAtomicDbAnalysisBundle(fen, lineCount, plyCount);
+  const cached = peekAtomicDbAnalysisBundle(fen, lineCount, plyCount, allMoves);
   if (cached) return cached;
-  const exactKey = analysisBundleKey(fen, lineCount, plyCount);
+  const exactKey = analysisBundleKey(fen, lineCount, plyCount, allMoves);
   // A root lookup can preview an in-flight variation bundle only if it runs independently.
   const batchKey =
     plyCount === 1
       ? exactKey
-      : ([...coveringBundleKeys(fen, lineCount, plyCount)].find((key) =>
+      : ([...coveringBundleKeys(fen, lineCount, plyCount, allMoves)].find((key) =>
           analysisBundles.hasRequest(key),
         ) ?? exactKey);
   return analysisBundles.load(
@@ -241,13 +252,19 @@ export const loadAtomicDbAnalysisBundle = async (
       rateLimit = undefined;
       let result: AtomicDbAnalysisBundle;
       try {
-        result = await fetchAtomicDbAnalysisBundle(fen, lineCount, plyCount, sharedSignal);
+        result = await fetchAtomicDbAnalysisBundle(
+          fen,
+          lineCount,
+          plyCount,
+          sharedSignal,
+          allMoves,
+        );
       } catch (error) {
         if (error instanceof ApiError && error.status === 429) rememberRateLimit(error);
         throw error;
       }
       sharedSignal.throwIfAborted();
-      positions.prime(fen, result.position);
+      if (!allMoves) positions.prime(fen, result.position);
       for (const [rootMove, line] of Object.entries(result.lines)) {
         variationLines.prime(variationLineKey(fen, rootMove, plyCount), line);
       }

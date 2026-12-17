@@ -163,6 +163,11 @@ describe("atomicdb-analysis function", () => {
             moves: [
               { uci: "g1f3", score: 1100 },
               { uci: "g1h3", score: 786 },
+              { uci: "e2e4", score: 700 },
+              { uci: "d2d4", score: 650 },
+              { uci: "b1c3", score: 600 },
+              { uci: "c2c4", score: 500 },
+              { uci: "g2g4", score: 1000, floor: true },
             ],
           },
           lines: {
@@ -186,7 +191,7 @@ describe("atomicdb-analysis function", () => {
     const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     const response = await handler({
       httpMethod: "GET",
-      queryStringParameters: { fen, line_count: "2", ply_count: "3" },
+      queryStringParameters: { fen, line_count: "2", ply_count: "3", all_moves: "1" },
     });
 
     expect(response.statusCode).toBe(200);
@@ -200,6 +205,14 @@ describe("atomicdb-analysis function", () => {
     expect(requestedUrl.searchParams.get("ply_count")).toBe("3");
     const body = JSON.parse(response.body);
     expect(body.position.key).toBe("root-key");
+    expect(body.position.moves.map(({ uci }: { uci: string }) => uci)).toEqual([
+      "g1f3",
+      "g1h3",
+      "e2e4",
+      "d2d4",
+      "b1c3",
+      "c2c4",
+    ]);
     expect(body.lines).toEqual({
       g1f3: ["g1f3", "f7f6", "b1c3"],
       g1h3: ["g1h3", "e7e6", "e2e4"],

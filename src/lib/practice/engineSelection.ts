@@ -27,15 +27,20 @@ const pressure = (p: Position, color: "white" | "black"): number => {
   return Math.min(1, total / 6);
 };
 const categories = ["best", "inaccuracy", "mistake", "blunder"] as const;
-const scoreFor = (move: AtomicDbPosition["moves"][number], fen: string): ReviewScore | null => {
+const scoreFor = (
+  move: AtomicDbPosition["moves"][number],
+  fen: string,
+): { score: ReviewScore; value: number } | null => {
   const evaluation = getAtomicDbMoveEvaluation(move, fen);
   if (evaluation.type === "unknown") return null;
   const rootValue = evaluation.value * (fen.split(/\s+/)[1] === "b" ? -1 : 1);
   return evaluation.type === "mate"
-    ? { type: "mate", value: rootValue > 0 ? 1 : -1 }
-    : { type: "cp", value: rootValue };
+    ? {
+        score: { type: "mate", value: rootValue > 0 ? 1 : -1 },
+        value: Math.sign(rootValue) * 100000 - rootValue,
+      }
+    : { score: { type: "cp", value: rootValue }, value: rootValue };
 };
-const comparable = (s: ReviewScore) => (s.type === "mate" ? s.value * 100000 : s.value);
 
 export const choosePracticeEngineMove = (
   fen: string,
@@ -50,21 +55,15 @@ export const choosePracticeEngineMove = (
   const them = us === "white" ? "black" : "white";
   const legalCandidates = position.moves.flatMap((candidate) => {
     const move = moveFromUci(root, candidate.uci);
-    const score = scoreFor(candidate, fen);
-    return move && root.isLegal(move) && score ? [{ candidate, move, score }] : [];
+    const evaluation = scoreFor(candidate, fen);
+    return move && root.isLegal(move) && evaluation ? [{ candidate, move, ...evaluation }] : [];
   });
-  const candidates = legalCandidates.sort(
-    (left, right) => comparable(right.score) - comparable(left.score),
-  );
-  // Strong opponents draw from the engine's top five, including AtomicDB results.
-  if (settings.strength >= 8) candidates.splice(5);
-  const best = candidates.reduce<(typeof candidates)[number] | null>(
-    (best, c) => (!best || comparable(c.score) > comparable(best.score) ? c : best),
-    null,
-  );
+  const candidates = legalCandidates.sort((left, right) => right.value - left.value);
+  const best = candidates[0];
   if (!best) return null;
   const a = settings.advanced;
   const goodMoveGap = 20 + 80 * ((12 - settings.strength) / 11);
+  const goodMateGap = 12 - settings.strength;
   const roll = random() * 100;
   const requested =
     roll < a.blunder
@@ -80,12 +79,13 @@ export const choosePracticeEngineMove = (
     const suitable = candidates.filter(
       (c) =>
         classifyPracticeMove(best.score, c.score) === categories[category] &&
-        (category !== 0 || comparable(best.score) - comparable(c.score) <= goodMoveGap),
+        (category !== 0 ||
+          best.value - c.value <=
+            (best.score.type === "mate" && c.score.type === "mate" ? goodMateGap : goodMoveGap)),
     );
     pool = suitable.filter((c) => !excluded.has(c.candidate.uci));
     if (!pool.length && category === 0) pool = suitable;
   }
-  pool.sort((left, right) => comparable(right.score) - comparable(left.score));
   const rankWeights = [0.4, 0.25, 0.15, 0.12, 0.08];
   const weighted = pool.map((c) => {
     const after = root.clone();
@@ -117,8 +117,7 @@ export const choosePracticeEngineMove = (
     const isCapture =
       root.board.occupied.has(c.move.to) || ("from" in c.move && root.epSquare === c.move.to);
     const counterplay =
-      (ownPressure + Math.max(0, gain) / 6) *
-      (pressure(root, them) + (comparable(best.score) < 0 ? 0.5 : 0));
+      (ownPressure + Math.max(0, gain) / 6) * (pressure(root, them) + (best.value < 0 ? 0.5 : 0));
     const style =
       a.kingPressure * (ownPressure - pressure(root, us)) +
       0.5 * safety +
@@ -127,21 +126,30 @@ export const choosePracticeEngineMove = (
       a.counterplay * counterplay;
     // Quiet and Patient differ in activity: Quiet avoids immediate forcing moves; Patient keeps tension.
     const quiet = settings.preset === "quiet" && !isCapture && !givesCheck ? 0.4 : 0;
-    const gap = Math.min(1000, Math.max(0, comparable(best.score) - comparable(c.score)));
+    const gap = Math.min(1000, Math.max(0, best.value - c.value));
     const temperature = (12 + 60 * a.variety) * PRACTICE_PRESETS[settings.preset].spread;
-    // Preserve the old preference for engine-ranked moves. Equal evaluations
-    // share a rank so style can still distinguish equally sound alternatives.
-    const rank = pool.findIndex((other) => comparable(other.score) === comparable(c.score));
+    const rank = pool.findIndex((other) => other.value === c.value);
     return {
       uci: c.candidate.uci,
+      value: c.value,
       weight:
         (rankWeights[rank] ?? 0.05) *
         Math.exp(Math.max(-20, Math.min(1, style * 2 + quiet) - gap / temperature)),
     };
   });
+  // Share each evaluation's total weight equally across its moves, including mates
+  // of the same length. Style preferences still affect distinct evaluations.
+  const groups = new Map<number, { total: number; count: number }>();
+  for (const candidate of weighted) {
+    const group = groups.get(candidate.value) ?? { total: 0, count: 0 };
+    group.total += candidate.weight;
+    group.count++;
+    groups.set(candidate.value, group);
+  }
   let choice = random() * weighted.reduce((sum, c) => sum + c.weight, 0);
   for (const c of weighted) {
-    choice -= c.weight;
+    const group = groups.get(c.value)!;
+    choice -= group.total / group.count;
     if (choice < 0) return c.uci;
   }
   return weighted.at(-1)?.uci ?? null;

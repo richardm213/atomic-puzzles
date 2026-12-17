@@ -358,6 +358,7 @@ export const fetchAtomicDbAnalysisBundle = async (
   lineCount: number,
   plyCount: number,
   signal?: AbortSignal,
+  allMoves = false,
 ): Promise<AtomicDbAnalysisBundle> => {
   let body: unknown;
   try {
@@ -365,7 +366,7 @@ export const fetchAtomicDbAnalysisBundle = async (
       plyCount === 1
         ? `/api/atomicdb-analysis?${new URLSearchParams({ fen })}`
         : atomicDbPrincipalVariationsRequestPath(fen, lineCount, plyCount);
-    body = await apiRequest<unknown>(path, {
+    body = await apiRequest<unknown>(allMoves ? `${path}&all_moves=1` : path, {
       errorMessage: "AtomicDB analysis is unavailable.",
       invalidMessage: "AtomicDB returned an unexpected response.",
       ...(signal ? { signal } : {}),

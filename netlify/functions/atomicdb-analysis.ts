@@ -64,6 +64,7 @@ const atomicDbAnalysisRoute = async (event: FunctionEvent) => {
   }
 
   const fen = event.queryStringParameters?.fen?.trim() ?? "";
+  const allMoves = event.queryStringParameters?.all_moves === "1";
   const batchFens = method === "POST" ? parseBatchFens(event.body) : null;
   if (method === "POST" && !batchFens) {
     return json(400, {
@@ -126,7 +127,7 @@ const atomicDbAnalysisRoute = async (event: FunctionEvent) => {
       return json(
         200,
         {
-          position: trimAtomicDbPosition(bundle.position),
+          position: trimAtomicDbPosition(bundle.position, allMoves),
           lines: bundle.lines,
           positions: bundle.positions,
         },
@@ -142,7 +143,7 @@ const atomicDbAnalysisRoute = async (event: FunctionEvent) => {
         true,
       );
     }
-    return json(200, trimAtomicDbPosition(position), true);
+    return json(200, trimAtomicDbPosition(position, allMoves), true);
   } catch (error: unknown) {
     const timedOut = error instanceof Error && error.name === "AbortError";
     return json(timedOut ? 504 : 502, {

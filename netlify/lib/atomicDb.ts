@@ -19,7 +19,7 @@ export const isValidAtomicDbFen = (value: unknown): value is string =>
   value.length <= MAX_ATOMIC_DB_FEN_LENGTH &&
   value.trim().split(/\s+/).length >= 4;
 
-export const trimAtomicDbPosition = (position: AtomicDbUpstreamPosition) => {
+export const trimAtomicDbPosition = (position: AtomicDbUpstreamPosition, allMoves = false) => {
   const analysis =
     position.analysis && typeof position.analysis === "object"
       ? (position.analysis as { lines?: unknown })
@@ -47,7 +47,12 @@ export const trimAtomicDbPosition = (position: AtomicDbUpstreamPosition) => {
     score: position.score,
     point: position.point,
     best_move: position.best_move,
-    moves: position.moves.slice(0, 5).map((value) => {
+    moves: (allMoves
+      ? position.moves.filter(
+          (value) => !(value && typeof value === "object" && Reflect.get(value, "floor") === true),
+        )
+      : position.moves.slice(0, 5)
+    ).map((value) => {
       if (!value || typeof value !== "object") return value;
       const move = value as Record<string, unknown>;
       const uci = typeof move.uci === "string" ? move.uci : "";

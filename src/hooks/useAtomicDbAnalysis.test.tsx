@@ -613,7 +613,7 @@ describe("useAtomicDbAnalysis", () => {
       await act(() => vi.advanceTimersByTimeAsync(3_000));
       expect(result.current.status).toBe("loading");
       expect(analyzeWithEngineMock).not.toHaveBeenCalled();
-      const moves = complete ? ["d2d4", "e2e4", "g1f3", "b1c3", "e2e3"] : ["d2d4"];
+      const moves = complete ? ["d2d4", "e2e4", "g1f3", "b1c3", "e2e3", "c2c4"] : ["d2d4"];
       await act(async () =>
         resolveDatabase(bundleResponse({ moves: moves.map((uci) => ({ uci, score: 100 })) })),
       );
@@ -621,6 +621,7 @@ describe("useAtomicDbAnalysis", () => {
       if (complete) {
         expect(analyzeWithEngineMock).not.toHaveBeenCalled();
         expect(result.current.source).toBe("atomicdb");
+        expect(result.current.result?.position?.moves.map(({ uci }) => uci)).toEqual(moves);
       } else {
         expect(analyzeWithEngineMock).toHaveBeenCalledOnce();
         expect(analyzeWithEngineMock).toHaveBeenCalledWith(

@@ -83,6 +83,7 @@ export const practiceEngineSearchOptions = (
   plyCount: 5,
   fallbackToEngine: true,
   waitForAtomicDb: true,
+  allAtomicDbMoves: true,
   candidateLimit: settings.strength >= 8 ? 5 : 64,
   engineThinkTimeMs: settings.maxThinkTimeMs,
   engineMaxDepth: PRACTICE_SEARCH_LIMITS[settings.speed - 1]!.depth,

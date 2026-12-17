@@ -96,7 +96,7 @@ describe("practice move selection", () => {
     const fen = "7k/8/8/3pq3/8/8/8/K2R4 w - - 0 1";
     const materialist = normalizePracticeEngineSettings({ strength: 12, preset: "materialist" });
     const balanced = normalizePracticeEngineSettings({ strength: 12 });
-    const p = position([0, 0], ["a1a2", "d1d5"]);
+    const p = position([0, -1], ["a1a2", "d1d5"]);
     expect(choosePracticeEngineMove(fen, p, {}, balanced, undefined, () => 0.4)).toBe("a1a2");
     expect(choosePracticeEngineMove(fen, p, {}, materialist, undefined, () => 0.4)).toBe("d1d5");
     // Style cannot buy material by selecting a substantially weaker move.
@@ -115,12 +115,12 @@ describe("practice move selection", () => {
   it("prefers a material threat resolved later in the principal line and includes the opponent’s reply", () => {
     // Rd3 threatens Rxd5, exploding the queen on e5. The gain occurs on ply 3.
     const fen = "7k/8/8/3pq3/8/8/K7/3R4 w - - 0 1";
-    const p = position([0, 0], ["a2a3", "d1d3"]);
+    const p = position([0, -1], ["a2a3", "d1d3"]);
     const materialist = normalizePracticeEngineSettings({ strength: 12, preset: "materialist" });
     const line = ["d1d3", "h8h7", "d3d5", "h7h6"];
-    expect(choosePracticeEngineMove(fen, p, {}, materialist, undefined, () => 0.4)).toBe("a2a3");
+    expect(choosePracticeEngineMove(fen, p, {}, materialist, undefined, () => 0.5)).toBe("a2a3");
     expect(
-      choosePracticeEngineMove(fen, p, { d1d3: line }, materialist, undefined, () => 0.4),
+      choosePracticeEngineMove(fen, p, { d1d3: line }, materialist, undefined, () => 0.5),
     ).toBe("d1d3");
 
     // When Black saves the queen instead, the threat earns no imaginary material.
@@ -133,7 +133,7 @@ describe("practice move selection", () => {
         },
         materialist,
         undefined,
-        () => 0.4,
+        () => 0.5,
       ),
     ).toBe("a2a3");
     // A later capture of our queen offsets the apparent win of Black’s queen.
@@ -144,7 +144,7 @@ describe("practice move selection", () => {
         { d1d3: ["d1d3", "h8h7", "d3d5", "h3g2"] },
         materialist,
         undefined,
-        () => 0.4,
+        () => 0.5,
       ),
     ).toBe("a2a3");
   });
@@ -227,7 +227,7 @@ it("keeps high-strength variety within sound moves, even when review win chances
   }
 });
 
-it("keeps all five close alternatives available at strengths 8–12 but excludes the sixth", () => {
+it("keeps every close AtomicDB alternative available at strengths 8–12", () => {
   const moves = ["e2e4", "d2d4", "g1f3", "b1c3", "c2c4", "g2g3"];
   for (let strength = 8; strength <= 12; strength++) {
     const settings = normalizePracticeEngineSettings({ strength });
@@ -243,6 +243,50 @@ it("keeps all five close alternatives available at strengths 8–12 but excludes
         ),
       ),
     );
-    expect(selected).toEqual(new Set(moves.slice(0, 5)));
+    expect(selected).toEqual(new Set(moves));
+  }
+});
+
+it("gives equal evaluations equal weight even with a style preference", () => {
+  const settings = normalizePracticeEngineSettings({ strength: 12, preset: "materialist" });
+  const fen = "7k/8/8/3pq3/8/8/8/K2R4 w - - 0 1";
+  for (const scores of [
+    [0, 0],
+    [9987, 9987],
+  ]) {
+    const p = position(scores, ["a1a2", "d1d5"]);
+    expect(choosePracticeEngineMove(fen, p, {}, settings, undefined, () => 0.49)).toBe("a1a2");
+    expect(choosePracticeEngineMove(fen, p, {}, settings, undefined, () => 0.51)).toBe("d1d5");
+  }
+});
+
+it("stronger levels prefer shorter wins and longer defenses", () => {
+  for (const scores of [
+    [9987, 9986],
+    [-9987, -9986],
+  ]) {
+    const p = position(scores, ["e2e4", "d2d4"]);
+    const best = scores[0]! > 0 ? "e2e4" : "d2d4";
+    const other = best === "e2e4" ? "d2d4" : "e2e4";
+    expect(
+      choosePracticeEngineMove(
+        initial,
+        p,
+        {},
+        normalizePracticeEngineSettings({ strength: 12 }),
+        undefined,
+        () => 0.9999,
+      ),
+    ).toBe(best);
+    expect(
+      choosePracticeEngineMove(
+        initial,
+        p,
+        {},
+        normalizePracticeEngineSettings({ strength: 8 }),
+        undefined,
+        () => 0.9999,
+      ),
+    ).toBe(other);
   }
 });

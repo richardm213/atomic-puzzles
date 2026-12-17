@@ -159,7 +159,12 @@ export const verifyAtomicDbMates = async (
   };
 };
 
-export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCount: number) => {
+export const createAnalysisMoveComposer = (
+  fen: string,
+  lineCount: number,
+  plyCount: number,
+  allDatabaseMoves = false,
+) => {
   const board = positionForAnalysis(fen);
   const rootMoveKey = (uci: string) => (board && canonicalAtomicMoveUci(board, uci)) ?? uci;
   const withMoves = (
@@ -185,9 +190,10 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
       }
     }
     return Object.fromEntries(
-      moves
-        .slice(0, lineCount)
-        .map(({ uci }) => [uci, [uci, ...(byMove.get(rootMoveKey(uci))?.slice(1) ?? [])]]),
+      (allDatabaseMoves ? moves : moves.slice(0, lineCount)).map(({ uci }) => [
+        uci,
+        [uci, ...(byMove.get(rootMoveKey(uci))?.slice(1) ?? [])],
+      ]),
     );
   };
   const engineCandidatesByMove = (candidates: EngineCandidate[]): Map<string, EngineCandidate> => {
@@ -316,12 +322,18 @@ export const createAnalysisMoveComposer = (fen: string, lineCount: number, plyCo
     if (database) {
       const retained = analyzedAtomicDbMoves(fen, database.position);
       for (const move of retained) unique.delete(rootMoveKey(move.uci));
+      const supplemental = Array.from(unique.values(), engineMove);
       position = withMoves(
         database.position,
-        rankAtomicDbMoves(fen, [...retained, ...Array.from(unique.values(), engineMove)]).slice(
-          0,
-          lineCount,
-        ),
+        allDatabaseMoves
+          ? rankAtomicDbMoves(fen, [
+              ...retained,
+              ...rankAtomicDbMoves(fen, supplemental).slice(
+                0,
+                Math.max(0, lineCount - retained.length),
+              ),
+            ])
+          : rankAtomicDbMoves(fen, [...retained, ...supplemental]).slice(0, lineCount),
       );
     } else {
       position = enginePosition(fen, [...unique.values()].slice(0, lineCount));
