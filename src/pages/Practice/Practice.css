@@ -534,6 +534,14 @@
   border-radius: 6px;
 }
 
+.practiceEngineSettings .practiceCheckbox {
+  min-height: 44px;
+}
+
+.practiceEngineSettings .practiceCheckbox input {
+  min-height: 0;
+}
+
 .practiceEngineSettings input[type="number"] {
   width: 80px;
 }

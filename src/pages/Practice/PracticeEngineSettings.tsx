@@ -97,6 +97,14 @@ export const PracticeEngineSettings = ({ value, onChange }: Props) => {
           {value.speed} / {PRACTICE_SEARCH_LIMITS.length} · {value.maxThinkTimeMs / 1000}s max
         </span>
       </label>
+      <label className="practiceCheckbox">
+        <span>Use AtomicDB</span>
+        <input
+          type="checkbox"
+          checked={value.atomicDbEnabled}
+          onChange={(event) => update({ atomicDbEnabled: event.target.checked })}
+        />
+      </label>
       <label>
         Switch to engine below this many games
         <input

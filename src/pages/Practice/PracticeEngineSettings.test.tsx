@@ -29,6 +29,8 @@ it("preserves legacy settings and persists independent strength, style, speed an
       <Harness />
     </PracticeSettingsProvider>,
   );
+  expect(screen.getByRole("checkbox", { name: "Use AtomicDB" })).toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Use AtomicDB" }));
   fireEvent.click(screen.getByText("Advanced engine settings"));
   fireEvent.change(screen.getByRole("combobox", { name: /^Preset/ }), {
     target: { value: "materialist" },
@@ -57,6 +59,7 @@ it("preserves legacy settings and persists independent strength, style, speed an
     </PracticeSettingsProvider>,
   );
   fireEvent.click(screen.getByText("Advanced engine settings"));
+  expect(screen.getByRole("checkbox", { name: "Use AtomicDB" })).not.toBeChecked();
   expect(screen.getByRole("slider", { name: /^Strength/ })).toHaveValue("12");
   expect(screen.getByRole("slider", { name: /^Move speed/ })).toHaveValue("12");
   expect(screen.getByRole("slider", { name: /^Mistake frequency/ })).toHaveValue("20");

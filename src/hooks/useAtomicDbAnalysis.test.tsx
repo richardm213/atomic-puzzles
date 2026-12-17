@@ -3,6 +3,8 @@ import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { analyzeFairyStockfishPosition } from "../lib/practice/fairyStockfish";
+import { normalizePracticeEngineSettings } from "../lib/practice/engineSettings";
+import { practiceEngineSearchOptions } from "../lib/practice/moveSource";
 import { getAtomicDbPositionEvaluation } from "../utils/atomicDb";
 import { useAtomicDbAnalysis } from "./useAtomicDbAnalysis";
 
@@ -585,6 +587,54 @@ describe("useAtomicDbAnalysis", () => {
     expect(result.current.result?.fen).toBe(fen);
     unmount();
   });
+
+  it.each([true, false])(
+    "waits for practice AtomicDB before searching (complete: %s)",
+    async (complete) => {
+      vi.useFakeTimers();
+      const fen = `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 ${complete ? 628 : 629}`;
+      let resolveDatabase!: (response: Response) => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((resolve) => {
+              resolveDatabase = resolve;
+            }),
+        ),
+      );
+      analyzeWithEngineMock.mockResolvedValue([
+        { move: "e2e4", multipv: 1, scoreType: "cp", score: 80 },
+      ]);
+      const settings = normalizePracticeEngineSettings({ speed: 4, strength: 12 });
+      const { result } = renderHook(() =>
+        useAtomicDbAnalysis(fen, practiceEngineSearchOptions(fen, settings, true)),
+      );
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(result.current.status).toBe("loading");
+      expect(analyzeWithEngineMock).not.toHaveBeenCalled();
+      const moves = complete ? ["d2d4", "e2e4", "g1f3", "b1c3", "e2e3"] : ["d2d4"];
+      await act(async () =>
+        resolveDatabase(bundleResponse({ moves: moves.map((uci) => ({ uci, score: 100 })) })),
+      );
+      expect(result.current.status).toBe("ready");
+      if (complete) {
+        expect(analyzeWithEngineMock).not.toHaveBeenCalled();
+        expect(result.current.source).toBe("atomicdb");
+      } else {
+        expect(analyzeWithEngineMock).toHaveBeenCalledOnce();
+        expect(analyzeWithEngineMock).toHaveBeenCalledWith(
+          fen,
+          5,
+          expect.any(AbortSignal),
+          expect.any(Function),
+          "atomic-stockfish",
+          { candidateLimit: 5, thinkTimeMs: 700, maxDepth: 10 },
+        );
+        expect(result.current.source).toBe("mixed");
+      }
+    },
+  );
 
   it("merges a late partial AtomicDB result into the running Stockfish search", async () => {
     vi.useFakeTimers();

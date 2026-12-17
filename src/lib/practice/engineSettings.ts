@@ -25,6 +25,7 @@ export type PracticeAdvanced = PracticeStyle & {
   blunder: number;
 };
 export type PracticeEngineSettings = {
+  atomicDbEnabled: boolean;
   strength: number;
   speed: number;
   minGames: number;
@@ -99,6 +100,7 @@ export const normalizePracticeEngineSettings = (input: unknown): PracticeEngineS
   if (sum > 100)
     for (const k of ["inaccuracy", "mistake", "blunder"] as const) advanced[k] *= 100 / sum;
   return {
+    atomicDbEnabled: raw.atomicDbEnabled !== false,
     strength,
     speed,
     preset,

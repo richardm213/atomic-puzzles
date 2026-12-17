@@ -51,6 +51,7 @@ type AtomicDbAnalysisOptions = {
   plyCount?: number;
   suspended?: boolean;
   fallbackToEngine?: boolean;
+  waitForAtomicDb?: boolean;
   engineThinkTimeMs?: number;
   engineMaxDepth?: number;
   candidateLimit?: number;
@@ -93,6 +94,7 @@ export const useAtomicDbAnalysis = (
     plyCount: requestedPlyCount = 5,
     suspended = false,
     fallbackToEngine = false,
+    waitForAtomicDb = false,
     engineThinkTimeMs,
     engineMaxDepth,
     candidateLimit = MAX_ATOMIC_DB_LINES,
@@ -102,6 +104,7 @@ export const useAtomicDbAnalysis = (
     atomicDbEnabled,
     atomicDbFollowUps,
     fallbackToEngine,
+    waitForAtomicDb,
     requestedLineCount,
     requestedPlyCount,
     engineThinkTimeMs,
@@ -114,7 +117,7 @@ export const useAtomicDbAnalysis = (
   const [engineFocusEpoch, setEngineFocusEpoch] = useState(0);
   const lastFenRef = useRef<string | null>(null);
   const useAtomicStockfishOnly =
-    !atomicDbEnabled || (fallbackToEngine && isAtomicTablebasePosition(fen));
+    !atomicDbEnabled || (fallbackToEngine && !waitForAtomicDb && isAtomicTablebasePosition(fen));
 
   useEffect(() => {
     if (!fallbackToEngine && atomicDbEnabled) return;
@@ -369,7 +372,7 @@ export const useAtomicDbAnalysis = (
     };
     const requestPosition = async (): Promise<void> => {
       databasePending = true;
-      if (fallbackToEngine) {
+      if (fallbackToEngine && !waitForAtomicDb) {
         graceTimer = window.setTimeout(() => {
           if (needsEngine(preview)) startEngine();
         }, ATOMIC_DB_GRACE_MS);
@@ -439,6 +442,7 @@ export const useAtomicDbAnalysis = (
     progressivePreview,
     storedPosition,
     fallbackToEngine,
+    waitForAtomicDb,
     engineFocusEpoch,
     fen,
     requestedLineCount,
