@@ -398,7 +398,7 @@ export const AnalysisPage = ({
     lines: analysisLines,
     moveList,
     terminalOutcome,
-  } = getBoardMoveState(boardState, rootFen);
+  } = useMemo(() => getBoardMoveState(boardState, rootFen), [boardState, rootFen]);
   const replaySettings = useGameReplaySettings();
   const gameMatch = useGameMatchNavigation(game, Boolean(puzzleDraft));
   const nextGameId = gameMatch.nextGameId;
@@ -445,6 +445,8 @@ export const AnalysisPage = ({
       terminalOutcome === null,
     blocked: !!workspace?.disabled || navigation !== null || !!workspace?.navigation,
     fen: currentFen,
+    rootFen,
+    lines: analysisLines,
     moves: currentMoves,
     turn: boardState?.turn || "white",
     side: workspace?.orientation ?? "white",

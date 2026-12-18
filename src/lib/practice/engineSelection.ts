@@ -1,6 +1,10 @@
 import { attacks } from "chessops/attacks";
 
-import { createAtomicPosition, moveFromUci } from "../../../shared/domain/chess/pgn";
+import {
+  canonicalAtomicMoveUci,
+  createAtomicPosition,
+  moveFromUci,
+} from "../../../shared/domain/chess/pgn";
 import { classifyPracticeMove, type ReviewScore } from "../../../shared/domain/gameAnalysis";
 import { type AtomicDbPosition, getAtomicDbMoveEvaluation } from "../../utils/atomicDb";
 import { PRACTICE_PRESETS, type PracticeEngineSettings } from "./engineSettings";
@@ -54,6 +58,7 @@ export const choosePracticeEngineMove = (
   const us = root.turn;
   const them = us === "white" ? "black" : "white";
   const legalCandidates = position.moves.flatMap((candidate) => {
+    if (excluded.has(canonicalAtomicMoveUci(root, candidate.uci) ?? candidate.uci)) return [];
     const move = moveFromUci(root, candidate.uci);
     const evaluation = scoreFor(candidate, fen);
     return move && root.isLegal(move) && evaluation ? [{ candidate, move, ...evaluation }] : [];
@@ -83,8 +88,7 @@ export const choosePracticeEngineMove = (
           best.value - c.value <=
             (best.score.type === "mate" && c.score.type === "mate" ? goodMateGap : goodMoveGap)),
     );
-    pool = suitable.filter((c) => !excluded.has(c.candidate.uci));
-    if (!pool.length && category === 0) pool = suitable;
+    pool = suitable;
   }
   const rankWeights = [0.4, 0.25, 0.15, 0.12, 0.08];
   const weighted = pool.map((c) => {

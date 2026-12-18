@@ -16,6 +16,7 @@ import {
   type PreloadedAtomicDbGamePosition,
 } from "../lib/atomicDb/analysisRepository";
 import { isAtomicTablebasePosition } from "../lib/atomicTablebase/material";
+import { canonicalAtomicMoveUci, createAtomicPosition } from "../lib/chess/pgn";
 import {
   analyzeFairyStockfishPosition,
   type EngineCandidate,
@@ -53,6 +54,7 @@ type AtomicDbAnalysisOptions = {
   fallbackToEngine?: boolean;
   waitForAtomicDb?: boolean;
   allAtomicDbMoves?: boolean;
+  searchMoves?: readonly string[];
   engineThinkTimeMs?: number;
   engineMaxDepth?: number;
   candidateLimit?: number;
@@ -97,17 +99,24 @@ export const useAtomicDbAnalysis = (
     fallbackToEngine = false,
     waitForAtomicDb = false,
     allAtomicDbMoves = false,
+    searchMoves,
     engineThinkTimeMs,
     engineMaxDepth,
     candidateLimit = MAX_ATOMIC_DB_LINES,
   }: AtomicDbAnalysisOptions = {},
 ): AtomicDbAnalysisState => {
+  const searchMovesKey = searchMoves?.join(" ");
+  const restrictedMoves = useMemo(
+    () => (searchMovesKey === undefined ? undefined : searchMovesKey.split(" ").filter(Boolean)),
+    [searchMovesKey],
+  );
   const requestOptions = JSON.stringify([
     atomicDbEnabled,
     atomicDbFollowUps,
     fallbackToEngine,
     waitForAtomicDb,
     allAtomicDbMoves,
+    searchMovesKey,
     requestedLineCount,
     requestedPlyCount,
     engineThinkTimeMs,
@@ -130,7 +139,7 @@ export const useAtomicDbAnalysis = (
   }, [atomicDbEnabled, fallbackToEngine, useAtomicStockfishOnly]);
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || restrictedMoves?.length === 0) {
       lastFenRef.current = null;
       setState(INITIAL_STATE);
       return;
@@ -152,7 +161,7 @@ export const useAtomicDbAnalysis = (
       });
     };
     const requestedLines = clampInteger(requestedLineCount, 1, candidateLimit);
-    const legalMoveCount = atomicLegalMoveCount(fen);
+    const legalMoveCount = restrictedMoves?.length ?? atomicLegalMoveCount(fen);
     const lineCount =
       legalMoveCount > 0 ? Math.min(requestedLines, legalMoveCount) : requestedLines;
     const plyCount = clampInteger(requestedPlyCount, 1, MAX_ATOMIC_DB_PLIES);
@@ -160,6 +169,8 @@ export const useAtomicDbAnalysis = (
     const databasePlyCount = atomicDbFollowUps ? plyCount : 1;
     const { databaseResult, linesForMoves, engineResult, withEngineFollowUps } =
       createAnalysisMoveComposer(fen, lineCount, plyCount, allAtomicDbMoves);
+    const allowed = restrictedMoves ? new Set(restrictedMoves) : undefined;
+    const root = allowed ? createAtomicPosition(fen) : undefined;
     const needsEngine = (position: AtomicDbPosition | null) =>
       fallbackToEngine && (!position || analyzedAtomicDbMoves(fen, position).length < lineCount);
     const previewLinesFor = (position: AtomicDbPosition) =>
@@ -186,6 +197,14 @@ export const useAtomicDbAnalysis = (
 
     const prepareDatabasePosition = (rawPosition: AtomicDbPosition, lines: AnalysisLines) => {
       const normalized = databaseResult(rawPosition, lines);
+      if (allowed && root) {
+        normalized.position = {
+          ...normalized.position,
+          moves: normalized.position.moves.filter(({ uci }) =>
+            allowed.has(canonicalAtomicMoveUci(root, uci) ?? uci),
+          ),
+        };
+      }
       return atomicDbFollowUps ? normalized : { ...normalized, lines: {} };
     };
 
@@ -270,6 +289,7 @@ export const useAtomicDbAnalysis = (
           {
             ...(engineThinkTimeMs === undefined ? {} : { thinkTimeMs: engineThinkTimeMs }),
             ...(engineMaxDepth === undefined ? {} : { maxDepth: engineMaxDepth }),
+            ...(restrictedMoves ? { searchMoves: restrictedMoves } : {}),
             candidateLimit,
           },
         ).then(
@@ -302,7 +322,7 @@ export const useAtomicDbAnalysis = (
         engine?.controller.abort();
         publishPosition(analysis?.position ?? null, analysis?.lines ?? lines);
       }
-      if (!analysis) return;
+      if (!analysis || restrictedMoves) return;
       const publishSupplement = (next: typeof analysis, previous: typeof analysis): void => {
         if (controller.signal.aborted || next === previous) return;
         if (database) {
@@ -459,6 +479,7 @@ export const useAtomicDbAnalysis = (
     fallbackToEngine,
     waitForAtomicDb,
     allAtomicDbMoves,
+    restrictedMoves,
     engineFocusEpoch,
     fen,
     requestedLineCount,

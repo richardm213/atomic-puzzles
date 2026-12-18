@@ -2,8 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { analyzeFairyStockfishPosition } from "../lib/practice/fairyStockfish";
 import { normalizePracticeEngineSettings } from "../lib/practice/engineSettings";
+import { analyzeFairyStockfishPosition } from "../lib/practice/fairyStockfish";
 import { practiceEngineSearchOptions } from "../lib/practice/moveSource";
 import { getAtomicDbPositionEvaluation } from "../utils/atomicDb";
 import { useAtomicDbAnalysis } from "./useAtomicDbAnalysis";
@@ -636,6 +636,31 @@ describe("useAtomicDbAnalysis", () => {
       }
     },
   );
+
+  it("searches only unplayed practice moves when the AtomicDB candidates are exhausted", async () => {
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 630";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(bundleResponse({ moves: [{ uci: "e2e4", score: 100 }] })),
+    );
+    analyzeWithEngineMock.mockResolvedValue([
+      { move: "d2d4", multipv: 1, scoreType: "cp", score: 60 },
+    ]);
+    const settings = normalizePracticeEngineSettings({ strength: 12 });
+    const { result } = renderHook(() =>
+      useAtomicDbAnalysis(fen, practiceEngineSearchOptions(fen, settings, true, ["d2d4"])),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(analyzeWithEngineMock).toHaveBeenCalledWith(
+      fen,
+      1,
+      expect.any(AbortSignal),
+      expect.any(Function),
+      "atomic-stockfish",
+      expect.objectContaining({ searchMoves: ["d2d4"] }),
+    );
+    expect(result.current.result?.position?.moves.map(({ uci }) => uci)).toEqual(["d2d4"]);
+  });
 
   it("merges a late partial AtomicDB result into the running Stockfish search", async () => {
     vi.useFakeTimers();

@@ -66,8 +66,8 @@ def main():
                     'clock_before_ms':clock,'recent_moves':[m.uci() for m in board.move_stack[-8:]],
                     **exposure.features(position_key('atomic',position_fen(board)),now)}
                 choices=predict_native(models[model_name],inputs)
-            excluded=set(request.get('exclude',[]))
-            choices=[m for m in choices if m['move'] not in excluded] or choices
+            excluded={board.uci(board.parse_uci(move)) for move in request.get('exclude',[])}
+            choices=[m for m in choices if m['move'] not in excluded]
             if choices:
                 probabilities=np.array([m['probability'] for m in choices]);probabilities/=probabilities.sum()
                 move=choices[rng.choice(len(choices),p=probabilities)]['move']

@@ -19,7 +19,6 @@ import { AtomicDbEvalBar } from "../../components/AtomicDbEngine/AtomicDbEngine"
 import { BoardWorkspace } from "../../components/BoardWorkspace/BoardWorkspace";
 import { buildPgnHistory } from "../../components/Chessboard/pgnHistory";
 import { MoveNotation } from "../../components/MoveNotation/MoveNotation";
-import type { OpeningDatabaseMove } from "../../components/OpeningDatabaseDisplay/OpeningDatabaseDisplay";
 import { PracticeMoveButtons } from "../../components/PracticeMoveButtons/PracticeMoveButtons";
 import { Seo } from "../../components/Seo/Seo";
 import { ShareExportPanel } from "../../components/ShareExportPanel/ShareExportPanel";
@@ -66,8 +65,9 @@ import { useWorkspaceShortcuts } from "../../hooks/useWorkspaceShortcuts";
 import { buildBoardLoadNavigation, loadPuzzleDraftPgn } from "../../lib/analysis/boardLoading";
 import { boardVariationNavigation, getBoardMoveState } from "../../lib/analysis/boardState";
 import { readAnalysisHandoff } from "../../lib/analysis/handoff";
-import { openOpeningInNewTab, openingBoardDocument } from "../../lib/analysis/openingBoard";
+import { openingBoardDocument,openOpeningInNewTab } from "../../lib/analysis/openingBoard";
 import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
+import { excludePracticeMoves, practiceUnplayedMoves } from "../../lib/practice/continuations";
 import { choosePracticeEngineMove } from "../../lib/practice/engineSelection";
 import {
   handoffApplies,
@@ -124,7 +124,6 @@ const buildPracticePgn = (rootFen: string, moveText = ""): string =>
     `[FEN "${rootFen}"]`,
     ...(moveText ? ["", moveText] : []),
   ].join("\n");
-type PracticeMove = OpeningDatabaseMove;
 
 type PendingAutoMove = {
   fen: string;
@@ -189,8 +188,8 @@ export const PracticePage = () => {
   const practicePanelRef = useRef<HTMLElement | null>(null);
   const movePanelRef = useRef<HTMLDivElement | null>(null);
   const lastAutoFenRef = useRef("");
-  const alternateMoveRequestedRef = useRef(false);
-  const triedMoveUcisByFenRef = useRef<Map<string, Set<string>>>(new Map());
+  const [alternateMoveRequested, setAlternateMoveRequested] = useState(false);
+  const [alternateMoveError, setAlternateMoveError] = useState("");
   const [{ restoredBoard, boardStorage }] = useState(() => {
     const search = typeof window === "undefined" ? "" : window.location.search;
     const boardStorage = new URLSearchParams(search).has("handoff") ? "session" : "local";
@@ -278,7 +277,7 @@ export const PracticePage = () => {
     lines: analysisLines,
     moveList,
     terminalOutcome,
-  } = getBoardMoveState(boardState, practiceRootFen);
+  } = useMemo(() => getBoardMoveState(boardState, practiceRootFen), [boardState, practiceRootFen]);
   const handoffActive = handoffApplies(engineHandoff, currentMoves);
   const currentMoveKey = currentMoves.join(" ");
   useEffect(() => {
@@ -315,6 +314,22 @@ export const PracticePage = () => {
   const currentTurn = boardState?.turn || "white";
   const gameFinished = terminalOutcome !== null;
   const opponentSide = oppositeSide(side);
+  const alternateChoices = useMemo(
+    () =>
+      alternateMoveRequested && currentTurn === opponentSide && boardState
+        ? practiceUnplayedMoves(practiceRootFen, analysisLines, currentFen)
+        : undefined,
+    [
+      alternateMoveRequested,
+      currentTurn,
+      opponentSide,
+      boardState,
+      practiceRootFen,
+      analysisLines,
+      currentFen,
+    ],
+  );
+  const hasAlternate = alternateChoices?.remaining.length !== 0;
   const isReplica = import.meta.env.DEV && settings.opponentModel !== "database";
   const replicaName = settings.opponentModel === "human" ? "Human model" : "Rechesster";
   const [replicaRetry, setReplicaRetry] = useState(0);
@@ -392,8 +407,10 @@ export const PracticePage = () => {
       engineFallbackReady &&
         currentTurn === opponentSide &&
         !gamePaused &&
+        hasAlternate &&
         navigation === null &&
         lastAutoFenRef.current !== currentFen,
+      alternateChoices?.remaining,
     ),
   );
   const runningSide =
@@ -426,6 +443,7 @@ export const PracticePage = () => {
       !expiredSide &&
       !navigation &&
       !pendingAutoMove &&
+      hasAlternate &&
       currentTurn === opponentSide &&
       lastAutoFenRef.current !== currentFen,
     fen: currentFen,
@@ -433,9 +451,7 @@ export const PracticePage = () => {
     moves: currentMoves,
     clockMs: clockEnabled ? remainingClockMs[opponentSide] : null,
     timeControl: [clockMinutes * 60, clockIncrementSeconds],
-    exclude: alternateMoveRequestedRef.current
-      ? [...(triedMoveUcisByFenRef.current.get(currentFen) ?? [])]
-      : [],
+    exclude: [...(alternateChoices?.played ?? [])],
     retry: replicaRetry,
     onMove: (uci) => {
       lastAutoFenRef.current = currentFen;
@@ -447,6 +463,7 @@ export const PracticePage = () => {
   }, [expiredSide]);
   const popupError =
     replicaError ||
+    alternateMoveError ||
     (status === "error" ? "Could not load database moves. Try again." : "") ||
     (engineMoveAnalysis.status === "error" ? engineMoveAnalysis.error : "") ||
     randomPlayerError;
@@ -534,38 +551,28 @@ export const PracticePage = () => {
     [],
   );
 
-  const recordTriedMove = useCallback((fen: string, uci: string): void => {
-    triedMoveUcisByFenRef.current.clear();
-    triedMoveUcisByFenRef.current.set(fen, new Set([uci]));
-    alternateMoveRequestedRef.current = false;
-  }, []);
-
-  const getUntriedMoves = useCallback((fen: string, moves: PracticeMove[]): PracticeMove[] => {
-    const triedMoves = alternateMoveRequestedRef.current
-      ? triedMoveUcisByFenRef.current.get(fen)
-      : undefined;
-    if (!triedMoves?.size) return moves;
-
-    return moves.filter((move) => !triedMoves.has(move.uci));
-  }, []);
-
-  const clearTriedMoves = useCallback((): void => {
-    triedMoveUcisByFenRef.current.clear();
-  }, []);
-
   const clearAutoMoveState = useCallback((): void => {
     lastAutoFenRef.current = "";
     setPendingAutoMove(null);
     setExhaustedFen(null);
+    setAlternateMoveRequested(false);
+    setAlternateMoveError("");
   }, []);
 
   const resetOpponentMoveChoices = useCallback((): void => {
     clearAutoMoveState();
     setEngineHandoff(null);
-    clearTriedMoves();
-  }, [clearAutoMoveState, clearTriedMoves]);
+  }, [clearAutoMoveState]);
 
   const previousOpponent = useRef({ engine: practiceEngine, model: settings.opponentModel });
+  useEffect(() => {
+    if (!hasAlternate && !navigation) {
+      setAlternateMoveError("All legal opponent moves are already in the PGN.");
+      setAlternateMoveRequested(false);
+      setGamePaused(true);
+    }
+  }, [hasAlternate, navigation]);
+
   useEffect(() => {
     const { engine, model } = previousOpponent.current;
     if (engine === practiceEngine && model === settings.opponentModel) return;
@@ -589,6 +596,7 @@ export const PracticePage = () => {
       status !== "ready" ||
       databaseExhausted ||
       gamePaused ||
+      !hasAlternate ||
       currentTurn !== opponentSide ||
       navigation ||
       pendingAutoMove ||
@@ -600,7 +608,10 @@ export const PracticePage = () => {
     const games = practiceMoves.reduce((sum, move) => sum + Math.max(0, move.games), 0);
     const autoMove = shouldUsePracticeEngine(games, practiceEngine.minGames)
       ? null
-      : chooseDatabaseMove(getUntriedMoves(currentFen, practiceMoves), opponentMode);
+      : chooseDatabaseMove(
+          excludePracticeMoves(currentFen, practiceMoves, alternateChoices?.played),
+          opponentMode,
+        );
     if (!autoMove) {
       // The selected player -> optional general database chain is complete. The shared AtomicDB
       // analysis path takes over from here and falls back to Atomic-Stockfish when necessary.
@@ -622,7 +633,8 @@ export const PracticePage = () => {
     currentTurn,
     databaseExhausted,
     gamePaused,
-    getUntriedMoves,
+    alternateChoices,
+    hasAlternate,
     navigation,
     opponentMode,
     opponentSide,
@@ -642,6 +654,7 @@ export const PracticePage = () => {
   useEffect(() => {
     if (
       !engineFallbackReady ||
+      !hasAlternate ||
       currentTurn !== opponentSide ||
       gamePaused ||
       navigation ||
@@ -653,9 +666,6 @@ export const PracticePage = () => {
       return;
     }
 
-    const excludedMoves = alternateMoveRequestedRef.current
-      ? triedMoveUcisByFenRef.current.get(currentFen)
-      : undefined;
     const position = engineMoveAnalysis.result.position;
     const uci = position
       ? choosePracticeEngineMove(
@@ -663,7 +673,7 @@ export const PracticePage = () => {
           position,
           engineMoveAnalysis.principalVariations,
           practiceEngine,
-          excludedMoves,
+          alternateChoices?.played,
         )
       : null;
     if (!uci) return;
@@ -674,7 +684,9 @@ export const PracticePage = () => {
     currentFen,
     currentTurn,
     engineFallbackReady,
+    hasAlternate,
     engineMoveAnalysis,
+    alternateChoices,
     practiceEngine,
     gamePaused,
     navigation,
@@ -684,9 +696,9 @@ export const PracticePage = () => {
   useEffect(() => {
     if (!pendingAutoMove || navigation) return;
 
-    recordTriedMove(pendingAutoMove.fen, pendingAutoMove.uci);
+    setAlternateMoveRequested(false);
     queueNavigation({ type: "play", uci: pendingAutoMove.uci });
-  }, [navigation, pendingAutoMove, queueNavigation, recordTriedMove]);
+  }, [navigation, pendingAutoMove, queueNavigation]);
 
   useEffect(() => {
     if (!pendingAutoMove || currentTurn === opponentSide) return;
@@ -703,10 +715,9 @@ export const PracticePage = () => {
       }
       clearAutoMoveState();
       setHoveredMoveUci(null);
-      recordTriedMove(currentFen, uci);
       queueNavigation({ type: "play", uci });
     },
-    [currentFen, queueNavigation, recordTriedMove, clearAutoMoveState, puzzleDraft],
+    [queueNavigation, clearAutoMoveState, puzzleDraft],
   );
 
   const playAtomicDbLine = useCallback(
@@ -721,18 +732,10 @@ export const PracticePage = () => {
       clearAutoMoveState();
       setHoveredMoveUci(null);
       setGamePaused(true);
-      recordTriedMove(currentFen, firstMove);
       beginVariationPlayback();
       queueNavigation({ type: "line", ucis });
     },
-    [
-      beginVariationPlayback,
-      clearAutoMoveState,
-      currentFen,
-      playPracticeMove,
-      queueNavigation,
-      recordTriedMove,
-    ],
+    [beginVariationPlayback, clearAutoMoveState, playPracticeMove, queueNavigation],
   );
 
   const toggleGamePaused = useCallback((): void => {
@@ -1113,14 +1116,17 @@ export const PracticePage = () => {
   };
 
   const requestAlternateAutoMove = useCallback((): void => {
-    alternateMoveRequestedRef.current = true;
-    setReplicaRetry((value) => value + 1);
+    if (navigation || (currentTurn !== opponentSide && !canStepBack)) return;
     clearAutoMoveState();
+    setAlternateMoveRequested(true);
+    setReplicaRetry((value) => value + 1);
+    setSessionStarted(true);
+    setGamePaused(false);
 
     if (currentTurn !== opponentSide && canStepBack) {
       queueNavigation({ type: "command", command: "previous" });
     }
-  }, [canStepBack, clearAutoMoveState, currentTurn, opponentSide, queueNavigation]);
+  }, [canStepBack, clearAutoMoveState, currentTurn, opponentSide, queueNavigation, navigation]);
 
   useWorkspaceShortcuts({
     blocked: usernamePickerOpen || settingsOpen || puzzleSaving,
@@ -1450,7 +1456,9 @@ export const PracticePage = () => {
               isReplica || Boolean(puzzleDraft) || randomPlayerLoading || !canChoosePracticePlayer
             }
             differentDisabled={
-              Boolean(puzzleDraft) || (!isReplica && !handoffActive && status !== "ready")
+              Boolean(puzzleDraft || navigation) ||
+              (currentTurn !== opponentSide && !canStepBack) ||
+              (!isReplica && !handoffActive && status !== "ready")
             }
             afterToggle={
               <button

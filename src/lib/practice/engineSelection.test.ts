@@ -87,7 +87,8 @@ describe("practice move selection", () => {
       );
       expect(
         choosePracticeEngineMove(fen, p, {}, settings, new Set([moves[0], moves[1]]), () => 0.9999),
-      ).not.toBe(moves[2]);
+      ).toBe(moves[2]);
+      expect(choosePracticeEngineMove(fen, p, {}, settings, new Set(moves))).toBeNull();
     }
   });
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { excludePracticeMoves } from "../lib/practice/continuations";
+
 const responseSchema = z.object({
   fen: z.string(),
   move: z
@@ -65,8 +67,16 @@ export const usePracticeReplica = (props: Props) => {
             (payload as { error?: string }).error || "Could not load the local opponent’s move",
           );
         const result = responseSchema.parse(payload);
-        if (controller.signal.aborted || result.fen !== fen || !result.move) return;
+        if (controller.signal.aborted || result.fen !== fen) return;
+        if (!result.move) {
+          if (exclude.length) setError("The local opponent did not find a new move.");
+          return;
+        }
         const move = result.move;
+        if (!excludePracticeMoves(fen, [{ uci: move }], new Set(exclude)).length) {
+          setError("The local opponent did not find a new move.");
+          return;
+        }
         timer = setTimeout(
           () => {
             if (

@@ -73,6 +73,7 @@ export const practiceEngineSearchOptions = (
   fen: string,
   settings: PracticeEngineSettings,
   enabled: boolean,
+  searchMoves?: readonly string[],
 ) => ({
   enabled,
   atomicDbEnabled: settings.atomicDbEnabled,
@@ -84,6 +85,7 @@ export const practiceEngineSearchOptions = (
   fallbackToEngine: true,
   waitForAtomicDb: true,
   allAtomicDbMoves: true,
+  ...(searchMoves ? { searchMoves } : {}),
   candidateLimit: settings.strength >= 8 ? 5 : 64,
   engineThinkTimeMs: settings.maxThinkTimeMs,
   engineMaxDepth: PRACTICE_SEARCH_LIMITS[settings.speed - 1]!.depth,

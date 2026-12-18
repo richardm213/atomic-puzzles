@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { excludePracticeMoves, practiceUnplayedMoves } from "../lib/practice/continuations";
 import { choosePracticeEngineMove } from "../lib/practice/engineSelection";
 import {
   handoffApplies,
@@ -25,6 +26,8 @@ type Props = {
   available: boolean;
   blocked: boolean;
   fen: string;
+  rootFen: string;
+  lines: string[][];
   moves: string[];
   turn: "white" | "black";
   side: "white" | "black";
@@ -38,6 +41,8 @@ export const usePracticeOpponent = ({
   available,
   blocked,
   fen,
+  rootFen,
+  lines,
   moves,
   turn,
   side,
@@ -49,11 +54,17 @@ export const usePracticeOpponent = ({
   const [running, setRunning] = useState(false);
   const [handoff, setHandoff] = useState<PracticeHandoff | null>(null);
   const [alternate, setAlternate] = useState(false);
-  const tried = useRef(new Map<string, Set<string>>());
+  const [alternateError, setAlternateError] = useState("");
   const lastFen = useRef("");
   const navigateRef = useRef(onNavigate);
   navigateRef.current = onNavigate;
   const opponentSide = side === "white" ? "black" : "white";
+  const alternateChoices = useMemo(
+    () =>
+      alternate && turn === opponentSide ? practiceUnplayedMoves(rootFen, lines, fen) : undefined,
+    [alternate, turn, opponentSide, rootFen, lines, fen],
+  );
+  const hasAlternate = alternateChoices?.remaining.length !== 0;
   const prefixKey = moves.join(" ");
   const handoffActive = handoffApplies(handoff, moves);
   const canRun = available && (source === "general" || !!username.trim());
@@ -86,11 +97,8 @@ export const usePracticeOpponent = ({
     cacheKey: `${fen}:${sourceKey}`,
   });
   const choices = useMemo(
-    () =>
-      alternate
-        ? database.moves.filter((move) => !tried.current.get(fen)?.has(move.uci))
-        : database.moves,
-    [alternate, database.moves, fen],
+    () => excludePracticeMoves(fen, database.moves, alternateChoices?.played),
+    [alternateChoices, database.moves, fen],
   );
   const useEngine =
     handoffActive ||
@@ -100,10 +108,21 @@ export const usePracticeOpponent = ({
         settings.engine.minGames,
       ) ||
         !choices.length));
-  const ready = canRun && running && !blocked && turn === opponentSide && lastFen.current !== fen;
+  const ready =
+    canRun &&
+    running &&
+    !blocked &&
+    hasAlternate &&
+    turn === opponentSide &&
+    lastFen.current !== fen;
   const engine = useAtomicDbAnalysis(
     fen,
-    practiceEngineSearchOptions(fen, settings.engine, ready && useEngine),
+    practiceEngineSearchOptions(
+      fen,
+      settings.engine,
+      ready && useEngine,
+      alternateChoices?.remaining,
+    ),
   );
 
   useEffect(() => {
@@ -111,9 +130,17 @@ export const usePracticeOpponent = ({
   }, [available]);
   useEffect(() => {
     setHandoff(null);
-    tried.current.clear();
+    setAlternate(false);
+    setAlternateError("");
     lastFen.current = "";
   }, [sourceKey]);
+  useEffect(() => {
+    if (!hasAlternate && !blocked) {
+      setAlternateError("All legal opponent moves are already in the PGN.");
+      setAlternate(false);
+      setRunning(false);
+    }
+  }, [hasAlternate, blocked]);
   useEffect(() => {
     if (!blocked && handoff && !handoffApplies(handoff, prefixKey ? prefixKey.split(" ") : []))
       setHandoff(null);
@@ -128,7 +155,7 @@ export const usePracticeOpponent = ({
             engine.result.position,
             engine.principalVariations,
             settings.engine,
-            alternate ? tried.current.get(fen) : undefined,
+            alternateChoices?.played,
           )
         : null
       : database.status === "ready"
@@ -138,10 +165,6 @@ export const usePracticeOpponent = ({
     const timer = setTimeout(
       () => {
         lastFen.current = fen;
-        if (!alternate) tried.current.clear();
-        const previous = tried.current.get(fen) ?? new Set<string>();
-        previous.add(selected);
-        tried.current.set(fen, previous);
         setAlternate(false);
         navigateRef.current({ type: "play", uci: selected });
       },
@@ -161,21 +184,33 @@ export const usePracticeOpponent = ({
     choices,
     settings.engine,
     settings.opponentMode,
-    alternate,
+    alternateChoices,
   ]);
 
   return {
     running,
     canRun,
     error:
-      database.status === "error" ? database.error : engine.status === "error" ? engine.error : "",
+      alternateError ||
+      (database.status === "error"
+        ? database.error
+        : engine.status === "error"
+          ? engine.error
+          : ""),
     toggle: () => {
       lastFen.current = "";
+      setAlternate(false);
+      setAlternateError("");
       setRunning((value) => !value);
     },
-    pause: () => setRunning(false),
+    pause: () => {
+      setRunning(false);
+      setAlternate(false);
+    },
     different: () => {
+      if (blocked || (turn !== opponentSide && !moves.length)) return;
       lastFen.current = "";
+      setAlternateError("");
       setAlternate(true);
       setRunning(true);
       if (turn !== opponentSide && moves.length)
