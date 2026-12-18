@@ -97,7 +97,11 @@ export const choosePracticeEngineMove = (
   const best = candidates[0];
   if (!best) return null;
   const a = settings.advanced;
-  const goodMoveGap = 20 + 80 * ((12 - settings.strength) / 11);
+  const weakness = (12 - settings.strength) / 11;
+  // Small evaluation differences in decisive positions matter less in practice.
+  // Keep the review quality gate as well as a bounded centipawn window.
+  const decisive = best.mate === null ? Math.min(1, Math.abs(best.value) / 1000) : 0;
+  const goodMoveGap = 35 + 85 * weakness + 40 * decisive;
   const roll = random() * 100;
   const requested =
     roll < a.blunder
@@ -117,7 +121,12 @@ export const choosePracticeEngineMove = (
     );
     pool = suitable;
   }
-  const rankWeights = [0.4, 0.25, 0.15, 0.12, 0.08];
+  const poolBest = pool[0]!;
+  const goodPool = classifyPracticeMove(best.score, poolBest.score) === "best";
+  const temperature =
+    (20 + 80 * a.variety) *
+    PRACTICE_PRESETS[settings.preset].spread *
+    (goodPool ? 1 + decisive : 2);
   const weighted = pool.map((c) => {
     const after = root.clone();
     after.play(c.move);
@@ -157,14 +166,13 @@ export const choosePracticeEngineMove = (
       a.counterplay * counterplay;
     // Quiet and Patient differ in activity: Quiet avoids immediate forcing moves; Patient keeps tension.
     const quiet = settings.preset === "quiet" && !isCapture && !givesCheck ? 0.4 : 0;
-    const gap = Math.min(1000, Math.max(0, best.value - c.value));
-    const temperature = (12 + 60 * a.variety) * PRACTICE_PRESETS[settings.preset].spread;
+    const gap = Math.max(0, poolBest.value - c.value);
     const rank = pool.findIndex((other) => other.value === c.value);
     const styleWeight = Math.min(1, style * 2 + quiet);
     const weight = sameMateOutcome(best, c)
       ? mateWeight(best.mate!, c.mate!, rank, pool.length, settings) *
         Math.exp(Math.max(-20, styleWeight))
-      : (rankWeights[rank] ?? 0.05) * Math.exp(Math.max(-20, styleWeight - gap / temperature));
+      : Math.exp(Math.max(-20, styleWeight - gap / temperature)) / (1 + rank * 0.4);
     return {
       uci: c.candidate.uci,
       value: c.value,

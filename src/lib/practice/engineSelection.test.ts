@@ -248,6 +248,20 @@ it("keeps every close AtomicDB alternative available at strengths 8–12", () =>
   }
 });
 
+it("varies close defensive moves at maximum strength without choosing significantly weaker defenses", () => {
+  // Nf3 f6 e4 d5 Nc3: b5, Bd7 and Bg4 have similar AtomicDB evaluations.
+  const fen = "rnbqkbnr/ppp1p1pp/5p2/3p4/4P3/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 1 3";
+  const moves = ["b7b5", "c8d7", "c8g4", "a7a6"];
+  const p = position([-891, -918, -930, -1014], moves);
+  const settings = normalizePracticeEngineSettings({ strength: 12 });
+  const chosen = new Set(
+    Array.from({ length: 100 }, (_, i) =>
+      choosePracticeEngineMove(fen, p, {}, settings, undefined, () => (i + 0.5) / 100),
+    ),
+  );
+  expect(chosen).toEqual(new Set(moves.slice(0, 3)));
+});
+
 it("gives equal evaluations equal weight even with a style preference", () => {
   const settings = normalizePracticeEngineSettings({ strength: 12, preset: "materialist" });
   const fen = "7k/8/8/3pq3/8/8/8/K2R4 w - - 0 1";
