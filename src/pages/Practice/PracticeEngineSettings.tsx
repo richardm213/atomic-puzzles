@@ -94,7 +94,7 @@ export const PracticeEngineSettings = ({ value, onChange }: Props) => {
           }}
         />
         <span className="practiceEngineValue" aria-hidden="true">
-          {value.speed} / {PRACTICE_SEARCH_LIMITS.length} · {value.maxThinkTimeMs / 1000}s max
+          {value.speed} / {PRACTICE_SEARCH_LIMITS.length} · {value.maxThinkTimeMs / 1000}s
         </span>
       </label>
       <label className="practiceCheckbox">

@@ -617,6 +617,9 @@ describe("useAtomicDbAnalysis", () => {
       await act(async () =>
         resolveDatabase(bundleResponse({ moves: moves.map((uci) => ({ uci, score: 100 })) })),
       );
+      await act(() => vi.advanceTimersByTimeAsync(699));
+      expect(result.current.status).toBe("loading");
+      await act(() => vi.advanceTimersByTimeAsync(1));
       expect(result.current.status).toBe("ready");
       if (complete) {
         expect(analyzeWithEngineMock).not.toHaveBeenCalled();
@@ -638,6 +641,7 @@ describe("useAtomicDbAnalysis", () => {
   );
 
   it("searches only unplayed practice moves when the AtomicDB candidates are exhausted", async () => {
+    vi.useFakeTimers();
     const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 630";
     vi.stubGlobal(
       "fetch",
@@ -650,7 +654,9 @@ describe("useAtomicDbAnalysis", () => {
     const { result } = renderHook(() =>
       useAtomicDbAnalysis(fen, practiceEngineSearchOptions(fen, settings, true, ["d2d4"])),
     );
-    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => {});
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(result.current.status).toBe("ready");
     expect(analyzeWithEngineMock).toHaveBeenCalledWith(
       fen,
       1,

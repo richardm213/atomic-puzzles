@@ -56,6 +56,7 @@ type AtomicDbAnalysisOptions = {
   allAtomicDbMoves?: boolean;
   searchMoves?: readonly string[];
   engineThinkTimeMs?: number;
+  minimumThinkTimeMs?: number;
   engineMaxDepth?: number;
   candidateLimit?: number;
 };
@@ -101,6 +102,7 @@ export const useAtomicDbAnalysis = (
     allAtomicDbMoves = false,
     searchMoves,
     engineThinkTimeMs,
+    minimumThinkTimeMs = 0,
     engineMaxDepth,
     candidateLimit = MAX_ATOMIC_DB_LINES,
   }: AtomicDbAnalysisOptions = {},
@@ -120,6 +122,7 @@ export const useAtomicDbAnalysis = (
     requestedLineCount,
     requestedPlyCount,
     engineThinkTimeMs,
+    minimumThinkTimeMs,
     engineMaxDepth,
     candidateLimit,
     storedPosition?.position?.key,
@@ -152,13 +155,32 @@ export const useAtomicDbAnalysis = (
     lastFenRef.current = fen;
     const controller = new AbortController();
     const request = { requestedFen: fen, requestedOptions: requestOptions };
+    let thinkStartedAt: number | undefined;
+    let readyTimer: number | undefined;
+    const startThinking = () => (thinkStartedAt ??= Date.now());
     const publish = (
       next: (current: RequestState) => AtomicDbAnalysisState,
       signal = controller.signal,
+      ready = false,
     ): void => {
-      startTransition(() => {
-        setState((current) => (signal.aborted ? current : { ...next(current), ...request }));
-      });
+      const commit = () =>
+        startTransition(() => {
+          setState((current) =>
+            signal.aborted || controller.signal.aborted
+              ? current
+              : { ...next(current), ...request },
+          );
+        });
+      if (ready && minimumThinkTimeMs > 0) {
+        const startedAt = startThinking();
+        window.clearTimeout(readyTimer);
+        const remaining = minimumThinkTimeMs - (Date.now() - startedAt);
+        if (remaining > 0) {
+          readyTimer = window.setTimeout(commit, remaining);
+          return;
+        }
+      }
+      commit();
     };
     const requestedLines = clampInteger(requestedLineCount, 1, candidateLimit);
     const legalMoveCount = restrictedMoves?.length ?? atomicLegalMoveCount(fen);
@@ -185,14 +207,18 @@ export const useAtomicDbAnalysis = (
       const supplemented = position?.moves.some(
         (move) => move.origin === "engine" || move.variationSource === "engine",
       );
-      publish(() => ({
-        result: { fen, position },
-        status: "ready",
-        error: "",
-        principalVariations: linesForMoves(position?.moves ?? [], lines),
-        source: supplemented ? "mixed" : "atomicdb",
-        ...(supplemented ? { engine: DEFAULT_LOCAL_ANALYSIS_ENGINE } : {}),
-      }));
+      publish(
+        () => ({
+          result: { fen, position },
+          status: "ready",
+          error: "",
+          principalVariations: linesForMoves(position?.moves ?? [], lines),
+          source: supplemented ? "mixed" : "atomicdb",
+          ...(supplemented ? { engine: DEFAULT_LOCAL_ANALYSIS_ENGINE } : {}),
+        }),
+        controller.signal,
+        true,
+      );
     };
 
     const prepareDatabasePosition = (rawPosition: AtomicDbPosition, lines: AnalysisLines) => {
@@ -261,10 +287,12 @@ export const useAtomicDbAnalysis = (
           engine: DEFAULT_LOCAL_ANALYSIS_ENGINE,
         }),
         search.controller.signal,
+        status === "ready",
       );
     };
 
     const startEngine = (restartFailed = false) => {
+      startThinking();
       if (!engine || (restartFailed && engine.status === "error")) {
         engine?.controller.abort();
         const search: NonNullable<typeof engine> = {
@@ -309,6 +337,7 @@ export const useAtomicDbAnalysis = (
       rawPosition: AtomicDbPosition | null,
       lines: AnalysisLines,
     ): void => {
+      startThinking();
       const analysis = rawPosition && prepareDatabasePosition(rawPosition, lines);
       if (needsEngine(analysis?.position ?? null)) {
         if (analysis?.position.moves.length) {
@@ -322,7 +351,7 @@ export const useAtomicDbAnalysis = (
         engine?.controller.abort();
         publishPosition(analysis?.position ?? null, analysis?.lines ?? lines);
       }
-      if (!analysis || restrictedMoves) return;
+      if (!analysis || restrictedMoves || allAtomicDbMoves) return;
       const publishSupplement = (next: typeof analysis, previous: typeof analysis): void => {
         if (controller.signal.aborted || next === previous) return;
         if (database) {
@@ -346,6 +375,7 @@ export const useAtomicDbAnalysis = (
     };
 
     const abort = () => {
+      window.clearTimeout(readyTimer);
       controller.abort();
       engine?.controller.abort();
     };
@@ -469,6 +499,7 @@ export const useAtomicDbAnalysis = (
     debounceMs,
     requestOptions,
     engineThinkTimeMs,
+    minimumThinkTimeMs,
     engineMaxDepth,
     candidateLimit,
     enabled,

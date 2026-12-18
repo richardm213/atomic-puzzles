@@ -293,3 +293,51 @@ it("stronger levels favor quick wins while longer winning lines remain viable", 
   expect(longMate).toBeGreaterThan(chosenShorter([9987, 9982], 8));
   expect(longMate).toBeLessThan(185);
 });
+
+it("does not let numerous short forced losses overwhelm the best defensive moves", () => {
+  const fen = "r3kbnr/ppp1p1pp/5p2/3P4/6b1/5N2/PP3PPP/2KR1B1R b kq - 1 8";
+  const moves = [
+    "e7e5",
+    "g4f5",
+    "g7g6",
+    "g8h6",
+    "f6f5",
+    "a7a5",
+    "a7a6",
+    "b7b5",
+    "g4h5",
+    "g4h3",
+    "b7b6",
+    "e7e6",
+    "g4d7",
+    "g7g5",
+    "h7h5",
+    "h7h6",
+    "e8c8",
+    "g4f3",
+    "a8d8",
+    "c7c5",
+    "c7c6",
+    "e8d8",
+    "e8d7",
+    "a8b8",
+    "a8c8",
+    "e8f7",
+    "g4c8",
+    "g4e6",
+  ];
+  const mates = [
+    43, 19, 16, 15, 14, 13, 13, 13, 13, 12, 11, 11, 11, 11, 11, 11, 10, 10, 8, 8, 8, 7, 6, 5, 5, 5,
+    5, 3,
+  ];
+  const p = position(
+    mates.map((distance) => distance - 10_000),
+    moves,
+  );
+  const settings = normalizePracticeEngineSettings({ strength: 12 });
+  const chosen = Array.from({ length: 500 }, (_, i) =>
+    choosePracticeEngineMove(fen, p, {}, settings, undefined, () => (i + 0.5) / 500),
+  );
+  expect(chosen.filter((move) => move === "e7e5").length).toBeGreaterThan(125);
+  expect(chosen.filter((move) => move === "g4e6").length).toBeLessThan(5);
+});

@@ -88,6 +88,7 @@ export const practiceEngineSearchOptions = (
   ...(searchMoves ? { searchMoves } : {}),
   candidateLimit: settings.strength >= 8 ? 5 : 64,
   engineThinkTimeMs: settings.maxThinkTimeMs,
+  minimumThinkTimeMs: settings.maxThinkTimeMs,
   engineMaxDepth: PRACTICE_SEARCH_LIMITS[settings.speed - 1]!.depth,
 });
 

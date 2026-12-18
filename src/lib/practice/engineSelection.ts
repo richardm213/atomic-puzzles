@@ -50,14 +50,30 @@ const sameMateOutcome = (best: EvaluatedMove, candidate: EvaluatedMove): boolean
   candidate.mate !== null &&
   Math.sign(best.mate) === Math.sign(candidate.mate);
 
-const mateWeight = (best: number, candidate: number, settings: PracticeEngineSettings): number => {
+const mateWeight = (
+  best: number,
+  candidate: number,
+  rank: number,
+  candidateCount: number,
+  settings: PracticeEngineSettings,
+): number => {
   const strength = (settings.strength - 1) / 11;
   const variety =
     ((1 + settings.advanced.variety) * PRACTICE_PRESETS[settings.preset].spread) / 1.25;
-  // Short wins are easier to recognize. In a lost position, surviving a larger
-  // number of engine moves is a much weaker measure of practical resistance.
-  if (best > 0) return ((best + 1) / (candidate + 1)) ** ((1 + 2.5 * strength) / variety);
-  return ((Math.abs(candidate) + 5) / (Math.abs(best) + 5)) ** ((0.25 + 0.5 * strength) / variety);
+  // In a broad pool, numerous inferior moves should not collectively drown
+  // out the best few. Small pools retain their relative-distance probabilities.
+  const breadth = Math.max(0, Math.log2(candidateCount / 3));
+  const rankBias = (1 + rank / 3) ** (-((0.25 + 0.4 * strength) * breadth) / variety);
+  if (best > 0) {
+    return rankBias * ((best + 1) / (candidate + 1)) ** ((1 + 2.5 * strength) / variety);
+  }
+  const longest = Math.abs(best);
+  const distance = Math.abs(candidate);
+  const resistance = ((distance + 5) / (longest + 5)) ** ((0.25 + 0.5 * strength) / variety);
+  // Immediate forced losses are easier to avoid than a long theoretical mate.
+  const shortMate =
+    Math.min(1, distance / Math.max(1, Math.min(8, longest))) ** ((1 + strength) / variety);
+  return rankBias * resistance * shortMate;
 };
 
 export const choosePracticeEngineMove = (
@@ -146,7 +162,8 @@ export const choosePracticeEngineMove = (
     const rank = pool.findIndex((other) => other.value === c.value);
     const styleWeight = Math.min(1, style * 2 + quiet);
     const weight = sameMateOutcome(best, c)
-      ? mateWeight(best.mate!, c.mate!, settings) * Math.exp(Math.max(-20, styleWeight))
+      ? mateWeight(best.mate!, c.mate!, rank, pool.length, settings) *
+        Math.exp(Math.max(-20, styleWeight))
       : (rankWeights[rank] ?? 0.05) * Math.exp(Math.max(-20, styleWeight - gap / temperature));
     return {
       uci: c.candidate.uci,
