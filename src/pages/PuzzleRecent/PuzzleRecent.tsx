@@ -444,7 +444,11 @@ export const PuzzleRecentPage = () => {
                   aria-labelledby="recent-puzzle-explanation-heading"
                 >
                   <h2 id="recent-puzzle-explanation-heading">Explanation</h2>
-                  <CommentMarkdown className="puzzleExplanationContent" body={explanation} />
+                  <CommentMarkdown
+                    className="puzzleExplanationContent"
+                    body={explanation}
+                    numberedStatements
+                  />
                 </section>
               ) : null
             }

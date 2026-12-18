@@ -1,6 +1,7 @@
 import "./CommentMarkdown.css";
 
 import type { Element, Root, RootContent, Text } from "hast";
+import { fromMarkdown } from "mdast-util-from-markdown";
 import Markdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -16,6 +17,25 @@ import { PlayerFlairIcon } from "../PlayerFlair/PlayerFlair";
 import { PlayerLink } from "../PlayerLink/PlayerLink";
 
 const inlinePattern = new RegExp(`(?<![a-z0-9_-])@([a-z0-9_-]+)|${commentShortcode.source}`, "giu");
+
+// Chess move numbers at the start of an explanation are prose. Escape only
+// actual ordered-list markers so code blocks and other Markdown remain intact.
+const preserveNumberedStatements = (body: string): string => {
+  if (!/^\s*\d+[.)]\s/m.test(body)) return body;
+  const offsets: number[] = [];
+  for (const node of fromMarkdown(body).children) {
+    if (node.type !== "list" || !node.ordered) continue;
+    for (const item of node.children) {
+      const start = item.position?.start.offset;
+      if (start === undefined) continue;
+      const marker = /^\d+[.)]/.exec(body.slice(start))?.[0];
+      if (marker) offsets.push(start + marker.length - 1);
+    }
+  }
+  return offsets
+    .reverse()
+    .reduce((source, offset) => `${source.slice(0, offset)}\\${source.slice(offset)}`, body);
+};
 
 const renderInlineContent =
   ({ emotes, native }: { emotes: boolean; native: NativeEmojiCatalog | null }) =>
@@ -98,10 +118,12 @@ export const CommentMarkdown = ({
   body,
   className,
   emotes = true,
+  numberedStatements = false,
 }: {
   body: string;
   className: string;
   emotes?: boolean;
+  numberedStatements?: boolean;
 }) => {
   const native = useNativeCommentEmojis(emotes && hasNativeEmojiShortcode(body));
 
@@ -113,7 +135,7 @@ export const CommentMarkdown = ({
         rehypePlugins={[[renderInlineContent, { emotes, native }]]}
         components={components}
       >
-        {body}
+        {numberedStatements ? preserveNumberedStatements(body) : body}
       </Markdown>
     </div>
   );
