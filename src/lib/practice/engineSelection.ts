@@ -31,10 +31,8 @@ const pressure = (p: Position, color: "white" | "black"): number => {
   return Math.min(1, total / 6);
 };
 const categories = ["best", "inaccuracy", "mistake", "blunder"] as const;
-const scoreFor = (
-  move: AtomicDbPosition["moves"][number],
-  fen: string,
-): { score: ReviewScore; value: number } | null => {
+type EvaluatedMove = { score: ReviewScore; value: number; mate: number | null };
+const scoreFor = (move: AtomicDbPosition["moves"][number], fen: string): EvaluatedMove | null => {
   const evaluation = getAtomicDbMoveEvaluation(move, fen);
   if (evaluation.type === "unknown") return null;
   const rootValue = evaluation.value * (fen.split(/\s+/)[1] === "b" ? -1 : 1);
@@ -42,8 +40,24 @@ const scoreFor = (
     ? {
         score: { type: "mate", value: rootValue > 0 ? 1 : -1 },
         value: Math.sign(rootValue) * 100000 - rootValue,
+        mate: rootValue,
       }
-    : { score: { type: "cp", value: rootValue }, value: rootValue };
+    : { score: { type: "cp", value: rootValue }, value: rootValue, mate: null };
+};
+
+const sameMateOutcome = (best: EvaluatedMove, candidate: EvaluatedMove): boolean =>
+  best.mate !== null &&
+  candidate.mate !== null &&
+  Math.sign(best.mate) === Math.sign(candidate.mate);
+
+const mateWeight = (best: number, candidate: number, settings: PracticeEngineSettings): number => {
+  const strength = (settings.strength - 1) / 11;
+  const variety =
+    ((1 + settings.advanced.variety) * PRACTICE_PRESETS[settings.preset].spread) / 1.25;
+  // Short wins are easier to recognize. In a lost position, surviving a larger
+  // number of engine moves is a much weaker measure of practical resistance.
+  if (best > 0) return ((best + 1) / (candidate + 1)) ** ((1 + 2.5 * strength) / variety);
+  return ((Math.abs(candidate) + 5) / (Math.abs(best) + 5)) ** ((0.25 + 0.5 * strength) / variety);
 };
 
 export const choosePracticeEngineMove = (
@@ -68,7 +82,6 @@ export const choosePracticeEngineMove = (
   if (!best) return null;
   const a = settings.advanced;
   const goodMoveGap = 20 + 80 * ((12 - settings.strength) / 11);
-  const goodMateGap = 12 - settings.strength;
   const roll = random() * 100;
   const requested =
     roll < a.blunder
@@ -84,9 +97,7 @@ export const choosePracticeEngineMove = (
     const suitable = candidates.filter(
       (c) =>
         classifyPracticeMove(best.score, c.score) === categories[category] &&
-        (category !== 0 ||
-          best.value - c.value <=
-            (best.score.type === "mate" && c.score.type === "mate" ? goodMateGap : goodMoveGap)),
+        (category !== 0 || sameMateOutcome(best, c) || best.value - c.value <= goodMoveGap),
     );
     pool = suitable;
   }
@@ -133,12 +144,14 @@ export const choosePracticeEngineMove = (
     const gap = Math.min(1000, Math.max(0, best.value - c.value));
     const temperature = (12 + 60 * a.variety) * PRACTICE_PRESETS[settings.preset].spread;
     const rank = pool.findIndex((other) => other.value === c.value);
+    const styleWeight = Math.min(1, style * 2 + quiet);
+    const weight = sameMateOutcome(best, c)
+      ? mateWeight(best.mate!, c.mate!, settings) * Math.exp(Math.max(-20, styleWeight))
+      : (rankWeights[rank] ?? 0.05) * Math.exp(Math.max(-20, styleWeight - gap / temperature));
     return {
       uci: c.candidate.uci,
       value: c.value,
-      weight:
-        (rankWeights[rank] ?? 0.05) *
-        Math.exp(Math.max(-20, Math.min(1, style * 2 + quiet) - gap / temperature)),
+      weight,
     };
   });
   // Share each evaluation's total weight equally across its moves, including mates

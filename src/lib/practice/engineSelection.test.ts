@@ -261,33 +261,35 @@ it("gives equal evaluations equal weight even with a style preference", () => {
   }
 });
 
-it("stronger levels prefer shorter wins and longer defenses", () => {
-  for (const scores of [
-    [9987, 9986],
-    [-9987, -9986],
-  ]) {
-    const p = position(scores, ["e2e4", "d2d4"]);
-    const best = scores[0]! > 0 ? "e2e4" : "d2d4";
-    const other = best === "e2e4" ? "d2d4" : "e2e4";
-    expect(
+it("weights mate defenses by relative distance even at maximum strength", () => {
+  const moves = ["e2e4", "d2d4", "g1f3"];
+  const p = position([-9955, -9990, -9992], moves);
+  const settings = normalizePracticeEngineSettings({ strength: 12 });
+  const selected = Array.from({ length: 200 }, (_, i) =>
+    choosePracticeEngineMove(initial, p, {}, settings, undefined, () => (i + 0.5) / 200),
+  );
+  expect(selected.filter((move) => move === moves[0]).length).toBeGreaterThan(80);
+  expect(selected.filter((move) => move === moves[1]).length).toBeGreaterThan(25);
+  expect(selected.filter((move) => move === moves[2]).length).toBeGreaterThan(25);
+});
+
+it("stronger levels favor quick wins while longer winning lines remain viable", () => {
+  const moves = ["e2e4", "d2d4"];
+  const chosenShorter = (scores: number[], strength: number) => {
+    const settings = normalizePracticeEngineSettings({ strength });
+    return Array.from({ length: 200 }, (_, i) =>
       choosePracticeEngineMove(
         initial,
-        p,
+        position(scores, moves),
         {},
-        normalizePracticeEngineSettings({ strength: 12 }),
+        settings,
         undefined,
-        () => 0.9999,
+        () => (i + 0.5) / 200,
       ),
-    ).toBe(best);
-    expect(
-      choosePracticeEngineMove(
-        initial,
-        p,
-        {},
-        normalizePracticeEngineSettings({ strength: 8 }),
-        undefined,
-        () => 0.9999,
-      ),
-    ).toBe(other);
-  }
+    ).filter((move) => move === moves[0]).length;
+  };
+  expect(chosenShorter([9999, 9985], 12)).toBeGreaterThan(190);
+  const longMate = chosenShorter([9987, 9982], 12);
+  expect(longMate).toBeGreaterThan(chosenShorter([9987, 9982], 8));
+  expect(longMate).toBeLessThan(185);
 });
