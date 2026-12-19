@@ -22,6 +22,7 @@ export type ExplorerApiGame = {
 };
 
 export type ExplorerApiResponse = {
+  opening?: { eco: string; name: string } | null;
   moves: ExplorerApiMove[];
   recentGames: ExplorerApiGame[];
   summary?: Pick<ExplorerApiMove, "games" | "whiteWins" | "draws" | "blackWins">;

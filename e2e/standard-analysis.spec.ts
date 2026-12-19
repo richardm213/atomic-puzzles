@@ -16,17 +16,19 @@ test("standard analysis uses ordinary chess rules, variant navigation and the Ma
       }),
     );
   });
-  await page.route("https://explorer.lichess.ovh/masters?**", (route) =>
-    route.fulfill({
+  await page.route("https://explorer.lichess.ovh/masters?**", (route) => {
+    const play = new URL(route.request().url()).searchParams.get("play");
+    return route.fulfill({
       json: {
         white: 10,
         draws: 5,
         black: 5,
-        moves: [{ uci: "e2e4", white: 10, draws: 5, black: 5 }],
+        opening: play === "e2e4" ? { eco: "B00", name: "King’s Pawn Game" } : null,
+        moves: [{ uci: play ? "e7e5" : "e2e4", white: 10, draws: 5, black: 5 }],
       },
       headers: { "access-control-allow-origin": "*" },
-    }),
-  );
+    });
+  });
   await page.goto("/analysis/standard");
   await expect(page.getByRole("region", { name: "Masters opening database" })).toHaveCount(0);
   await page.getByRole("button", { name: "Show Masters database" }).click();
@@ -34,6 +36,7 @@ test("standard analysis uses ordinary chess rules, variant navigation and the Ma
   const fen = page.getByRole("textbox", { name: "FEN", exact: true });
   const pgn = page.getByRole("textbox", { name: "PGN", exact: true });
   await expect(fen).toHaveValue("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+  await expect(page.getByText("B00 · King’s Pawn Game")).toBeVisible();
   await page.getByRole("button", { name: "Hide Masters database" }).click();
 
   const importPgn = async (text: string) => {

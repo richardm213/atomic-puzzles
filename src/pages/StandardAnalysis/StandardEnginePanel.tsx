@@ -4,8 +4,14 @@ import type { Dispatch, SetStateAction } from "react";
 
 import { AnalysisEngineHeader } from "../../components/AtomicDbEngine/AnalysisEngineHeader";
 import { AnalysisEvaluationLine } from "../../components/AtomicDbEngine/AnalysisEvaluation";
+import { useKeyboardShortcutSettings } from "../../context/AppSettings";
+import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import type { EngineCandidate } from "../../lib/practice/fairyStockfish";
-import type { StandardAnalysisState } from "../../lib/standardAnalysis/stockfish";
+import {
+  type StandardAnalysisState,
+  type StandardNetwork,
+  standardNetworks,
+} from "../../lib/standardAnalysis/stockfish";
 import {
   type StandardEngineSettings,
   standardMaxThreads,
@@ -19,8 +25,10 @@ export const standardEvaluation = (candidate: EngineCandidate | undefined, fen: 
   if (candidate.scoreType === "mate") {
     return { label: formatMateScore(value), percent: value > 0 ? 100 : 0 };
   }
+  const tenths = Math.round(Math.abs(value) / 10);
+  const sign = tenths === 0 ? "" : value > 0 ? "+" : "-";
   return {
-    label: `${value > 0 ? "+" : ""}${(value / 100).toFixed(2)}`,
+    label: `${sign}${(tenths / 10).toFixed(1)}`,
     percent: 100 / (1 + Math.exp(-0.00368208 * value)),
   };
 };
@@ -29,6 +37,9 @@ type Props = {
   fen: string;
   evaluation: string;
   finished: boolean;
+  threatMode: boolean;
+  threatAvailable: boolean;
+  onThreatModeChange: (enabled: boolean) => void;
   settings: StandardEngineSettings;
   setSettings: Dispatch<SetStateAction<StandardEngineSettings>>;
   analysis: StandardAnalysisState | null;
@@ -44,6 +55,9 @@ export const StandardEnginePanel = ({
   fen,
   evaluation,
   finished,
+  threatMode,
+  threatAvailable,
+  onThreatModeChange,
   settings,
   setSettings,
   analysis,
@@ -54,11 +68,13 @@ export const StandardEnginePanel = ({
   onPlayLine,
   onHoverMove,
 }: Props) => {
+  const keyboardShortcuts = useKeyboardShortcutSettings();
+  const network = standardNetworks[settings.network];
   const candidates = analysis?.candidates ?? [];
   const change = (patch: Partial<StandardEngineSettings>) =>
     setSettings((current) => ({ ...current, ...patch }));
   return (
-    <>
+    <div className="analysisEngineBlock">
       <AnalysisEngineHeader
         enabled={settings.enabled}
         lineCount={settings.lineCount}
@@ -68,9 +84,7 @@ export const StandardEnginePanel = ({
         source={
           finished
             ? "Game over"
-            : settings.network === "full"
-              ? "Stockfish 19 · Full NNUE"
-              : "Stockfish 19 · Small NNUE"
+            : `${threatMode ? "Threat · " : ""}${network.engine} · ${network.name} NNUE`
         }
       >
         {(closeSettings) => (
@@ -79,12 +93,13 @@ export const StandardEnginePanel = ({
               <span>Neural network</span>
               <select
                 value={settings.network}
-                onChange={(event) =>
-                  change({ network: event.target.value === "full" ? "full" : "small" })
-                }
+                onChange={(event) => change({ network: event.target.value as StandardNetwork })}
               >
-                <option value="small">Small (1 MB)</option>
-                <option value="full">Full (94 MB)</option>
+                {Object.entries(standardNetworks).map(([value, option]) => (
+                  <option key={value} value={value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="atomicDbLinesSetting">
@@ -124,6 +139,18 @@ export const StandardEnginePanel = ({
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="atomicDbFollowUpSetting">
+              <span>Threat mode</span>
+              <span className="atomicDbSettingShortcut" aria-hidden="true">
+                {keyboardShortcutHint(keyboardShortcuts, "toggleThreat")}
+              </span>
+              <input
+                type="checkbox"
+                checked={threatMode}
+                disabled={!threatAvailable}
+                onChange={(event) => onThreatModeChange(event.target.checked)}
+              />
             </label>
             <button type="button" className="atomicDbSettingsAction" onClick={onToggleNotation}>
               <FontAwesomeIcon icon={faAlignLeft} aria-hidden="true" />
@@ -196,9 +223,10 @@ export const StandardEnginePanel = ({
                             key={tokenIndex}
                             type="button"
                             className={`atomicDbEngineMoveButton ${token.ply === 0 ? "first" : ""}`}
+                            disabled={threatMode}
                             aria-label={`Play variation through ${token.value}`}
                             onPointerEnter={() =>
-                              onHoverMove(token.ply === 0 ? candidate.move : null)
+                              onHoverMove(!threatMode && token.ply === 0 ? candidate.move : null)
                             }
                             onPointerLeave={() => onHoverMove(null)}
                             onClick={() => onPlayLine(moves.slice(0, token.ply + 1))}
@@ -215,6 +243,6 @@ export const StandardEnginePanel = ({
           </div>
         </section>
       ) : null}
-    </>
+    </div>
   );
 };

@@ -26,10 +26,23 @@
 }
 
 .standardMastersHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding-inline: 8px;
   font-size: 13px;
   font-weight: 650;
   color: var(--color-heading);
+}
+
+.standardOpeningName {
+  min-width: 0;
+  padding-block: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .standardAnalysisPage .atomicDbEngineMove {

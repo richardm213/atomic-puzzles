@@ -1,7 +1,7 @@
 import "./StandardAnalysis.css";
 
 import { INITIAL_FEN } from "chessops/fen";
-import { type CSSProperties,useCallback, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { STANDARD_ANALYSIS_PATH } from "../../../shared/seo";
@@ -49,6 +49,7 @@ import {
   useStandardStockfish,
 } from "../../lib/standardAnalysis/useStandardStockfish";
 import type { ChessboardState, PlaybackCommand, SolutionNavigation } from "../../types/chessboard";
+import { threatFenFromFen } from "../../utils/chessNotation";
 import { StandardEnginePanel, standardEvaluation } from "./StandardEnginePanel";
 
 export const StandardAnalysisPage = () => {
@@ -81,23 +82,39 @@ export const StandardAnalysisPage = () => {
     canStepBack,
     canStepForward,
   } = boardState;
+  const position = useMemo(() => createBoardPosition(currentFen, "chess"), [currentFen]);
+  const outcome = position.outcome();
+  const [threatPosition, setThreatPosition] = useState<string | null>(null);
+  const threatFen = useMemo(() => {
+    const fen = threatFenFromFen(currentFen, "chess");
+    return fen && !createBoardPosition(fen, "chess").isEnd() ? fen : null;
+  }, [currentFen]);
+  const threatAvailable = settings.enabled && !outcome && threatFen !== null;
+  const threatMode = threatAvailable && threatPosition === currentFen;
+  useEffect(() => setThreatPosition(null), [currentFen, threatAvailable]);
+  const setThreatMode = (enabled: boolean) => setThreatPosition(enabled ? currentFen : null);
+  const analysisFen = threatMode ? threatFen : currentFen;
   const { state: analysis, retry } = useStandardStockfish(
-    rootFen,
-    currentMoves,
-    currentFen,
+    threatMode ? analysisFen : rootFen,
+    threatMode ? [] : currentMoves,
+    analysisFen,
     settings,
     Boolean(navigation),
   );
-  const position = useMemo(() => createBoardPosition(currentFen, "chess"), [currentFen]);
-  const outcome = position.outcome();
-  const evaluated = standardEvaluation(analysis?.candidates[0], currentFen);
+  const evaluated = standardEvaluation(analysis?.candidates[0], analysisFen);
   const evaluation = outcome
     ? {
         label: outcome.winner === "white" ? "1–0" : outcome.winner === "black" ? "0–1" : "½–½",
         percent: outcome.winner === "white" ? 100 : outcome.winner === "black" ? 0 : 50,
       }
     : evaluated;
-  const engineMoves = analysis?.candidates.map(({ move }) => toComparableUci(position, move)) ?? [];
+  const engineMoves = threatMode
+    ? []
+    : (analysis?.candidates.map(({ move }) => toComparableUci(position, move)) ?? []);
+  const threatMove =
+    threatMode && analysis?.candidates[0]
+      ? toComparableUci(createBoardPosition(analysisFen, "chess"), analysis.candidates[0].move)
+      : null;
   const toggleExplorer = () => setExplorerOpen((value) => !value);
   const flipBoard = () => setOrientation((value) => (value === "white" ? "black" : "white"));
   const goTo = useCallback((next: SolutionNavigation) => {
@@ -142,9 +159,10 @@ export const StandardAnalysisPage = () => {
     rules: "chess",
   });
   useBoardWheelNavigation({ boardPanelRef, canStepBack, canStepForward, onNavigate: navigate });
+  const moveText = currentMoves.join(" ");
   const requestMasters = useCallback(
-    (signal: AbortSignal) => fetchMastersExplorer(currentFen, signal),
-    [currentFen],
+    (signal: AbortSignal) => fetchMastersExplorer(rootFen, moveText, signal),
+    [rootFen, moveText],
   );
   const explorer = useOpeningExplorer({
     enabled: explorerOpen,
@@ -153,7 +171,7 @@ export const StandardAnalysisPage = () => {
     playerColor: orientation,
     showPerformance: false,
     request: requestMasters,
-    cacheKey: currentFen.split(" ").slice(0, 4).join(" "),
+    cacheKey: JSON.stringify([rootFen, moveText]),
     debounceMs: 150,
   });
   useWorkspaceShortcuts({
@@ -167,9 +185,13 @@ export const StandardAnalysisPage = () => {
   });
   useBoardActionShortcuts({
     flipBoard,
+    toggleThreat: () => {
+      if (!threatAvailable) return false;
+      setThreatMode(!threatMode);
+    },
     playBestMove: () => {
       const bestMove = analysis?.candidates[0]?.move;
-      if (!settings.enabled || !bestMove) return false;
+      if (!settings.enabled || threatMode || !bestMove) return false;
       playMove(bestMove);
       return undefined;
     },
@@ -217,7 +239,10 @@ export const StandardAnalysisPage = () => {
             movePanelAriaLabel="Position analysis and played moves"
             engine={
               <StandardEnginePanel
-                fen={currentFen}
+                fen={analysisFen}
+                threatMode={threatMode}
+                threatAvailable={threatAvailable}
+                onThreatModeChange={setThreatMode}
                 evaluation={evaluation.label}
                 finished={Boolean(outcome)}
                 settings={settings}
@@ -281,7 +306,14 @@ export const StandardAnalysisPage = () => {
                   }}
                 >
                   <OpeningExplorerResizeHandle {...split.separatorProps} />
-                  <div className="analysisExplorerCompactHeader standardMastersHeader">Masters</div>
+                  <div className="analysisExplorerCompactHeader standardMastersHeader">
+                    <span>Masters</span>
+                    {explorer.response?.opening ? (
+                      <span className="standardOpeningName" title={explorer.response.opening.name}>
+                        {explorer.response.opening.eco} · {explorer.response.opening.name}
+                      </span>
+                    ) : null}
+                  </div>
                 </OpeningExplorerPanel>
               ) : null
             }
@@ -318,6 +350,7 @@ export const StandardAnalysisPage = () => {
           onNavigateHandled: () => setNavigation(null),
           onStateChange: setBoard,
           engineMoves,
+          threatMove,
           previewMove: hoveredMove ? toComparableUci(position, hoveredMove) : null,
         }}
         positionStatus={{ fen: currentFen, lowerRowRef }}

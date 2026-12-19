@@ -1,11 +1,6 @@
 import { makeSan } from "chessops/san";
 
-import {
-  type BoardRules,
-  createAtomicPosition,
-  createBoardPosition,
-  moveFromUci,
-} from "../lib/chess/pgn";
+import { type BoardRules, createBoardPosition, moveFromUci } from "../lib/chess/pgn";
 
 export { fenAfterAtomicMove as fenAfterUciMove } from "../../shared/domain/puzzles/solutionPgn";
 
@@ -15,9 +10,9 @@ export const displayAtomicSan = (san: string, rules: BoardRules = "atomic"): str
 export const orientationFromFen = (fen: string | null | undefined): "white" | "black" =>
   fen?.trim().split(/\s+/)[1] === "b" ? "black" : "white";
 
-export const threatFenFromFen = (fen: string): string | null => {
+export const threatFenFromFen = (fen: string, rules: BoardRules = "atomic"): string | null => {
   try {
-    if (createAtomicPosition(fen).isCheck()) return null;
+    if (createBoardPosition(fen, rules).isCheck()) return null;
   } catch {
     return null;
   }

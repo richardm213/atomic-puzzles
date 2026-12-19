@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { usePersistedState } from "../../hooks/usePersistedState";
 import { createBoardPosition, legalMoveUcis, parseSolutionUciLines } from "../chess/pgn";
-import { type StandardAnalysisState, type StandardSearch,StandardStockfish } from "./stockfish";
+import { type StandardAnalysisState, type StandardSearch, StandardStockfish } from "./stockfish";
 
 const maxThreads = () => Math.max(1, Math.min(32, (navigator.hardwareConcurrency || 2) - 1));
 const defaultSettings = () => ({
@@ -16,7 +16,7 @@ const defaultSettings = () => ({
 });
 const settingsSchema = z.object({
   enabled: z.boolean(),
-  network: z.enum(["small", "full"]),
+  network: z.enum(["small", "medium", "full"]),
   threads: z
     .number()
     .int()

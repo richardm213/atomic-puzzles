@@ -7,7 +7,12 @@ import {
   parseEngineCandidate,
 } from "../practice/fairyStockfish";
 
-export type StandardNetwork = "small" | "full";
+export const standardNetworks = {
+  small: { label: "Small (1 MB)", engine: "Stockfish 19", name: "Small" },
+  medium: { label: "Medium (15 MB)", engine: "Stockfish 18", name: "Medium" },
+  full: { label: "Full (94 MB)", engine: "Stockfish 19", name: "Full" },
+} as const;
+export type StandardNetwork = keyof typeof standardNetworks;
 export type StandardSearch = {
   key: string;
   positionCommand: string;
@@ -40,6 +45,17 @@ const supportsRelaxedSimd = () =>
 
 const stockfishAssets = (network: StandardNetwork) => {
   const relaxed = supportsRelaxedSimd();
+  if (network === "medium") {
+    return relaxed
+      ? Promise.all([
+          import("stockfish-web-medium/sf_18_smallnet_relaxed-simd.js?url"),
+          import("stockfish-web-medium/sf_18_smallnet_relaxed-simd.wasm?url"),
+        ])
+      : Promise.all([
+          import("stockfish-web-medium/sf_18_smallnet.js?url"),
+          import("stockfish-web-medium/sf_18_smallnet.wasm?url"),
+        ]);
+  }
   if (network === "full") {
     return relaxed
       ? Promise.all([
