@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
-import { ChannelType } from "discord.js";
+import { ChannelType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import sharp from "sharp";
 
 import {
@@ -24,7 +24,7 @@ import {
 } from "./modules/gambling/casino-rules.js";
 import { aliases, handleCommand, knownCommands } from "./commands.js";
 import { fishingSpots } from "./modules/fishing/fishing-catalog.js";
-import { castLine, createFishing, createFishingSession, fishingOdds, maxFishingLevel } from "./modules/fishing/fishing.js";
+import { castLine, createFishing, createFishingSession, fishingOdds, maxFishingLevel, rareCatchTickets } from "./modules/fishing/fishing.js";
 import { fishingConditions, fishingForecast } from "./modules/fishing/fishing-world.js";
 import { withGameRandomness } from "./game-random.js";
 import { openGames } from "./games.js";
@@ -349,29 +349,34 @@ test("group all-in can exceed 1,000 and reserves only the confirmed spendable am
   assert.equal(games.totalCoins(user), 250);
 });
 
-test("solo bets above 1,000 are accepted within the spendable balance", (t) => {
+test("solo and raffle wagers enforce the cap and the spendable balance", (t) => {
   const games = openGames(":memory:");
   t.after(games.close);
-  games.creditDiscordCoins({ id: "alice-funds", discordId: "alice", amount: 1_500 });
+  games.creditDiscordCoins({ id: "alice-funds", discordId: "alice", amount: 5_001 });
   games.creditDiscordCoins({ id: "bob-funds", discordId: "bob", amount: 1_500 });
 
-  assert.equal(games.play("all-in", "alice", "betflip", "all", "heads").confirmation.stake, 1_500);
-  assert.equal(games.play("flip", "alice", "betflip", 1_001, "heads").stake, 1_001);
+  assert.match(games.play("all-in", "alice", "betflip", "all", "heads").error, /5,000 coins/);
+  assert.match(games.deal("over-cap", "alice", "blackjack", 5_001).error, /5,000 coins/);
+  assert.match(games.raffles.wager("raffle", "channel", "alice", 5_001).error, /5,000 coins/);
+  assert.equal(games.balance("alice"), 5_001);
+  assert.equal(games.play("flip", "alice", "betflip", 5_000, "heads").stake, 5_000);
   assert.match(games.deal("too-high", "bob", "poker", 1_501).error, /enough/);
   assert.equal(games.balance("bob"), 1_500);
   assert.equal(games.deal("poker", "bob", "poker", 1_500).stake, 1_500);
 });
 
-test("roulette bets and blackjack seats can total more than 1,000 per player", (t) => {
+test("roulette bets and blackjack seats share the 5,000-coin cap per player", (t) => {
   const games = openGames(":memory:");
   t.after(games.close);
-  games.creditDiscordCoins({ id: "player-funds", discordId: "player", amount: 3_000 });
+  games.creditDiscordCoins({ id: "player-funds", discordId: "player", amount: 11_000 });
   for (const [kind, bets] of [["roulette", ["red", "odd"]], ["blackjack", [undefined, undefined]]]) {
     const join = (id, stake, bet) => games.groups.join(id, kind, "player", kind, stake, bet, 100);
-    assert.equal(join(`${kind}-first`, 750, bets[0]).stake, 750);
-    assert.equal(join(`${kind}-second`, 500, bets[1]).stake, 500);
+    assert.equal(join(`${kind}-first`, 3_000, bets[0]).stake, 3_000);
+    assert.match(join(`${kind}-over-cap`, 2_001, bets[1]).error, /5,000 coins/);
+    assert.equal(join(`${kind}-second`, 2_000, bets[1]).stake, 2_000);
+    assert.match(join(`${kind}-third`, 1, bets[1]).error, /5,000 coins/);
   }
-  assert.equal(games.balance("player"), 500);
+  assert.equal(games.balance("player"), 1_000);
 });
 
 test("a group roulette spin settles each stake once and publishes a separate result embed", async (t) => {
@@ -480,9 +485,10 @@ test("lobby entry commands place stakes and .start starts the waiting game", asy
       args,
     );
 
+  assert.equal(aliases.get("bfg"), aliases.get("fg"));
   for (const [kind, open, join, choice] of [
     ["baccarat", "bacg", "bac", ["player"]],
-    ["betflip", "fg", "bf", ["heads"]],
+    ["betflip", "bfg", "bf", ["heads"]],
     ["roulette", "rg", "r", ["0"]],
     ["blackjack", "bjg", "bj", []],
     ["poker", "p", "join", []],
@@ -824,6 +830,73 @@ test("the bot exposes the same full wallet through .$ and .cur", async (t) => {
   assert.deepEqual(await command("$", `<@${target}>`), named);
 });
 
+test("only server moderators can award new coins, and a repeated message credits once", async (t) => {
+  const moderator = "111111111111111111";
+  const recipient = "222222222222222222";
+  const balances = { [moderator]: 12, [recipient]: 4 };
+  const writes = [];
+  const games = openGames(":memory:", {
+    sharedWallet: {
+      links: { list: () => [
+        { discordId: moderator, username: "moderator" },
+        { discordId: recipient, username: "recipient" },
+      ] },
+      reconcile: async () => {},
+      balances: async () => ({ ...balances }),
+      apply: async ({ operation, entries }) => {
+        writes.push({ operation, entries });
+        for (const { discordId, delta } of entries) balances[discordId] += delta;
+        return "applied";
+      },
+    },
+  });
+  t.after(games.close);
+  const message = {
+    id: "award-message",
+    author: { id: moderator },
+    guild: { members: { fetch: async () => ({ user: { bot: false } }) } },
+    member: { permissions: new PermissionsBitField(PermissionFlagsBits.SendMessages) },
+    reply: async (payload) => payload,
+  };
+  const award = () => handleCommand({ games }, message, "award", [`<@${recipient}>`, "25"]);
+  assert.match((await award()).content, /Only server moderators/);
+  assert.equal(writes.length, 0);
+
+  message.member.permissions.add(PermissionFlagsBits.ModerateMembers);
+  assert.match((await award()).content, /Awarded .*25/);
+  await award();
+  assert.deepEqual(balances, { [moderator]: 12, [recipient]: 29 });
+  assert.deepEqual(writes, [{
+    operation: "awardCoins",
+    entries: [{ discordId: recipient, username: "recipient", expected: 4, delta: 25 }],
+  }]);
+});
+
+test(".curtrs reads the linked wallet's public ledger and identifies moderator awards", async (t) => {
+  const player = "111111111111111111";
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url.pathname, "/api/coins");
+    assert.deepEqual(JSON.parse(options.body), { action: "transactions", username: "site-player" });
+    return Response.json({
+      result: [{
+        username: "site-player",
+        reason: "discord_activity",
+        metadata: { operation: "awardCoins" },
+        amount: 25,
+        created_at: "2026-12-12T00:00:00Z",
+      }],
+    });
+  });
+  const result = await handleCommand(
+    { links: new Map([[player, "site-player"]]) },
+    { id: "history-message", author: { id: player }, reply: async (payload) => payload },
+    "curtrs",
+    [],
+  );
+  assert.match(result.content, /\+25.*Discord moderator award/);
+  assert.match(result.content, /view=transactions&player=site-player/);
+});
+
 test("bet stats report stake-weighted ROI across all players or one player using settled receipts once", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "seaside-bet-stats-"));
   const path = join(directory, "games.sqlite");
@@ -1043,7 +1116,10 @@ test("fishing uses the published base outcome weights at max level across all sp
   for (const spot of Object.keys(fishingSpots)) {
     const counts = {};
     for (let outcome = 0; outcome <= 100; outcome++) {
-      const result = castLine(spot, maxFishingLevel, (limit) => (limit === 10_100 ? outcome * 100 : 0), conditions);
+      const result = castLine(spot, maxFishingLevel, (limit) => {
+        if (limit === rareCatchTickets) return limit - 1;
+        return limit === 10_100 ? outcome * 100 : 0;
+      }, conditions);
       counts[result.kind] = (counts[result.kind] ?? 0) + 1;
       if (result.kind === "fish") commonFish.add(result.name);
     }
@@ -1079,7 +1155,7 @@ test("fishing rotates weather and time, and only rolls eligible catches at that 
   const rareOceanFish = (time, weather) => {
     let pulls = 0;
     return castLine("ocean", maxFishingLevel, (limit) => {
-      if (limit === 2_000) return 1;
+      if (limit === rareCatchTickets) return limit - 1;
       return pulls++ ? limit - 1 : 0;
     }, { time, weather }).name;
   };
@@ -1088,21 +1164,22 @@ test("fishing rotates weather and time, and only rolls eligible catches at that 
   assert.equal(rareOceanFish("Night", "Clear"), "Opah");
 });
 
-test("special catches have one winning ticket per 2,000 eligible casts at any level", () => {
+test("special catches keep their one-in-2,000 odds when treasure unlocks", () => {
   const night = { time: "Night", weather: "Clear" };
   const cast = (spot, conditions, ticket = 0) =>
-    castLine(spot, 1, (limit) => (limit === 2_000 ? ticket : 0), conditions);
+    castLine(spot, 1, (limit) => (limit === rareCatchTickets ? ticket : 0), conditions);
 
   assert.deepEqual(cast("ocean", night), {
     kind: "fish", name: "Wolfram Fish", rarity: "Special", spot: "Ocean", coins: 0,
   });
-  assert.notEqual(cast("ocean", night, 1).rarity, "Special");
+  assert.notEqual(cast("ocean", night, rareCatchTickets / 2_000).rarity, "Special");
   assert.notEqual(cast("ocean", { ...night, time: "Day" }).rarity, "Special");
   assert.notEqual(cast("river", night).rarity, "Special");
 
-  const odds = fishingOdds("ocean", 1, night);
+  const odds = fishingOdds("ocean", maxFishingLevel, night);
   assert.equal(odds.special.castChance, 1 / 2_000);
-  const total = odds.outcomes.reduce((sum, outcome) => sum + outcome.chance, odds.special.castChance);
+  const total = odds.outcomes.reduce((sum, outcome) => sum + outcome.chance, odds.special.castChance)
+    + odds.treasures.reduce((sum, treasure) => sum + treasure.castChance, 0);
   assert.ok(Math.abs(total - 1) < 1e-12);
 });
 
@@ -1148,8 +1225,11 @@ test("fishing XP starts at level one and persists with exactly-once catch credit
     );
   `);
   let draw = () => 0;
+  let coins = 0;
   const openFishing = () =>
-    createFishing(db, (operation) => operation(), () => 0, () => {}, (limit) => draw(limit));
+    createFishing(db, (operation) => operation(), () => coins, (_user, next) => {
+      coins = next;
+    }, (limit) => draw(limit));
   const fish = openFishing();
   const now = Date.UTC(2026, 0, 1, 6);
   const cast = (id) => fish.settle(id, "angler", "ocean", now);
@@ -1168,6 +1248,9 @@ test("fishing XP starts at level one and persists with exactly-once catch credit
   cast("second");
   const third = cast("third");
   assert.equal(third.levelUp, true);
+  assert.equal(third.levelUpCoins, 2);
+  assert.deepEqual(openFishing().settle("third", "angler", "ocean", now), third);
+  assert.equal(coins, 2);
   assert.deepEqual(third.progress, { level: 2, totalXp: 30, xp: 0, nextLevelXp: 34 });
 
   draw = (limit) => limit - 101;
@@ -1183,15 +1266,51 @@ test("fishing XP starts at level one and persists with exactly-once catch credit
   assert.equal(fish.progress("angler").xp, 6);
 
   db.prepare("UPDATE fishing_progress SET xp = 100000 WHERE user_id = ?").run("angler");
-  draw = () => 0;
+  draw = (limit) => limit === rareCatchTickets ? limit - 1 : 0;
   const capped = cast("capped");
   assert.equal(capped.levelUp, false);
   assert.equal(capped.progress.level, maxFishingLevel);
   assert.equal(capped.progress.nextLevelXp, null);
   assert.equal(capped.progress.totalXp, 100010);
+  assert.equal(coins, 3);
+
+  draw = () => 0;
+  const special = fish.settle("special", "new-angler", "ocean", Date.UTC(2026, 0, 1, 0));
+  assert.equal(special.progress.level, 3);
+  assert.equal(special.levelUpCoins, 5);
+  assert.equal(coins, 8);
 });
 
-test("the fishing log pages the illustrated catalog without naming undiscovered catches", async () => {
+test("treasure is gated by location and level, and pays alongside level rewards exactly once", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  let coins = 0;
+  const fishing = createFishing(db, (work) => work(), () => coins, (_user, next) => {
+    coins = next;
+  }, () => 0);
+  const conditions = { time: "Day", weather: "Clear" };
+  const now = Date.UTC(2026, 0, 1, 6);
+
+  assert.equal(castLine("river", 9, () => 0, conditions).kind, "fish");
+  assert.notEqual(castLine("lake", 10, () => 0, conditions).kind, "treasure");
+  const riverTreasure = fishingOdds("river", 10, conditions).treasures;
+  assert.equal(riverTreasure[0].castChance, 1 / 1000);
+  assert.equal(riverTreasure[1].castChance, 0);
+  assert.equal(fishingOdds("ocean", 34, conditions).treasures.at(-1).castChance, 1 / 5000);
+
+  db.prepare("INSERT INTO fishing_progress (user_id, xp) VALUES ('angler', 850)").run();
+  assert.equal(fishing.progress("angler").level, 10);
+  const result = fishing.settle("river-cast", "angler", "river", now);
+  assert.equal(result.name, "River Chest");
+  assert.equal(result.coins, 200);
+  assert.equal(result.levelUpCoins, 11);
+  assert.equal(coins, 211);
+  assert.deepEqual(fishing.settle("river-cast", "angler", "river", now), result);
+  assert.equal(coins, 211);
+  assert.equal(fishing.collection("angler").find(({ name }) => name === result.name).catches, 1);
+});
+
+test("the illustrated fishing log uses question marks for undiscovered slots", async () => {
   const rendered = [];
   const handlers = new Map();
   const message = {
@@ -1203,11 +1322,12 @@ test("the fishing log pages the illustrated catalog without naming undiscovered 
       return { createMessageComponentCollector: () => ({ on: (event, run) => handlers.set(event, run) }) };
     },
   };
+  let catches = [
+    { name: "Atlantic mackerel", catches: 4 },
+    { name: "Crystal Pearl", catches: 1 },
+  ];
   const games = {
-    fishingCollection: () => [
-      { name: "Atlantic mackerel", catches: 4 },
-      { name: "Crystal Pearl", catches: 1 },
-    ],
+    fishingCollection: () => catches,
     fishingProgress: () => ({ level: 8, xp: 0, nextLevelXp: 124 }),
   };
   const call = (args) => handleCommand({ games }, message, aliases.get("fili"), args);
@@ -1216,7 +1336,7 @@ test("the fishing log pages the illustrated catalog without naming undiscovered 
   assert.match(first.embeds[0].description, /Level 8.*2\/\d+/);
   assert.equal(first.embeds[0].image.url, "attachment://fishing-log.png");
   assert.match(first.files[0].description, /Atlantic mackerel.*×4.*Ocean/);
-  assert.match(first.files[0].description, /8 undiscovered/);
+  assert.match(first.files[0].description, /8 undiscovered slots shown as question marks/);
   assert.doesNotMatch(first.files[0].description, /Sardella/);
 
   const lastPage = Number(first.embeds[0].footer.text.match(/of (\d+)$/)[1]);
@@ -1230,7 +1350,71 @@ test("the fishing log pages the illustrated catalog without naming undiscovered 
   });
   assert.deepEqual(final.attachments, []);
   assert.match(final.files[0].description, /Crystal Pearl/);
-  assert.notDeepEqual(final.files[0].attachment, first.files[0].attachment);
+
+  catches = [];
+  await call([]);
+  assert.match(rendered.at(-1).files[0].description, /^9 undiscovered slots shown as question marks$/);
+});
+
+test("pearls only drop at their own fishing spot and pay their rarity-scaled reward once", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const balances = new Map();
+  let drawCount = 0;
+  const fishing = createFishing(
+    db,
+    (work) => work(),
+    (user) => balances.get(user) ?? 0,
+    (user, amount) => balances.set(user, amount),
+    (limit) => drawCount++ ? limit - 1 : 2000,
+  );
+  const now = Date.UTC(2026, 0, 1, 6);
+  const conditions = fishingConditions(now);
+  for (const [spot, pearl, reward] of [
+    ["ocean", "Blue Pearl", 3000],
+    ["reef", "Red Pearl", 3000],
+    ["swamp", "Green Pearl", 7000],
+    ["lake", "Crystal Pearl", 14000],
+    ["river", "Amethyst Pearl", 3000],
+  ]) {
+    drawCount = 0;
+    const odds = fishingOdds(spot, 1, conditions).pearls;
+    const cast = fishing.settle(`pearl:${spot}`, spot, spot, now);
+    assert.deepEqual(odds.map(({ name, coins }) => [name, coins]), [[pearl, reward]]);
+    assert.ok(odds[0].castChance > 0 && odds[0].castChance < 0.001);
+    assert.equal(cast.name, pearl);
+    assert.equal(cast.coins, reward);
+    assert.deepEqual(fishing.settle(`pearl:${spot}`, spot, spot, now), cast);
+    assert.equal(balances.get(spot), reward);
+  }
+});
+
+test("fishing previews require the full catch name and show only applicable coin rewards", async () => {
+  const guildChannel = {
+    guild: { members: { me: {} } },
+    permissionsFor: () => ({ has: () => true }),
+  };
+  const preview = (command, args, channel = guildChannel) => handleCommand(
+    {},
+    { id: "preview", author: { id: "angler" }, channel, reply: async (payload) => payload },
+    command,
+    args,
+  );
+  const partial = await preview("fip", ["red"]);
+  assert.match(partial.content, /exact name/);
+  assert.equal(partial.files.length, 0);
+  assert.equal(partial.embeds.length, 0);
+
+  const pearl = await preview("fip", ["RED", "Pearl"]);
+  assert.equal(pearl.embeds[0].title, "Red Pearl");
+  assert.match(pearl.embeds[0].description, /3,000 coins/);
+  assert.equal(pearl.embeds[0].image.url, "attachment://red-pearl.webp");
+  assert.equal(pearl.files[0].name, "red-pearl.webp");
+
+  const fish = await preview("fipreview", ["Atlantic", "mackerel"], { type: ChannelType.DM });
+  assert.match(fish.content, /Atlantic mackerel/);
+  assert.doesNotMatch(fish.content, /coins/i);
+  assert.equal(fish.files[0].name, "atlantic-mackerel.webp");
 });
 
 test("fishing collections backfill catches once and rank variety ahead of total", (t) => {
@@ -1279,7 +1463,46 @@ test("fishing collections backfill catches once and rank variety ahead of total"
   );
 });
 
-test("fishing limits active casts, allows immediate recasts, and credits each cast once", async (t) => {
+test("the 1,000th fishing cast in a UTC day is the last one that can settle", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const midnight = Date.UTC(2026, 0, 2);
+  let coins = 0;
+  const fishing = createFishing(
+    db,
+    (work) => work(),
+    () => coins,
+    (_user, value) => {
+      coins = value;
+    },
+    (limit) => limit - 1,
+  );
+  db.prepare(`
+    WITH RECURSIVE attempts(n) AS (
+      VALUES (1) UNION ALL SELECT n + 1 FROM attempts WHERE n < 999
+    )
+    INSERT INTO fishing_casts
+    SELECT 'earlier-' || n, 'angler', ?, '{"kind":"empty"}' FROM attempts
+  `).run(midnight - 2);
+  const firstChannel = createFishingSession(fishing.settle, () => Promise.resolve());
+  const secondChannel = createFishingSession(fishing.settle, () => Promise.resolve());
+  assert.equal(fishing.checkDailyLimit("last", "angler", midnight - 1), undefined);
+  const [last, blocked] = await Promise.all([
+    firstChannel.cast("last", "angler", "river", midnight - 1),
+    secondChannel.cast("blocked", "angler", "ocean", midnight - 1),
+  ]);
+  assert.equal(last.coins, 1);
+  assert.match(blocked.error, /1,000 casts/);
+  assert.deepEqual(fishing.checkDailyLimit("blocked", "angler", midnight - 1), blocked);
+  assert.equal(fishing.checkDailyLimit("last", "angler", midnight - 1), undefined);
+  assert.deepEqual(fishing.settle("last", "angler", "river", midnight - 1), last);
+  assert.equal(coins, 1);
+
+  assert.equal(fishing.settle("other-cast", "other-angler", "river", midnight - 1).coins, 1);
+  assert.equal(fishing.settle("new-day", "angler", "river", midnight).coins, 1);
+});
+
+test("fishing supports overlapping anglers, limits each angler to one cast, and credits each cast once", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   let coins = 0;
@@ -1296,16 +1519,16 @@ test("fishing limits active casts, allows immediate recasts, and credits each ca
     },
     (limit) => limit - 1,
   );
-  let finishCast;
-  const { cast: fish } = createFishingSession(
+  const pendingCasts = [];
+  const { cast: fish, channelBusy } = createFishingSession(
     settleCast,
     () =>
       new Promise((resolve) => {
-        finishCast = resolve;
+        pendingCasts.push(resolve);
       }),
   );
   const pendingCards = [];
-  const call = (id, now, guild, args = [], channel) =>
+  const call = (id, now, guild, args = [], channel, user = "angler") =>
     handleCommand(
       { games: { fish, fishingProgress, fishingSpot } },
       {
@@ -1314,7 +1537,7 @@ test("fishing limits active casts, allows immediate recasts, and credits each ca
         channelId: guild,
         channel: { name: "reef", ...channel },
         createdTimestamp: now,
-        author: { id: "angler" },
+        author: { id: user },
         reply: async (payload) => {
           if (payload.nonce !== `f${id}`) return payload;
           pendingCards.push(payload.embeds[0]);
@@ -1326,9 +1549,16 @@ test("fishing limits active casts, allows immediate recasts, and credits each ca
     );
   const first = call("cast", 1000, "first");
   assert.match((await call("overlap", 1001, "second")).content, /line in the water/);
+  const second = call("other-cast", 1001, "first", [], undefined, "other-angler");
+  assert.equal(pendingCasts.length, 2);
+  assert.equal(channelBusy("first"), true);
   assert.equal(coins, 0);
-  finishCast();
+  pendingCasts.shift()();
   assert.match((await first).content, /Reef.*\+1 coin/);
+  assert.equal(channelBusy("first"), true);
+  pendingCasts.shift()();
+  assert.match((await second).content, /Reef.*\+1 coin/);
+  assert.equal(channelBusy("first"), false);
   const embedChannel = {
     guild: { members: { me: {} } },
     permissionsFor: () => ({ has: () => true }),
@@ -1338,7 +1568,7 @@ test("fishing limits active casts, allows immediate recasts, and credits each ca
   assert.equal(pendingCards[0].title, "Line in the water");
   assert.equal(pendingCards[0].fields[0].value, "🪸 Reef");
   assert.equal(pendingCards[0].fields[2].value, "Night");
-  finishCast();
+  pendingCasts.shift()();
   const card = await replay;
   assert.match(card.embeds[0].description, /\+1 coin/);
   assert.equal(card.embeds[0].fields[0].value, "🪸 Reef");
@@ -1351,11 +1581,40 @@ test("fishing limits active casts, allows immediate recasts, and credits each ca
   assert.match(odds.content, /1 Discord coin · \*\*1\.92%/);
   assert.match(odds.content, /Rare · Unlocks at level 6/);
   assert.match(odds.content, /Exceptional · Unlocks at level 17/);
-  assert.equal(coins, 1);
-  const next = call("next", 1002, "second");
-  finishCast();
-  assert.match((await next).content, /\+1 coin/);
   assert.equal(coins, 2);
+  const next = call("next", 1002, "second");
+  pendingCasts.shift()();
+  assert.match((await next).content, /\+1 coin/);
+  assert.equal(coins, 3);
+});
+
+test("fishing announces treasure and its coin reward with or without embeds", async () => {
+  const games = {
+    fishingSpot: () => "ocean",
+    fish: async () => ({
+      kind: "treasure",
+      name: "Abyssal Vault",
+      icon: "⚓",
+      spot: "Ocean",
+      rarity: "Treasure",
+      coins: 4000,
+    }),
+  };
+  const cast = (channel) => handleCommand(
+    { games },
+    { id: "treasure", author: { id: "angler" }, channel, reply: async (payload) => payload },
+    "fish",
+    [],
+  );
+  const plain = await cast({});
+  assert.match(plain.content, /Treasure found! Abyssal Vault.*\+4,000 coins/);
+
+  const card = await cast({
+    guild: { members: { me: {} } },
+    permissionsFor: () => ({ has: (flag) => flag === PermissionFlagsBits.EmbedLinks }),
+  });
+  assert.match(card.embeds[0].title, /Treasure found! Abyssal Vault/);
+  assert.match(card.embeds[0].description, /\+4,000 coins/);
 });
 
 test("stop and end use the game’s normal authorization, refunds and settlements", async (t) => {

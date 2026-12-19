@@ -6,20 +6,25 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | --- | --- |
 | `.help [page]` | Browses command categories with Previous and Next buttons. |
 | `.$` or `.cur` | Coin balance. |
+| `.curtrs` | Shows your last 10 transactions on the linked Atomic Puzzles wallet. |
 | `.bets` | Shows your open Atomic Puzzles bets, the amount in each bet, and the payout if correct. |
 | `.timely` | Claims 2 spendable coins every 2 hours. |
-| `.lb [page]` | Ranks Atomic Puzzles players by net worth, nine per page. |
+| `.lb [page]` | Ranks Atomic Puzzles players by net worth, ten per page. |
+| `.plb [page]` | Ranks realized site prediction P&L, ten per page. |
+| `.glb [page]` | Ranks net results from settled Discord casino games, ten per page. |
 | `.betstats [me or @member] [game]` or `.bs` | Shows settled house-game betting stats across all players by default. Use `me` or a mention for personal stats, including poker. ROI is coins returned divided by coins wagered. A 100% return breaks even. |
 | `.bank d <amount>`, `.bank w <amount>`, `.bank b` | Deposits, withdraws, or shows banked coins for unlinked members. |
 | `.give <amount> @member [note]` | Gives a server member Discord coins. |
+| `.award <amount> @member` | Adds new coins to a member’s wallet. Requires Moderate Members or Manage Server. |
 | `.raffle <amount> <time>` | Funds a raffle in the current channel. Use a time like `30s`, `5m`, or `1h`. |
 | `.join [game] [amount] [bet]` | Join the open lobby, accept a duel, or enter a raffle. Use `.join` for a listed stake, `.join 10 red` to place a group roulette bet, or `.join 10` for a mixed raffle. |
 | `.rafflecur [mixed] [amount]` | Start or join a 30-second currency raffle. Fixed entries use the same stake. Mixed entries have odds proportional to their stake. The winner takes the pot. Omit the amount to see the current pot and closing time. |
 | `.markets` | Opens the site's prediction markets. |
 | `.stop` / `.end` | Ends an active quiz, table, personal hand, or raffle. Add the game name to select it when games overlap. Only the host can end a quiz, group table, or raffle. Unstarted table wagers are refunded. Once a Hold’em hand is dealt, it plays out. |
-| `.fish` / `.fi` | Cast for free at this channel’s fishing spot. Casts take 3–5 seconds with no cooldown afterward. Fish and salvage earn XP toward level 35. Use `.fi catalog` for catches and their conditions, `.filvl` for your level and XP bar, or `.fi odds` for your per-cast odds. |
+| `.fish` / `.fi` | Cast for free at this channel’s fishing spot. Each new level pays its number in coins, up to level 35. Rare, spot-specific treasures pay 200–4,000 coins. Use `.fi catalog` for catches and unlock levels, `.filvl` for your level and XP bar, or `.fi odds` for your per-cast odds. |
 | `.fishspot` / `.fisp` | Shows the channel’s spot, fishing time, current weather, and forecast. Rename a channel to include Ocean, Lake, River, Swamp, or Reef to select its spot. Moderators with Manage Channels can also use `.fisp <spot>` or `.fisp auto`. |
 | `.fishlist [page]` / `.fili` | Your fishing log. Each page shows nine fish or salvage slots, with counts and conditions for catches you’ve discovered. |
+| `.fipreview <exact catch name>` / `.fip` | Shows the catch artwork and any coin reward. |
 | `.fishlb [page]` / `.filb` | Fishing leaderboard ranked by distinct catches, then total catches. |
 | `.flip [count]` | Flips up to 20 coins for free and shows the combined result. |
 | `.draw` | Draws one card from the server deck for free. During your own open poker hand it replaces all five cards instead. |
@@ -27,7 +32,7 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.betflip <stake> <heads\|tails>` | Calls a side. A win pays 1.96× the stake, rounded up to a whole coin. |
 | `.betdraw <stake> <red\|black\|high\|low> [second guess]` | Guesses the color, rank range, or both. Single matches pay 2.075× and combined matches pay 4.15×, rounded down to whole coins. Aces are low, sevens lose, and the Joker always pays 2×. Average return is 97.74% before rounding. |
 | `.bjg [stake]` | Opens a shared blackjack table with 20 seconds to enter via `.join` at the listed stake or `.join <stake>`. Each wager buys a seat. Use `.hit`, `.stand`, `.double`, or `.split` on that seat’s turn. |
-| `.fg <stake> <heads\|tails>` | Joins or opens a group coin flip. |
+| `.fg <stake> <heads\|tails>` or `.bfg <stake> <heads\|tails>` | Joins or opens a group coin flip. |
 | `.rg <stake> <bet>` | Joins or opens a shared roulette spin. |
 | `.bf duel [@member] <stake> <heads\|tails>` | Offers an equal-stake coin flip. The named opponent or any other player can accept an open offer with `.join`. |
 | `.r duel [@member] <stake> <red\|black\|high\|low>` | Offers a roulette duel on pockets 1–36. Low is 1–18 and high is 19–36. |
@@ -57,7 +62,7 @@ A dot-command Discord bot for Atomic Puzzles. The Discord gateway lets it run lo
 | `.account link @member <username>` | Confirms a one-to-one Atomic Puzzles link. Server owner only. |
 | `.account unlink @member` | Removes an account link. Server owner only. |
 
-Results include a PNG generated from the actual cards, coin, or wheel result. Linked members use their Atomic Puzzles balance for bot games, rewards, and site purchases. Discord rewards are handled manually. The site lists shop receipts and shared coin activity. Enter a whole-coin wager within your spendable balance. Use `all` to wager your spendable balance. All-in wagers above 1,000 coins require confirmation. Blackjack automatically stands after 30 seconds of inactivity. Poker keeps the original cards after five minutes.
+Results include a PNG generated from the actual cards, coin, or wheel result. Linked members use their Atomic Puzzles balance for bot games, rewards, and site purchases. Discord rewards are handled manually. The site lists shop receipts and shared coin activity. Enter a whole-coin wager within your spendable balance, up to 5,000 coins per player per round. Use `all` to wager your spendable balance when it fits the cap. All-in wagers above 1,000 coins require confirmation. Blackjack automatically stands after 30 seconds of inactivity. Poker keeps the original cards after five minutes.
 
 Baccarat uses an eight-deck shoe for each deal. Player pays 1:1, Banker pays 0.95:1, and Tie pays 8:1. Ties refund Player and Banker wagers. Banker payouts round down to whole coins. Before rounding, expected return is 98.76% for Player, 98.94% for Banker, and 85.64% for Tie.
 

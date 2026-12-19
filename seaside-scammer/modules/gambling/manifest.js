@@ -94,8 +94,8 @@ export default {
     },
     flipgroup: {
       summary: "Open or join a shared coin flip.",
-      usage: [".fg [amount] [heads|tails]", ".fg 10 heads"],
-      aliases: ["fg", "betflipgroup"],
+      usage: [".fg [amount] [heads|tails]", ".bfg 10 heads"],
+      aliases: ["fg", "bfg", "betflipgroup"],
     },
     betdraw: {
       summary: "Bet on a card’s color or range. Sevens lose and a Joker pays 2×.",
@@ -115,6 +115,10 @@ export default {
       usage: [".betstats [me|@member] [game]", ".betstats me roulette"],
       aliases: ["bs", "betstates"],
       dm: (args) => args[0] === "me",
+    },
+    glb: {
+      summary: "Rank players by net profit or loss from settled Discord casino games.",
+      usage: [".glb [page]", ".glb 2"],
     },
     last: {
       summary: "Show your last game result.",

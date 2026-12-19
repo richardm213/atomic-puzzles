@@ -1,4 +1,10 @@
-import { isCoinAmount, isPositiveCoinAmount, maxSharedCoins } from "../../coin-limits.js";
+import {
+  isCoinAmount,
+  isPositiveCoinAmount,
+  maxSharedCoins,
+  maxWagerCoins,
+  wagerLimitMessage,
+} from "../../coin-limits.js";
 import { randomInt } from "../../game-random.js";
 
 export const maxRaffleDuration = 7 * 24 * 60 * 60_000;
@@ -184,7 +190,7 @@ export function createRaffles(db, transaction, balance, updateBalance, channelBu
             : { error: "That raffle entry was already used." };
         }
 
-        if (stake > maxSharedCoins) return { error: "That entry would make the pot too large." };
+        if (stake > maxWagerCoins) return { error: wagerLimitMessage };
         const raffle = active.get(channel);
         if (raffleId && raffle?.id !== raffleId) return { error: "That raffle has already ended." };
         if (raffle) {

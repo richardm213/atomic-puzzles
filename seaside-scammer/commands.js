@@ -38,6 +38,7 @@ export async function handleCommand(context, message, requested, args) {
   if (!spec) return;
   if (message.channel?.type === ChannelType.DM && !allowsDmCommand(command, args)) {
     if (command === "buy") return reply(message, "Use `.buy` in a server channel.");
+    if (command === "award") return reply(message, "Use `.award` in a server channel.");
     return reply(message, "Use a server channel for betting and other coin wagers.");
   }
   return handlers[spec.module](context, message, command, args);

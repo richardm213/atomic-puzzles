@@ -20,6 +20,7 @@ import { createGamblingRuntime } from "./modules/gambling/runtime.js";
 import { createRaffleRuntime } from "./modules/raffles/runtime.js";
 import { bareMoveGuess, isTheoryStart } from "./modules/chess/quiz-commands.js";
 import { SharedWalletPendingError } from "./modules/economy/shared-wallet.js";
+import { fishingCheckPrefix, handleFishingCaptcha } from "./modules/fishing/fishing-captcha.js";
 
 const token = process.env.DISCORD_BOT_TOKEN?.trim();
 const guildIds = new Set(
@@ -111,9 +112,12 @@ client.once(Events.ClientReady, async (readyClient) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  if (!readyForCommands || !guildIds.has(interaction.guildId)) return;
+  const fishingCheck = interaction.customId?.startsWith(fishingCheckPrefix);
+  if (!readyForCommands ||
+      !(guildIds.has(interaction.guildId) || (fishingCheck && !interaction.inGuild()))) return;
   try {
-    if (interaction.customId?.startsWith("elo-wager:")) await chess.handleInteraction(interaction);
+    if (fishingCheck) await handleFishingCaptcha(games.fishingVerification, interaction);
+    else if (interaction.customId?.startsWith("elo-wager:")) await chess.handleInteraction(interaction);
     else await gambling.handleInteraction(interaction);
   } catch (error) {
     console.error("Game interaction failed:", error.message);

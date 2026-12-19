@@ -1,15 +1,17 @@
 import { readFile } from "node:fs/promises";
-import { PermissionFlagsBits } from "discord.js";
+import { ChannelType, PermissionFlagsBits } from "discord.js";
 
 import { coinEmoji } from "../../coin-emoji.js";
 import { commandAdvice } from "../help/command-advice.js";
 import {
   catchConditions,
   fishingArtFile,
+  fishingPearls,
   fishingSalvage,
   fishingSpots,
 } from "./fishing-catalog.js";
 import { fishingOdds, fishingRarities } from "./fishing.js";
+import { requestFishingCaptcha } from "./fishing-captcha.js";
 import { renderFishingLog } from "./fishing-log-art.js";
 import { fishingConditions, fishingForecast } from "./fishing-world.js";
 import { replyWithPages } from "../../paged-reply.js";
@@ -22,6 +24,7 @@ const catchColors = {
   Rare: 0x8664be,
   Exceptional: 0xc99440,
   Special: 0x49b8b7,
+  Treasure: 0xd6a947,
 };
 const outcomeColors = { salvage: 0x637d83, coin: 0xc99440, empty: 0x657289 };
 const weatherIcons = {
@@ -59,16 +62,70 @@ const xpBar = ({ xp, nextLevelXp }) => {
 };
 const castProgressLabel = ({ xpEarned, progress }) =>
   `+${formatCount(xpEarned)} XP · ${progressLabel(progress)}`;
+const coinReward = (coins) => `${coinEmoji()} **+${formatCount(coins)} coin${coins === 1 ? "" : "s"}**`;
+const castRewards = ({ coins, levelUpCoins }) => [
+  coins ? coinReward(coins) : "",
+  levelUpCoins ? `${coinReward(levelUpCoins)} for leveling up` : "",
+].filter(Boolean).join("\n");
+function catchTitle({ kind, name, icon }) {
+  if (kind === "treasure") return `${icon} Treasure found! ${name}`;
+  if (name) return name;
+  return kind === "coin" ? "Coin found" : "Nothing on the line";
+}
 const fishingChannel = (channel) => (channel?.isThread?.() ? channel.parent : channel);
 const catchCatalog = new Map([
-  ...Object.values(fishingSpots).flatMap(({ name: spot, fish, special }) => [
+  ...Object.values(fishingSpots).flatMap(({ name: spot, fish, special, treasures }) => [
     ...fish.flatMap((names, index) =>
       names.map((name) => [name, { spot, rarity: fishingRarities[index] }]),
     ),
     ...(special ? [[special, { spot, rarity: "Special" }]] : []),
+    ...treasures.map(({ name, coins }) => [name, { spot, rarity: "Treasure", coins }]),
   ]),
-  ...fishingSalvage.map(({ name }) => [name, { salvage: true }]),
+  ...fishingSalvage.map(({ name, spot, coins }) => [
+    name, { salvage: true, spot: fishingSpots[spot]?.name, coins },
+  ]),
 ]);
+const catchNameKey = (name) => name.trim().toLowerCase().replace(/\s+/g, " ").replaceAll("’", "'");
+
+async function fishingAttachment(catchItem, description) {
+  const name = fishingArtFile(catchItem);
+  try {
+    const attachment = await readFile(new URL(`../../assets/fishing/${name}`, import.meta.url));
+    return { attachment, name, description };
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  }
+}
+
+export async function showFishingPreview(message, args, reply) {
+  const query = catchNameKey(args.join(" "));
+  if (!query) return reply(message, commandAdvice("fipreview"));
+  const found = [...catchCatalog].find(([name]) => catchNameKey(name) === query);
+  if (!found) return reply(message, "No catch has that exact name.");
+
+  const [name, { spot, rarity, salvage, coins }] = found;
+  const channel = message.channel;
+  const botMember = channel?.guild?.members.me;
+  const canAttach = channel?.type === ChannelType.DM ||
+    (botMember && channel.permissionsFor(botMember)?.has(PermissionFlagsBits.AttachFiles));
+  const file = canAttach
+    ? await fishingAttachment({ name, kind: rarity === "Treasure" ? "treasure" : undefined }, name)
+    : null;
+  const details = [spot ? spotLabel(spot) : undefined, rarity ?? (salvage ? "Salvage" : undefined)]
+    .filter(Boolean).join(" · ");
+  const reward = coins ? `Reward · ${coinEmoji()} **${formatCount(coins)} coins**` : "";
+  const description = [details, reward].filter(Boolean).join("\n");
+  if (!canEmbedResult(channel)) {
+    return reply(message, [`**${name}**`, description].filter(Boolean).join("\n"), file ? [file] : []);
+  }
+  return reply(message, undefined, file ? [file] : [], [], [{
+    title: name,
+    description,
+    color: catchColors[rarity] ?? outcomeColors.salvage,
+    ...(file ? { image: { url: `attachment://${file.name}` } } : {}),
+  }]);
+}
 
 function angler(message) {
   const name = message.member?.displayName ?? message.author.globalName ?? message.author.username;
@@ -92,7 +149,7 @@ function catalogName(name) {
 }
 
 function showCatalog(message, reply, author, useEmbed) {
-  const pages = Object.values(fishingSpots).map(({ name, fish, special }) => ({
+  const pages = Object.entries(fishingSpots).map(([spot, { name, fish, special, treasures }]) => ({
     title: `${spotLabel(name)} catches`,
     fields: [
       ...fish.map((names, index) => ({
@@ -100,11 +157,21 @@ function showCatalog(message, reply, author, useEmbed) {
         value: names.map(catalogName).join(", "),
       })),
       ...(special ? [{ name: "Special", value: catalogName(special) }] : []),
+      {
+        name: "Treasure",
+        value: treasures.map(({ icon, name, coins, unlockLevel, oneIn }) =>
+          `${icon} ${name} · ${formatCount(coins)} coins · Level ${unlockLevel} · 1 in ${formatCount(oneIn)}`,
+        ).join("\n"),
+      },
+      ...fishingPearls.filter((pearl) => pearl.spot === spot).map(({ name, coins }) => ({
+        name: "Pearl",
+        value: `${name} · ${formatCount(coins)} coins`,
+      })),
     ],
   }));
   pages.push({
     title: "Salvage",
-    description: fishingSalvage.map(({ name }) => name).join(", "),
+    description: fishingSalvage.filter(({ spot }) => !spot).map(({ name }) => name).join(", "),
   });
   return replyWithPages(message, reply, {
     initialPage: 1,
@@ -189,7 +256,7 @@ function showFishingLog(games, message, reply, initialPage) {
   }
   const log = [...entries];
   const pageSize = 9;
-  const pageCount = Math.ceil(log.length / pageSize);
+  const pageCount = Math.max(1, Math.ceil(log.length / pageSize));
   if (initialPage > pageCount) return reply(message, `Choose a page from 1 to ${pageCount}.`);
   const author = angler(message);
   const useEmbed = canEmbedResult(message.channel);
@@ -205,6 +272,7 @@ function showFishingLog(games, message, reply, initialPage) {
       const start = (page - 1) * pageSize;
       const entries = log.slice(start, start + pageSize).map(([name, { spot, salvage, rarity }]) => {
         const count = catches.get(name);
+        if (!count) return { count: null };
         const conditions = catchConditions.get(name);
         return {
           name,
@@ -213,7 +281,7 @@ function showFishingLog(games, message, reply, initialPage) {
           rarity,
           conditions: [conditions?.time?.join("/"), conditions?.weather?.join("/")]
             .filter(Boolean).join(" · "),
-          count: count ? `×${countFormat.format(count)}` : undefined,
+          count: `×${countFormat.format(count)}`,
         };
       });
       const field = ({ name, count, spot, habitat, rarity, conditions }) => ({
@@ -222,13 +290,14 @@ function showFishingLog(games, message, reply, initialPage) {
           .filter(Boolean).join("\n"),
         inline: true,
       });
-      const caught = entries.filter(({ count }) => count);
-      const undiscovered = entries.length - caught.length;
-      const fields = caught.map(field);
-      const undiscoveredLabel = undiscovered ? `${undiscovered} undiscovered on this page` : "";
+      const fields = entries.map((entry) =>
+        entry.count ? field(entry) : { name: "?", value: "\u200b", inline: true },
+      );
       if (!useEmbed) {
-        const rows = fields.map(({ name, value }) => `**${name}** · ${value.replaceAll("\n", " · ")}`);
-        return ["**Fishing log**", description, "", ...rows, undiscoveredLabel].join("\n").trimEnd();
+        const rows = fields.map(({ name, value }) =>
+          name === "?" ? "?" : `**${name}** · ${value.replaceAll("\n", " · ")}`,
+        );
+        return ["**Fishing log**", description, ...rows].join("\n");
       }
       const embed = {
         author,
@@ -237,20 +306,22 @@ function showFishingLog(games, message, reply, initialPage) {
         color: coastalBlue,
         footer: { text: `Page ${page} of ${pageCount}` },
       };
-      if (useArt) {
+      if (useArt && entries.length) {
         try {
           const attachment = await renderFishingLog(entries);
           const name = "fishing-log.png";
-          const alt = [...caught.map((entry) =>
+          const discovered = entries.filter(({ count }) => count);
+          const alt = discovered.map((entry) =>
             [entry.name, entry.count, entry.habitat, entry.rarity, entry.conditions].filter(Boolean).join(" · "),
-          ), undiscoveredLabel].filter(Boolean).join("\n");
+          );
+          const unknown = entries.length - discovered.length;
+          if (unknown) alt.push(`${unknown} undiscovered slots shown as question marks`);
           embed.image = { url: `attachment://${name}` };
-          return { embeds: [embed], files: [{ attachment, name, description: alt.slice(0, 1024) }] };
+          return { embeds: [embed], files: [{ attachment, name, description: alt.join("\n").slice(0, 1024) }] };
         } catch (error) {
           console.error("Could not render the fishing log:", error.message);
         }
       }
-      if (undiscoveredLabel) embed.description += `\n${undiscoveredLabel}`;
       return { embeds: [{ ...embed, fields }], files: [] };
     },
   });
@@ -312,7 +383,7 @@ export function showFishingRecords(games, message, args, reply, command) {
 
 function showOdds(message, reply, author, useEmbed, level, spot) {
   const conditions = fishingConditions();
-  const { outcomes, rarities, special } = fishingOdds(spot, level, conditions);
+  const { outcomes, rarities, special, treasures, pearls } = fishingOdds(spot, level, conditions);
   const context = `${fishingSpots[spot].name} · ${conditions.time} · ${conditions.weather} · Level ${level}`;
   const outcomeLines = outcomes.map(({ name, chance }) => `${name} · **${percent(chance)}**`);
   const rarityLines = rarities.map(
@@ -328,6 +399,15 @@ function showOdds(message, reply, author, useEmbed, level, spot) {
       : "Unavailable in current conditions";
     rarityLines.push(`Special · ${catalogName(special.name)} · **${detail}**`);
   }
+  const treasureLines = treasures.map(({ name, icon, coins, unlockLevel, castChance }) => {
+    const detail = castChance
+      ? `**1 in ${formatCount(Math.round(1 / castChance))}** per cast`
+      : `Unlocks at level ${unlockLevel}`;
+    return `${icon} ${name} · ${formatCount(coins)} coins · ${detail}`;
+  });
+  const pearlLines = pearls.map(({ name, coins, castChance }) =>
+    `${name} · ${formatCount(coins)} coins · **about 1 in ${formatCount(Math.round(1 / castChance))}** per cast`,
+  );
   if (!useEmbed) {
     return reply(
       message,
@@ -337,6 +417,10 @@ function showOdds(message, reply, author, useEmbed, level, spot) {
         "",
         "**Fish rarity**",
         ...rarityLines,
+        "",
+        "**Treasure**",
+        ...treasureLines,
+        ...(pearlLines.length ? ["", "**Pearls**", ...pearlLines] : []),
       ].join("\n"),
     );
   }
@@ -353,6 +437,8 @@ function showOdds(message, reply, author, useEmbed, level, spot) {
         fields: [
           { name: "Outcomes per cast", value: outcomeLines.join("\n") },
           { name: "Fish rarity", value: rarityLines.join("\n") },
+          { name: "Treasure", value: treasureLines.join("\n") },
+          ...(pearlLines.length ? [{ name: "Pearls", value: pearlLines.join("\n") }] : []),
         ],
         footer: { text: context },
       },
@@ -361,7 +447,7 @@ function showOdds(message, reply, author, useEmbed, level, spot) {
 }
 
 async function catchCard(cast, message, author) {
-  const title = cast.name ?? (cast.kind === "coin" ? "Coin found" : "Nothing on the line");
+  const title = catchTitle(cast);
   const fields = conditionsFields(cast);
   if (cast.rarity) fields.push({ name: "Rarity", value: cast.rarity, inline: true });
   if (cast.xpEarned) {
@@ -378,20 +464,14 @@ async function catchCard(cast, message, author) {
     title,
     fields,
     color: catchColors[cast.rarity] ?? outcomeColors[cast.kind],
-    description: cast.kind === "coin" ? `${coinEmoji()} **+1 coin**` : undefined,
+    description: castRewards(cast) || undefined,
   };
   const channel = message.channel;
   if (channel.permissionsFor(channel.guild.members.me)?.has(PermissionFlagsBits.AttachFiles)) {
-    const name = fishingArtFile(cast);
-    const attachment = await readFile(new URL(`../../assets/fishing/${name}`, import.meta.url)).catch(
-      (error) => {
-        if (error.code !== "ENOENT") throw error;
-        return null;
-      },
-    );
-    if (attachment) {
-      files.push({ attachment, name, description: title });
-      embed.thumbnail = { url: `attachment://${name}` };
+    const file = await fishingAttachment(cast, title);
+    if (file) {
+      files.push(file);
+      embed.thumbnail = { url: `attachment://${file.name}` };
     }
   }
   return { embeds: [embed], files };
@@ -459,17 +539,23 @@ export async function showFishing(games, message, args, reply) {
 
   try {
     const cast = await games.fish(message.id, user, spot, message.createdTimestamp, onCast, message.channelId);
+    if (cast.verificationRequired) {
+      return requestFishingCaptcha(games.fishingVerification, message, reply);
+    }
     if (!useEmbed) {
       if (cast.error) return reply(message, cast.error);
       const detail = [spotLabel(cast.spot), weatherLabel(cast.weather), cast.time, cast.rarity]
         .filter(Boolean)
         .join(" · ");
-      const result =
-        cast.name ?? (cast.kind === "coin" ? `${coinEmoji()} +1 coin` : "Nothing on the line.");
+      const result = catchTitle(cast);
       const progress = cast.xpEarned
         ? `\n${cast.levelUp ? "Level up! " : ""}**${castProgressLabel(cast)}**`
         : "";
-      return reply(message, `🎣 **${detail}** · ${result}${progress}`);
+      const title = cast.kind === "treasure"
+        ? `**${result}** · ${detail}`
+        : `🎣 **${detail}** · ${result}`;
+      const headline = [title, castRewards(cast)].filter(Boolean).join(" · ");
+      return reply(message, headline + progress);
     }
 
     const payload = cast.error

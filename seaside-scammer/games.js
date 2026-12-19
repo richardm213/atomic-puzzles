@@ -1,4 +1,4 @@
-import { isCoinAmount, isPositiveCoinAmount, maxWagerCoins, payoutCoins, wagerLimitMessage } from "./coin-limits.js";
+import { isCoinAmount, isPositiveCoinAmount, maxSharedCoins, maxWagerCoins, payoutCoins, wagerLimitMessage } from "./coin-limits.js";
 import { DatabaseSync } from "node:sqlite";
 
 import {
@@ -24,6 +24,7 @@ import { createGroupGames } from "./modules/gambling/group-games.js";
 import { createEloRounds } from "./modules/chess/elo-rounds.js";
 import { createMoveRounds, moveRoundActive } from "./modules/chess/move-rounds.js";
 import { createFishing, createFishingSession } from "./modules/fishing/fishing.js";
+import { createFishingVerification } from "./modules/fishing/fishing-verification.js";
 import { createFreeDecks } from "./modules/gambling/free-deck.js";
 import { createRaffles } from "./modules/raffles/raffles.js";
 import { createSharedWallet, SharedWalletPendingError } from "./modules/economy/shared-wallet.js";
@@ -148,6 +149,13 @@ export function openGames(path, { sharedWallet } = {}) {
     CREATE TABLE IF NOT EXISTS coin_gifts (
       message_id TEXT PRIMARY KEY,
       sender_id TEXT NOT NULL,
+      recipient_id TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK (amount > 0)
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS coin_awards (
+      message_id TEXT PRIMARY KEY,
+      moderator_id TEXT NOT NULL,
       recipient_id TEXT NOT NULL,
       amount INTEGER NOT NULL CHECK (amount > 0)
     ) STRICT;
@@ -279,15 +287,19 @@ export function openGames(path, { sharedWallet } = {}) {
 
   // An action that expires a hand stores both the canonical expiry and a replay
   // receipt for that command. Only count the canonical settlement.
+  const settledReceipts = `
+    SELECT user_id AS userId, json_extract(result, '$.kind') AS kind,
+           json_extract(result, '$.stake') AS stake,
+           json_extract(result, '$.change') AS change
+    FROM game_receipts
+    WHERE json_type(result, '$.change') IN ('integer', 'real')
+      AND (json_extract(result, '$.expired') IS NOT 1 OR event_id GLOB 'expiry:*')
+  `;
   const settledBets = `
     WITH settled AS (
-      SELECT json_extract(result, '$.kind') AS kind,
-             json_extract(result, '$.stake') AS stake,
-             json_extract(result, '$.change') AS change
-      FROM game_receipts
-      WHERE (? IS NULL OR user_id = ?) AND json_type(result, '$.change') IN ('integer', 'real')
+      ${settledReceipts}
+        AND (? IS NULL OR user_id = ?)
         AND (? IS NOT NULL OR json_extract(result, '$.variant') IS NOT 'duel')
-        AND (json_extract(result, '$.expired') IS NOT 1 OR event_id GLOB 'expiry:*')
         AND (? IS NULL OR json_extract(result, '$.kind') = ?)
     )
   `;
@@ -301,6 +313,13 @@ export function openGames(path, { sharedWallet } = {}) {
     UNION ALL
     SELECT kind, ${betTotals} FROM report_bets GROUP BY kind
   `);
+  const readGamblingRankings = db.prepare(`
+    SELECT userId, sum(change) AS pnl
+    FROM (${settledReceipts}) AS receipts
+    WHERE stake > 0 AND kind IN ('slots', 'betflip', 'betdraw', 'baccarat', 'roulette', 'blackjack', 'poker')
+    GROUP BY userId
+    ORDER BY pnl DESC, userId
+  `);
   const lastTimely = db.prepare("SELECT message_id, claimed_at FROM timely_claims WHERE user_id=?");
   const saveTimely = db.prepare(`
     INSERT INTO timely_claims VALUES (?, ?, ?)
@@ -310,6 +329,10 @@ export function openGames(path, { sharedWallet } = {}) {
     "SELECT sender_id, recipient_id, amount FROM coin_gifts WHERE message_id = ?",
   );
   const insertGift = db.prepare("INSERT INTO coin_gifts VALUES (?, ?, ?, ?)");
+  const findAward = db.prepare(
+    "SELECT moderator_id, recipient_id, amount FROM coin_awards WHERE message_id = ?",
+  );
+  const insertAward = db.prepare("INSERT INTO coin_awards VALUES (?, ?, ?, ?)");
   const getHand = db.prepare("SELECT * FROM active_hands WHERE user_id = ?");
   const saveHand = db.prepare("INSERT INTO active_hands VALUES (?, ?, ?, ?)");
   const updateHand = db.prepare(
@@ -426,15 +449,20 @@ export function openGames(path, { sharedWallet } = {}) {
     return Boolean(elo && !elo.announced && (elo.expires_at > Date.now() || (elo.wager && !elo.wager.settled)))
       || moveRoundActive(moveRounds.current(channel));
   };
-  const hasOtherGame = (channel) => Boolean(
-    soloInChannel.get(channel) || raffles.current(channel) || fishing.channelBusy(channel),
+  const hasOtherGame = (channel, includeFishing = true) => Boolean(
+    soloInChannel.get(channel) || raffles.current(channel) ||
+      (includeFishing && fishing.channelBusy(channel)),
   );
-  const nonQuizActive = (channel) => groups.channelBusy(channel) || hasOtherGame(channel);
+  const nonQuizActive = (channel, includeFishing) =>
+    groups.channelBusy(channel) || hasOtherGame(channel, includeFishing);
   const activeGame = (channel) => Boolean(channel && (nonQuizActive(channel) || quizBusy(channel)));
-  const nonQuizChannelBusy = (channel) => Boolean(
-    channel && (nonQuizActive(channel) || pendingWagers.has(channel) || wallet?.pendingInChannel(channel)),
+  const nonQuizChannelBusy = (channel, includeFishing) => Boolean(
+    channel && (nonQuizActive(channel, includeFishing) || pendingWagers.has(channel) || wallet?.pendingInChannel(channel)),
   );
   const channelBusy = (channel) => Boolean(channel && (nonQuizChannelBusy(channel) || quizBusy(channel)));
+  const blocksFishing = (channel) => Boolean(
+    channel && (nonQuizChannelBusy(channel, false) || quizBusy(channel)),
+  );
   const raffles = createRaffles(db, transaction, balance, saveBalance, activeGame);
   const groups = createGroupGames(db, {
     transaction,
@@ -450,6 +478,7 @@ export function openGames(path, { sharedWallet } = {}) {
   });
   const {
     settle: settleCast,
+    checkDailyLimit: checkFishingDailyLimit,
     progress: fishingProgress,
     channelSpot: fishingSpot,
     setChannelSpot: setFishingSpot,
@@ -459,14 +488,24 @@ export function openGames(path, { sharedWallet } = {}) {
   const fishing = createFishingSession((...args) =>
     wallet ? wallet.run("fish", () => settleCast(...args), legacyGames) : settleCast(...args),
   );
+  const fishingVerification = createFishingVerification(db);
   const games = {
     balance,
     bank,
-    fish(id, user, spot, now, onCast, channel) {
-      if (channelBusy(channel)) return { error: "There’s already a game in progress in this channel." };
+    fish(id, user, spot, now = Date.now(), onCast, channel) {
+      const limit = checkFishingDailyLimit(id, user, now);
+      if (limit) return limit;
+      if (!fishingVerification.ready(user)) {
+        return {
+          error: "Use .fish again to complete the fishing check.",
+          verificationRequired: true,
+        };
+      }
+      if (blocksFishing(channel)) return { error: "There’s already a game in progress in this channel." };
       return fishing.cast(id, user, spot, now, onCast, channel);
     },
     fishingProgress,
+    fishingVerification,
     fishingSpot,
     setFishingSpot,
     fishingCollection,
@@ -549,9 +588,32 @@ export function openGames(path, { sharedWallet } = {}) {
         return { amount };
       });
     },
+    awardCoins(id, moderator, recipient, amount) {
+      if (!isPositiveCoinAmount(amount) || amount > maxSharedCoins) {
+        return { error: "Enter a valid positive whole-coin amount." };
+      }
+      return transaction(() => {
+        const receipt = findAward.get(id);
+        if (receipt) {
+          return receipt.moderator_id === moderator &&
+            receipt.recipient_id === recipient &&
+            receipt.amount === amount
+            ? { amount }
+            : { error: "That award was already recorded with different details." };
+        }
+        const next = balance(recipient) + amount;
+        if (!isCoinAmount(next) || next > maxSharedCoins) {
+          return { error: "That balance would be too large." };
+        }
+        saveBalance(recipient, next);
+        insertAward.run(id, moderator, recipient, amount);
+        return { amount };
+      });
+    },
     raffles,
     betStats: (user, game = null) => readBetStats.get(user, user, user, game, game),
     betStatsReport: (user = null) => readBetStatsReport.all(user, user, user, null, null, user),
+    gamblingRankings: () => readGamblingRankings.all(),
     creditDiscordCoins({ id, discordId, amount }) {
       if (!isPositiveCoinAmount(amount)) throw new RangeError("Invalid Discord coin deposit.");
       return transaction(() => {
@@ -809,7 +871,7 @@ export function openGames(path, { sharedWallet } = {}) {
   }
   // Queue all writes that can touch staged game records, including publish acknowledgements.
   queueMethods(
-    games, ["claimTimely", "give", "stopHand", "play", "deal", "act"],
+    games, ["claimTimely", "give", "awardCoins", "stopHand", "play", "deal", "act"],
     (method, args) => ["play", "deal", "act"].includes(method) ? `${args[2]}.${method}` : method,
     (method, args) => ["play", "deal"].includes(method) ? args[5] : undefined,
   );

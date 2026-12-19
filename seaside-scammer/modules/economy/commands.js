@@ -1,3 +1,5 @@
+import { PermissionFlagsBits } from "discord.js";
+
 import { isPositiveCoinAmount } from "../../coin-limits.js";
 import {
   accountSearchTerms,
@@ -11,7 +13,8 @@ import { commandAdvice } from "../help/command-advice.js";
 import { format, noMentions, parseCoinAmount, reply } from "../../command-utils.js";
 import { coinEmoji } from "../../coin-emoji.js";
 import { claimDailyCoins } from "./discord-coin-sync.js";
-import { showLeaderboard } from "./leaderboard.js";
+import { showCoinTransactions } from "./coin-transactions.js";
+import { showLeaderboard, showPnlLeaderboard } from "./leaderboard.js";
 import { handleShop } from "./shop-commands.js";
 import { showSiteBets } from "./site-bets.js";
 import { isBankBalanceRequest } from "./manifest.js";
@@ -201,11 +204,39 @@ async function giveCoins(games, message, [rawAmount, mention, ...note]) {
   );
 }
 
+async function awardCoins(games, message, [first, second, ...extra]) {
+  const permissions = message.member?.permissions;
+  if (
+    !message.guild ||
+    !(permissions?.has(PermissionFlagsBits.ModerateMembers) ||
+      permissions?.has(PermissionFlagsBits.ManageGuild))
+  ) {
+    return reply(message, "Only server moderators can award coins.");
+  }
+
+  const [rawAmount, mention] = first?.startsWith("<@") ? [second, first] : [first, second];
+  const recipient = /^<@!?(\d{17,20})>$/.exec(mention ?? "")?.[1];
+  const amount = parseCoinAmount(rawAmount);
+  if (extra.length || !recipient || !isPositiveCoinAmount(amount)) {
+    return reply(message, commandAdvice("award"));
+  }
+  const member =
+    message.mentions?.members?.get(recipient) ??
+    (await message.guild.members.fetch(recipient).catch(() => null));
+  if (!member || member.user.bot) return reply(message, "Choose a person in this server.");
+
+  const award = await games.awardCoins(message.id, message.author.id, recipient, amount);
+  if (award.error) return reply(message, award.error);
+  return reply(message, `Awarded ${coinEmoji()} **${format.format(award.amount)}** to <@${recipient}>.`);
+}
+
 export async function handleEconomy({ games, links, accountGuildId }, message, command, args) {
   const user = message.author.id;
   if (command === "$") return showWallet(games, links, message, args);
+  if (command === "curtrs") return showCoinTransactions(links, message, args);
   if (command === "alias") return showAliases(links, message, args, reply);
   if (command === "leaderboard") return showLeaderboard(message, args, reply);
+  if (command === "plb") return showPnlLeaderboard(games, message, args, reply, command);
   if (command === "bets") return showSiteBets(links, message, args, reply);
   if (command === "account") {
     if (message.guildId !== accountGuildId) {
@@ -248,6 +279,7 @@ export async function handleEconomy({ games, links, accountGuildId }, message, c
     );
   }
   if (command === "give") return giveCoins(games, message, args);
+  if (command === "award") return awardCoins(games, message, args);
 
   if (command === "bank") {
     if (!isBankBalanceRequest(args) && links.get(user))

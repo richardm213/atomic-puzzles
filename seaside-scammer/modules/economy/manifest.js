@@ -12,6 +12,11 @@ export default {
       aliases: ["cur"],
       dm: true,
     },
+    curtrs: {
+      summary: "See the latest transactions on your linked coin balance.",
+      usage: [".curtrs"],
+      dm: true,
+    },
     timely: {
       summary: "Claim 2 coins every two hours.",
       usage: [".timely"],
@@ -33,10 +38,19 @@ export default {
       usage: [".give <amount> @member [note]", ".give 25 @member Thanks!"],
       preserveCase: true,
     },
+    award: {
+      summary: "Award new coins to a server member. Moderators only.",
+      usage: [".award <amount> @member", ".award 25 @member"],
+    },
     leaderboard: {
       summary: "Rank players by net worth.",
       usage: [".lb [page]", ".lb 2"],
       aliases: ["lb"],
+      dm: true,
+    },
+    plb: {
+      summary: "Rank bettors by realized profit or loss on Atomic Puzzles prediction markets.",
+      usage: [".plb [page]", ".plb 2"],
       dm: true,
     },
     shop: {

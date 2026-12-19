@@ -2,6 +2,10 @@ export const fishingSpots = {
   ocean: {
     name: "Ocean",
     special: "Wolfram Fish",
+    treasures: [
+      { name: "Captain’s Chest", icon: "🧰", coins: 1500, unlockLevel: 22, oneIn: 2500 },
+      { name: "Abyssal Vault", icon: "⚓", coins: 4000, unlockLevel: 34, oneIn: 5000 },
+    ],
     fish: [
       [
         "Atlantic mackerel",
@@ -15,7 +19,7 @@ export const fishingSpots = {
         "Haddock",
         "Silver Sprat",
       ],
-      ["Skipjack tuna", "Ray", "Bluefin", "Dolphi", "Sealfish", "Bonefish", "Gilthead bream"],
+      ["Skipjack tuna", "Ray", "Bluefin", "Dolphi", "Sealfish", "Bonefish", "Gilthead bream", "Gale Herring"],
       ["Mahi-mahi", "Mini Whale", "Crowfish", "Owlfish", "Eaglefish", "Striped red mullet"],
       ["Opah", "King Crab", "Orca", "Icecrown"],
     ],
@@ -23,18 +27,25 @@ export const fishingSpots = {
   lake: {
     name: "Lake",
     special: "Noz Fish",
+    treasures: [
+      { name: "Silver Ingot", icon: "🪙", coins: 400, unlockLevel: 14, oneIn: 1250 },
+    ],
     fish: [
       ["Bass", "Tilapia", "Baby Tilapia", "Whitefish", "Bluegill", "Grass Carp"],
       ["Chubber", "Northern Pike", "Common Carp", "Koi", "Omul", "Hatbass", "Sailfin Perch"],
-      ["Ghostfish", "Snowglow", "Aquamarine"],
+      ["Ghostfish", "Snowglow", "Aquamarine", "Frost Char"],
       ["Lapis Brow", "Mirrorscale", "Meltling"],
     ],
   },
   river: {
     name: "River",
     special: "Monkeyfish",
+    treasures: [
+      { name: "River Chest", icon: "🧰", coins: 200, unlockLevel: 10, oneIn: 1000 },
+      { name: "Gilded Locket", icon: "📿", coins: 500, unlockLevel: 16, oneIn: 2000 },
+    ],
     fish: [
-      ["Bullhead", "Catfish", "Dace", "Grayling", "Salmo", "Brown Trout", "Brook Minnow"],
+      ["Bullhead", "Catfish", "Dace", "Grayling", "Salmo", "Brown Trout", "Brook Minnow", "Rain Dace"],
       ["Tunneler", "Peeker", "Digfish"],
       ["Payara", "Duskfish", "Moonveil Sturgeon"],
       ["Golden Guppy", "Nightsky"],
@@ -43,9 +54,12 @@ export const fishingSpots = {
   swamp: {
     name: "Swamp",
     special: "Thuban Fish",
+    treasures: [
+      { name: "Mossbound Coffer", icon: "🧰", coins: 700, unlockLevel: 18, oneIn: 2000 },
+    ],
     fish: [
       ["Mudfish", "Mudgill", "Crawler", "Betta"],
-      ["Slither", "Swamp Leech", "Frogill", "Nightcrawler", "Lantern Loach"],
+      ["Slither", "Swamp Leech", "Frogill", "Nightcrawler", "Lantern Loach", "Mire Gourami"],
       ["Piranha", "Croc"],
       ["Mousears", "Fenfang"],
     ],
@@ -53,10 +67,14 @@ export const fishingSpots = {
   reef: {
     name: "Reef",
     special: "Opabinia Fish",
+    treasures: [
+      { name: "Amber Idol", icon: "🗿", coins: 1000, unlockLevel: 20, oneIn: 2500 },
+      { name: "Pearl Crown", icon: "👑", coins: 2400, unlockLevel: 29, oneIn: 5000 },
+    ],
     fish: [
       ["Bicolor damselfish", "Dart", "Flora", "Meowfish", "Coraleen", "Shrimp", "Sea Urchin"],
       ["Bluehead wrasse", "Baby Ray", "Lumy", "Sunrise", "Leely", "Raintail", "Octopus"],
-      ["French angelfish", "Reef Ent", "Showerfin", "Chillgill", "Puffer", "Sunburst Lionfish"],
+      ["French angelfish", "Reef Ent", "Showerfin", "Chillgill", "Puffer", "Sunburst Lionfish", "Ember Parrotfish"],
       ["Spotted trunkfish", "Cloudfin", "Rainbowfin"],
     ],
   },
@@ -98,6 +116,11 @@ export const catchConditions = new Map([
   ["Sunburst Lionfish", { weather: ["Heatwave"] }],
   ["Cloudfin", { time: ["Day"], weather: ["Storm"] }],
   ["Rainbowfin", { time: ["Dawn", "Day"], weather: ["Rain"] }],
+  ["Gale Herring", { time: ["Dawn", "Dusk"], weather: ["Windy"] }],
+  ["Frost Char", { time: ["Dawn", "Day"], weather: ["Snow"] }],
+  ["Rain Dace", { weather: ["Rain"] }],
+  ["Mire Gourami", { time: ["Dusk", "Night"], weather: ["Fog"] }],
+  ["Ember Parrotfish", { time: ["Day"], weather: ["Heatwave"] }],
 ]);
 
 export function fishIsAvailable(name, { time, weather }) {
@@ -135,23 +158,34 @@ const ordinarySalvage = [
   "Tire",
   "Empty Clam",
   "Lucky Charm",
-  "Message in a Bottle",
   "Tangled Earbuds",
   "Cracked Buoy",
 ];
+
+const basePearlWeight = 14;
+const basePearlReward = 3_000;
+export const fishingPearls = [
+  { name: "Blue Pearl", spot: "ocean", weight: basePearlWeight },
+  { name: "Red Pearl", spot: "reef", weight: basePearlWeight },
+  { name: "Amethyst Pearl", spot: "river", weight: basePearlWeight },
+  { name: "Green Pearl", spot: "swamp", weight: 6 },
+  { name: "Crystal Pearl", spot: "lake", weight: 3 },
+].map((pearl) => ({
+  ...pearl,
+  coins: Math.round(basePearlReward * basePearlWeight / pearl.weight),
+}));
 
 export const fishingSalvage = [
   ...ordinarySalvage.map((name) => ({ name, weight: 1000 })),
   { name: "Sea Pottery Shard", weight: 150 },
   { name: "Lost Nh3 d4 Golden Chain", weight: 120 },
+  { name: "Message in a Bottle", weight: 100 },
   { name: "Diamond Necklace", weight: 80 },
-  { name: "Blue Pearl", weight: 14 },
-  { name: "Turquoise Pearl", weight: 14 },
-  { name: "Green Pearl", weight: 6 },
-  { name: "Crystal Pearl", weight: 3 },
+  ...fishingPearls,
 ];
 
 export function fishingArtFile({ kind, name }) {
+  if (kind === "treasure") return "coin.webp";
   const label = name ?? kind;
   return `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webp`;
 }

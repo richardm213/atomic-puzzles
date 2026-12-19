@@ -26,6 +26,7 @@ import { holdemReceiptText, pokerCommand } from "./poker-discord.js";
 import { resultPayload } from "./result-image.js";
 import { betStatsCommand, showRouletteHistory } from "./stats.js";
 import { coinDuelGames, oppositeDuelBet } from "./coin-duels.js";
+import { showPnlLeaderboard } from "../economy/leaderboard.js";
 
 const coinSides = new Map([
   ["heads", "heads"],
@@ -322,6 +323,7 @@ export async function handleGambling({ games, onGroupChange }, message, command,
     }
   }
   if (command === "betstats") return betStatsCommand(games, message, args);
+  if (command === "glb") return showPnlLeaderboard(games, message, args, reply, command);
   if (command === "pokerduel") {
     return pokerCommand(games, message, ["duel", ...args], onGroupChange, reply);
   }

@@ -5,9 +5,13 @@ export default {
   commands: {
     fish: {
       summary:
-        "Cast for fish and salvage. Options include `.fi level`, `.fi catalog`, and `.fi odds`.",
+        "Catch fish, salvage, and rare treasure. Each new fishing level pays its level in coins.",
       usage: [".fish [spot|level|odds|catalog]", ".fi spot"],
       aliases: ["fi"],
+      details: [
+        "You can cast up to 1,000 times per day. The limit resets at midnight UTC.",
+        "After 30 minutes, your next cast requires a short verification check.",
+      ],
       dm: true,
     },
     fishspot: {
@@ -27,6 +31,12 @@ export default {
       summary: "Browse your illustrated fishing log.",
       usage: [".fishlist [page]", ".fili"],
       aliases: ["fili"],
+      dm: true,
+    },
+    fipreview: {
+      summary: "Preview a catch and its coin reward using its full name.",
+      usage: [".fipreview <exact catch name>"],
+      aliases: ["fip"],
       dm: true,
     },
     fishlb: {

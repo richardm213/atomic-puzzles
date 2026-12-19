@@ -42,6 +42,8 @@ export function describeDiscordCoinTransaction({
       return "Discord fishing reward";
     case "award":
       return "Discord Guess the Elo reward";
+    case "awardCoins":
+      return "Discord moderator award";
     case "give":
       return amount > 0 ? "Received a Discord coin gift" : "Sent a Discord coin gift";
     case "seizeCoins":
