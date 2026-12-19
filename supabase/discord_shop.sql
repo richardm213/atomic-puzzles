@@ -96,7 +96,7 @@ begin
         end if;
         purchase := public.purchase_shop_theme(p_username, p_item);
       elsif p_item in ('discord_nitro_month', 'discord_nitro_year', 'discord_nitro_full_month',
-                       'discord_nitro_full_year', 'flowers_500', 'lichess_patron_month') then
+                       'discord_nitro_full_year', 'lichess_patron_month') then
         purchase := public.redeem_shop_item(p_username, p_item);
       else
         return jsonb_build_object('status', 'unavailable');

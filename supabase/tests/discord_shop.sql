@@ -49,10 +49,13 @@ begin
   if public.buy_discord_shop_item(order_id || '3', discord, buyer, 'discord_nitro_full_month', 1200)
     is distinct from result then raise exception 'Discord purchase retry was not idempotent'; end if;
 
-  if public.buy_discord_shop_item(order_id || '4', discord, buyer, 'flowers_500', 499)->>'status'
+  if public.buy_discord_shop_item(order_id || '4', discord, buyer, 'discord_nitro_full_month', 1199)->>'status'
     is distinct from 'quote_changed'
-    or exists (select 1 from public.shop_redemptions where username = buyer and item_key = 'flowers_500')
+    or (select count(*) from public.shop_redemptions where username = buyer and item_key = 'discord_nitro_full_month') <> 1
     then raise exception 'Stale quote created a redemption'; end if;
+
+  if public.buy_discord_shop_item(order_id || '9', discord, buyer, 'flowers_500', 500)->>'status'
+    is distinct from 'unavailable' then raise exception 'Retired item was available'; end if;
 
   if public.buy_discord_shop_item(order_id || '5', discord, buyer, 'lichess_patron_month', 600)->>'status'
     is distinct from 'pending' then raise exception 'Patron request failed'; end if;

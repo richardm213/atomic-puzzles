@@ -672,10 +672,7 @@ describe("coins function", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["discord_nitro_full_year", "12,000"],
-    ["flowers_500", "500"],
-  ])("redeems %s via the shared wallet", async (itemKey, price) => {
+  it("redeems Discord Nitro via the shared wallet", async () => {
     mocks.resolveCanonicalArchiveUsername.mockRejectedValue(new Error("Archive unavailable"));
     const rpc = vi.fn(async () => ({ data: null, error: { message: "Not enough coins" } }));
     mocks.createClient.mockReturnValue({ rpc });
@@ -683,26 +680,26 @@ describe("coins function", () => {
     const response = await handler({
       httpMethod: "POST",
       headers: requestHeaders("Discord_Buyer"),
-      body: JSON.stringify({ action: "redeem", itemKey }),
+      body: JSON.stringify({ action: "redeem", itemKey: "discord_nitro_full_year" }),
     });
 
     expect(rpc).toHaveBeenCalledWith("redeem_shop_item", {
       p_username: "discord_buyer",
-      p_item_key: itemKey,
+      p_item_key: "discord_nitro_full_year",
     });
     expect(response.statusCode).toBe(409);
     expect(JSON.parse(response.body)).toMatchObject({
-      error: `You need ${price} coins to buy this item.`,
+      error: "You need 12,000 coins to buy this item.",
     });
   });
 
-  it("rejects username changes as a shop redemption", async () => {
+  it.each(["username_change", "flowers_500"])("rejects %s as a shop redemption", async (itemKey) => {
     const response = await handler({
       httpMethod: "POST",
       headers: requestHeaders("Current_Name"),
       body: JSON.stringify({
         action: "redeem",
-        itemKey: "username_change",
+        itemKey,
         requestedUsername: "New_Name",
       }),
     });

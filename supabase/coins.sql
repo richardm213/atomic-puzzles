@@ -281,10 +281,9 @@ declare
     when p_item_key = 'discord_nitro_full_year' then 12000
     when p_item_key = 'lichess_patron_month' then 600
     when p_item_key = 'next_prize_tournament_format' then 1500
-    else 500
   end;
 begin
-  if p_item_key not in ('discord_nitro_month', 'discord_nitro_year', 'discord_nitro_full_month', 'discord_nitro_full_year', 'flowers_500', 'lichess_patron_month', 'next_prize_tournament_format') then
+  if p_item_key is null or p_item_key not in ('discord_nitro_month', 'discord_nitro_year', 'discord_nitro_full_month', 'discord_nitro_full_year', 'lichess_patron_month', 'next_prize_tournament_format') then
     raise exception 'Unknown shop item';
   end if;
   insert into public.shop_redemptions (username, item_key, cost)

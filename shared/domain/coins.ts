@@ -100,7 +100,6 @@ export const SHOP_CATALOG: readonly ShopCatalogItem[] = [
   { key: "discord_nitro_year", name: "1 year Discord Nitro Basic", category: "discord" },
   { key: "discord_nitro_full_month", name: "1 month Discord Nitro", category: "discord" },
   { key: "discord_nitro_full_year", name: "1 year Discord Nitro", category: "discord" },
-  { key: "flowers_500", name: "500 Flowers", category: "discord" },
   { key: "lichess_patron_month", name: "1 month Lichess Patron", category: "lichess" },
 ];
 
@@ -108,7 +107,6 @@ export const REDEEMABLE_SHOP_ITEM_KEYS = [
   ...SHOP_THEME_KEYS,
   ...(SHOP_TEXTURES_FOR_SALE ? SHOP_TEXTURE_KEYS : []),
   ...MONTHLY_SHOP_ITEM_KEYS,
-  "flowers_500",
   "next_prize_tournament_format",
 ] as const satisfies readonly ShopItemKey[];
 

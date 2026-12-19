@@ -51,11 +51,9 @@ type ShopCategory = "all" | "discord" | "lichess" | "themes" | "openings";
 
 type ShopItemIcon =
   | { kind: "fontawesome"; icon: IconDefinition }
-  | { kind: "lichess" }
-  | { kind: "emoji"; value: string };
+  | { kind: "lichess" };
 
 const catalogIcon = (item: (typeof SHOP_CATALOG)[number]): ShopItemIcon => {
-  if (item.key === "flowers_500") return { kind: "emoji", value: "🌸" };
   if (item.category === "lichess") return { kind: "lichess" };
   return { kind: "fontawesome", icon: item.category === "themes" ? faPalette : faDiscord };
 };
@@ -103,7 +101,6 @@ const shopCategories: { key: ShopCategory; label: string; icon: ShopItemIcon }[]
 
 const ShopItemIcon = ({ icon }: { icon: ShopItemIcon }) => {
   if (icon.kind === "lichess") return <span className="lichessBrandIcon" />;
-  if (icon.kind === "emoji") return <span className="shopItemEmoji">{icon.value}</span>;
   return <FontAwesomeIcon icon={icon.icon} />;
 };
 
