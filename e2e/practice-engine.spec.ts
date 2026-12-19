@@ -28,6 +28,160 @@ test("practice autocompletes a database opponent without requiring the full user
   await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
 });
 
+test("practice equips saved opponent lists and only randomizes color at the standard start", async ({
+  page,
+}) => {
+  let randomRequests = 0;
+  await page.route("**/api/opening-players", (route) =>
+    route.fulfill({ json: { players: ["wolfram_ep", "rechesster"] } }),
+  );
+  await page.route("**/api/opening-explorer?**", (route) => {
+    if (new URL(route.request().url()).searchParams.has("randomPlayer")) {
+      randomRequests++;
+      return route.fulfill({ json: { username: "random-player" } });
+    }
+    return route.fulfill({ json: { moves: [], recentGames: [] } });
+  });
+  await page.goto("/practice");
+  const settings = () => page.getByRole("button", { name: "Practice settings", exact: true });
+  const random = page.getByRole("button", { name: "Practice a random opponent" });
+  const getSaved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("atomic-puzzles.practice.settings")!));
+  await settings().click();
+  await page.getByRole("button", { name: "New opponent list" }).click();
+  const editor = page.getByRole("dialog", { name: "New opponent list" });
+  await editor.getByRole("textbox", { name: "List name" }).fill("Opening opponents");
+  const search = editor.getByRole("combobox", { name: "Search by username" });
+  for (const username of ["wolfram_ep", "rechesster"]) {
+    await search.fill(username);
+    await editor.getByRole("option", { name: username }).click();
+  }
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  await editor.getByRole("button", { name: "Save list" }).click();
+  await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
+  await expect.poll(async () => (await getSaved()).side).toBe("white");
+  await expect(page.getByRole("combobox", { name: "Opponent list" })).toHaveValue(
+    (await getSaved()).activeOpponentListId,
+  );
+  await page.evaluate(() => {
+    Math.random = () => 0.9;
+  });
+  await random.click();
+  await expect(page).toHaveURL(/\/practice\/rechesster$/);
+  await expect.poll(async () => (await getSaved()).side).toBe("black");
+  expect(randomRequests).toBe(0);
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  await page.getByRole("button", { name: "Start over", exact: true }).click();
+  await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
+  await expect.poll(async () => (await getSaved()).side).toBe("white");
+  await page.evaluate(() => {
+    Math.random = () => 0.9;
+  });
+  await random.click();
+  await expect(page).toHaveURL(/\/practice\/rechesster$/);
+  await expect.poll(async () => (await getSaved()).side).toBe("black");
+
+  // A post-opening FEN is the current board's root and must keep its orientation.
+  const customFen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+  const fen = page.getByRole("textbox", { name: "FEN", exact: true });
+  await fen.fill(customFen);
+  await fen.press("Enter");
+  await expect(fen).toHaveValue(customFen);
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  await random.click();
+  await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
+  await expect.poll(async () => (await getSaved()).side).toBe("black");
+  await expect(fen).toHaveValue(customFen);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await settings().click();
+  const list = page.getByRole("combobox", { name: "Opponent list" });
+  await expect(list).toHaveValue((await getSaved()).activeOpponentListId);
+  await page.getByRole("button", { name: "Edit opponent list" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit opponent list" });
+  await expect(edit.getByRole("textbox", { name: "List name" })).toHaveValue("Opening opponents");
+  await edit.getByRole("button", { name: "Remove wolfram_ep", exact: true }).click();
+  await edit.getByRole("button", { name: "Save list" }).click();
+  await expect(page).toHaveURL(/\/practice\/rechesster$/);
+  await expect.poll(async () => (await getSaved()).side).toBe("black");
+  await list.selectOption("");
+  await random.click();
+  await expect(page).toHaveURL(/\/practice\/random-player$/);
+  expect(randomRequests).toBe(1);
+  await expect.poll(async () => (await getSaved()).side).toBe("black");
+
+  await page.getByRole("button", { name: "Start over", exact: true }).click();
+  await expect(fen).toHaveValue(customFen);
+
+  const standardFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  await fen.fill(standardFen);
+  await fen.press("Enter");
+  await expect(fen).toHaveValue(standardFen);
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  await random.click();
+  await expect.poll(async () => (await getSaved()).side).toBe("white");
+  expect(randomRequests).toBe(2);
+
+  await page.getByRole("button", { name: "New opponent list" }).click();
+  const second = page.getByRole("dialog", { name: "New opponent list" });
+  await second.getByRole("textbox", { name: "List name" }).fill("Other opponents");
+  await second.getByRole("combobox", { name: "Search by username" }).fill("wolfram_ep");
+  await second.getByRole("option", { name: "wolfram_ep" }).click();
+  await second.getByRole("button", { name: "Save list" }).click();
+  await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
+  await list.selectOption({ label: "Opening opponents (1)" });
+  await expect(page).toHaveURL(/\/practice\/rechesster$/);
+  await page.getByRole("button", { name: "Edit opponent list" }).click();
+  await page
+    .getByRole("dialog", { name: "Edit opponent list" })
+    .getByRole("button", { name: "Delete list" })
+    .click();
+  await expect(list).toHaveValue("");
+  await expect(list.getByRole("option", { name: "Opening opponents (1)" })).toHaveCount(0);
+  await list.selectOption({ label: "Other opponents (1)" });
+  await expect(page).toHaveURL(/\/practice\/wolfram_ep$/);
+});
+
+test("a pending random opponent request cannot override a newer opponent selection", async ({
+  page,
+}) => {
+  let releaseRandom: (() => void) | undefined;
+  let requestFinished = false;
+  await page.route("**/api/opening-explorer?**", async (route) => {
+    if (new URL(route.request().url()).searchParams.has("randomPlayer")) {
+      await new Promise<void>((resolve) => {
+        releaseRandom = resolve;
+      });
+      await route.fulfill({ json: { username: "late-player" } }).catch(() => undefined);
+      requestFinished = true;
+      return;
+    }
+    await route.fulfill({ json: { moves: [], recentGames: [] } });
+  });
+  await page.goto("/practice/rechesster");
+  await page.getByRole("button", { name: "Practice a random opponent" }).click();
+  await expect.poll(() => Boolean(releaseRandom)).toBe(true);
+  await page.getByRole("tab", { name: "General", exact: true }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  releaseRandom?.();
+  await expect.poll(() => requestFinished).toBe(true);
+  await expect(page.getByRole("button", { name: "Practice a random opponent" })).toBeEnabled();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect(page.getByRole("tab", { name: "General", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
 test("practice hands off below the game threshold and honors engine speed", async ({ page }) => {
   await page.route("**/api/opening-explorer?**", (route) =>
     route.fulfill({

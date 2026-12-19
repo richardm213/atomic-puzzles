@@ -14,3 +14,7 @@ export const practicePath = (usernames: string[]): string => {
     ? `/practice/${normalizedUsernames.map(encodeURIComponent).join(",")}`
     : "/practice";
 };
+
+export const samePracticeUsernames = (left: string[], right: string[]): boolean =>
+  left.length === right.length &&
+  left.every((username, index) => username.toLowerCase() === right[index]?.toLowerCase());

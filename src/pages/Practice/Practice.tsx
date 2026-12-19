@@ -65,7 +65,7 @@ import { useWorkspaceShortcuts } from "../../hooks/useWorkspaceShortcuts";
 import { buildBoardLoadNavigation, loadPuzzleDraftPgn } from "../../lib/analysis/boardLoading";
 import { boardVariationNavigation, getBoardMoveState } from "../../lib/analysis/boardState";
 import { readAnalysisHandoff } from "../../lib/analysis/handoff";
-import { openingBoardDocument,openOpeningInNewTab } from "../../lib/analysis/openingBoard";
+import { openingBoardDocument, openOpeningInNewTab } from "../../lib/analysis/openingBoard";
 import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import { excludePracticeMoves, practiceUnplayedMoves } from "../../lib/practice/continuations";
 import { choosePracticeEngineMove } from "../../lib/practice/engineSelection";
@@ -95,7 +95,19 @@ import { getBrowserStorageJson, setBrowserStorageJson } from "../../utils/browse
 import { getErrorMessage } from "../../utils/errors";
 import { formatGameCount } from "../../utils/formatters";
 import { lichessAtomicAnalysisUrl } from "../../utils/lichess";
-import { practicePath, practiceRouteParam, practiceUsernamesFromRoute } from "./practiceRoutes";
+import {
+  listContainsPlayer,
+  type PracticeOpponentList,
+  randomListPlayer,
+  randomPracticeSide,
+} from "./opponentLists";
+import { PracticeOpponentListEditor, PracticeOpponentLists } from "./PracticeOpponentLists";
+import {
+  practicePath,
+  practiceRouteParam,
+  practiceUsernamesFromRoute,
+  samePracticeUsernames,
+} from "./practiceRoutes";
 import { usePracticeClocks } from "./usePracticeClocks";
 import {
   MAX_PRACTICE_PLAYERS,
@@ -165,12 +177,17 @@ export const PracticePage = () => {
     opponentSource,
     opponentUsernames,
     allowMultiplePlayers,
+    opponentLists,
+    activeOpponentListId,
     playerContinuation,
     showPerformance,
     clockMinutes,
     clockIncrementSeconds,
     clockEnabled,
   } = settings;
+  const activeOpponentList = opponentLists.find((list) => list.id === activeOpponentListId);
+  const [listEditor, setListEditor] = useState<PracticeOpponentList | null | undefined>();
+  const closeListEditor = useCallback(() => setListEditor(undefined), []);
   const routeInitializedRef = useRef(false);
   const previousRouteOpponentsRef = useRef(routeOpponents);
   const navigateToPracticeOpponents = useCallback(
@@ -261,6 +278,12 @@ export const PracticePage = () => {
   });
   const [hoveredMoveUci, setHoveredMoveUci] = useState<string | null>(null);
   const [randomPlayerLoading, setRandomPlayerLoading] = useState(false);
+  const randomPlayerRequest = useRef<AbortController | null>(null);
+  // A response from the archive must not overwrite a newer opponent selection.
+  useEffect(
+    () => () => randomPlayerRequest.current?.abort(),
+    [opponentSource, opponentUsernames, allowMultiplePlayers, activeOpponentListId],
+  );
   const [randomPlayerError, setRandomPlayerError] = useState("");
   const [dismissedError, setDismissedError] = useState("");
   const [gamePaused, setGamePaused] = useState(true);
@@ -278,6 +301,10 @@ export const PracticePage = () => {
     moveList,
     terminalOutcome,
   } = useMemo(() => getBoardMoveState(boardState, practiceRootFen), [boardState, practiceRootFen]);
+  const randomSelectionPosition = useRef({ fen: currentFen, side });
+  useEffect(() => {
+    randomSelectionPosition.current = { fen: currentFen, side };
+  }, [currentFen, side]);
   const handoffActive = handoffApplies(engineHandoff, currentMoves);
   const currentMoveKey = currentMoves.join(" ");
   useEffect(() => {
@@ -485,8 +512,9 @@ export const PracticePage = () => {
       : opponentUsernames.length === 1
         ? opponentUsernames[0]
         : `${opponentUsernames[0]} +${opponentUsernames.length - 1}`;
-  const selectedPlayerTabDetail =
-    opponentUsernames.length > 1
+  const selectedPlayerTabDetail = activeOpponentList
+    ? `${activeOpponentList.name} · as ${opponentSide}`
+    : opponentUsernames.length > 1
       ? `${opponentUsernames.length} players · as ${opponentSide}`
       : `as ${opponentSide}`;
   const practiceMoveText = serializeSanLinesToPgn(practiceRootFen, analysisLines);
@@ -874,43 +902,46 @@ export const PracticePage = () => {
   }, [resetOpponentMoveChoices, resetPracticeClock]);
 
   useEffect(() => {
-    if (!routeInitializedRef.current) {
-      routeInitializedRef.current = true;
-      previousRouteOpponentsRef.current = routeOpponents;
+    const firstRender = !routeInitializedRef.current;
+    if (!firstRender && previousRouteOpponentsRef.current === routeOpponents) return;
+    routeInitializedRef.current = true;
+    previousRouteOpponentsRef.current = routeOpponents;
 
-      if (routeOpponentUsernames.length > 0) {
-        if (
-          opponentSource !== "player" ||
-          JSON.stringify(opponentUsernames.map((n) => n.toLowerCase())) !==
-            JSON.stringify(routeOpponentUsernames.map((n) => n.toLowerCase()))
-        )
-          setEngineHandoff(null);
-        setSettings((current) => ({
-          ...current,
-          opponentSource: "player",
-          opponentUsernames: routeOpponentUsernames,
-          allowMultiplePlayers: routeOpponentUsernames.length > 1,
-        }));
-      } else if (opponentSource === "player" && opponentUsernames.length > 0) {
+    if (routeOpponentUsernames.length === 0) {
+      if (firstRender && opponentSource === "player" && opponentUsernames.length > 0) {
         navigateToPracticeOpponents(opponentUsernames, true);
+      } else if (!firstRender && opponentSource !== "general") {
+        updateSettings({ opponentSource: "general", activeOpponentListId: null });
+        pauseForOpponentChange();
       }
       return;
     }
 
-    if (previousRouteOpponentsRef.current === routeOpponents) return;
-    previousRouteOpponentsRef.current = routeOpponents;
+    // Opponent actions already update settings, reset clocks and select the URL.
+    // Only apply route changes coming from outside those actions.
+    if (
+      opponentSource === "player" &&
+      samePracticeUsernames(opponentUsernames, routeOpponentUsernames)
+    ) {
+      return;
+    }
 
-    if (routeOpponentUsernames.length > 0) {
-      setSettings((current) => ({
+    setSettings((current) => {
+      const list = current.opponentLists.find((entry) => entry.id === current.activeOpponentListId);
+      const keepList =
+        list &&
+        routeOpponentUsernames.length === 1 &&
+        listContainsPlayer(list, routeOpponentUsernames[0]);
+      return {
         ...current,
         opponentSource: "player",
         opponentUsernames: routeOpponentUsernames,
         allowMultiplePlayers: routeOpponentUsernames.length > 1,
-      }));
-    } else {
-      updateSettings({ opponentSource: "general" });
-    }
-    pauseForOpponentChange();
+        activeOpponentListId: keepList ? current.activeOpponentListId : null,
+      };
+    });
+    if (firstRender) setEngineHandoff(null);
+    else pauseForOpponentChange();
   }, [
     navigateToPracticeOpponents,
     opponentSource,
@@ -921,6 +952,52 @@ export const PracticePage = () => {
     setSettings,
     updateSettings,
   ]);
+
+  const equipOpponentList = (
+    list: PracticeOpponentList,
+    fen = currentFen,
+    savedLists = opponentLists,
+  ): void => {
+    const username = randomListPlayer(list);
+    const nextSide = randomPracticeSide(fen, side);
+    updateSettings({
+      opponentLists: savedLists,
+      activeOpponentListId: list.id,
+      opponentSource: "player",
+      opponentUsernames: [username],
+      allowMultiplePlayers: false,
+      side: nextSide,
+    });
+    navigateToPracticeOpponents([username]);
+    pauseForOpponentChange();
+    setRandomPlayerError("");
+  };
+
+  const selectOpponentList = (id: string): void => {
+    const list = opponentLists.find((entry) => entry.id === id);
+    if (list) equipOpponentList(list);
+    else updateSettings({ activeOpponentListId: null });
+  };
+
+  const saveOpponentList = (list: PracticeOpponentList): void => {
+    const nextLists = opponentLists.some((entry) => entry.id === list.id)
+      ? opponentLists.map((entry) => (entry.id === list.id ? list : entry))
+      : [...opponentLists, list];
+    if (activeOpponentListId === list.id && listContainsPlayer(list, opponentUsernames[0])) {
+      updateSettings({ opponentLists: nextLists });
+    } else {
+      equipOpponentList(list, currentFen, nextLists);
+    }
+    closeListEditor();
+  };
+
+  const deleteOpponentList = (id: string): void => {
+    updateSettings({
+      opponentLists: opponentLists.filter((list) => list.id !== id),
+      activeOpponentListId: activeOpponentListId === id ? null : activeOpponentListId,
+    });
+    closeListEditor();
+  };
 
   const boardDocument = useBoardDocument({
     fen: currentFen,
@@ -952,9 +1029,8 @@ export const PracticePage = () => {
   });
 
   const restartPracticeGame = (): void => {
-    resetOpponentMoveChoices();
-    setHoveredMoveUci(null);
-    resetPracticeClock();
+    if (activeOpponentList) equipOpponentList(activeOpponentList, practiceRootFen);
+    else pauseForOpponentChange();
     setSessionStarted(false);
     boardDocument.resetDrafts(practiceRootFen, buildPracticePgn(practiceRootFen));
     queueNavigation(buildBoardLoadNavigation({ fen: practiceRootFen }));
@@ -1017,7 +1093,7 @@ export const PracticePage = () => {
   };
 
   const commitUsername = useCallback(
-    (nextUsername: string): void => {
+    (nextUsername: string, randomizedSide?: PracticeSide): void => {
       const trimmedUsername = nextUsername.trim();
       if (!trimmedUsername) return;
 
@@ -1029,6 +1105,8 @@ export const PracticePage = () => {
         ...current,
         opponentUsernames: nextUsernames,
         opponentSource: "player",
+        activeOpponentListId: null,
+        ...(randomizedSide ? { side: randomizedSide } : {}),
       }));
       navigateToPracticeOpponents(nextUsernames);
       pauseForOpponentChange();
@@ -1049,24 +1127,34 @@ export const PracticePage = () => {
     ],
   );
 
-  const selectRandomPlayer = useCallback(async (): Promise<void> => {
-    if (randomPlayerLoading || !canChoosePracticePlayer) return;
+  const selectRandomPlayer = async (): Promise<void> => {
+    if (randomPlayerRequest.current || !canChoosePracticePlayer || navigation) return;
+    if (activeOpponentList) {
+      equipOpponentList(activeOpponentList);
+      return;
+    }
 
+    const request = new AbortController();
+    randomPlayerRequest.current = request;
     setRandomPlayerLoading(true);
     setRandomPlayerError("");
 
     try {
-      const data = await fetchRandomPracticePlayer();
-      commitUsername(data.username);
+      const data = await fetchRandomPracticePlayer(request.signal);
+      if (request.signal.aborted) return;
+      const { fen, side } = randomSelectionPosition.current;
+      commitUsername(data.username, randomPracticeSide(fen, side));
     } catch (randomError) {
-      setRandomPlayerError(getErrorMessage(randomError, "Could not select a random player"));
+      if (!request.signal.aborted)
+        setRandomPlayerError(getErrorMessage(randomError, "Could not select a random player"));
     } finally {
+      randomPlayerRequest.current = null;
       setRandomPlayerLoading(false);
     }
-  }, [canChoosePracticePlayer, commitUsername, randomPlayerLoading]);
+  };
 
   const clearSelectedPlayers = (): void => {
-    updateSettings({ opponentUsernames: [], opponentSource: "player" });
+    updateSettings({ opponentUsernames: [], opponentSource: "player", activeOpponentListId: null });
     navigateToPracticeOpponents([]);
     resetOpponentMoveChoices();
   };
@@ -1076,43 +1164,34 @@ export const PracticePage = () => {
       const nextUsernames = opponentUsernames.filter(
         (username) => username.toLowerCase() !== usernameToRemove.toLowerCase(),
       );
-      setSettings((current) => ({
-        ...current,
-        opponentUsernames: nextUsernames,
-      }));
+      updateSettings({ opponentUsernames: nextUsernames });
       navigateToPracticeOpponents(nextUsernames);
-      resetOpponentMoveChoices();
+      pauseForOpponentChange();
     },
-    [navigateToPracticeOpponents, opponentUsernames, resetOpponentMoveChoices, setSettings],
+    [navigateToPracticeOpponents, opponentUsernames, pauseForOpponentChange, updateSettings],
   );
 
   const updateAllowMultiplePlayers = (allowMultiple: boolean): void => {
-    updateSettings({ allowMultiplePlayers: allowMultiple });
-    resetOpponentMoveChoices();
-
-    if (!allowMultiple) {
-      navigateToPracticeOpponents(opponentUsernames.slice(0, 1));
-      setSettings((current) => ({
-        ...current,
-        opponentUsernames: current.opponentUsernames.slice(0, 1),
-      }));
-    }
+    const nextUsernames = allowMultiple ? opponentUsernames : opponentUsernames.slice(0, 1);
+    updateSettings({ allowMultiplePlayers: allowMultiple, opponentUsernames: nextUsernames });
+    if (!allowMultiple && opponentSource === "player") navigateToPracticeOpponents(nextUsernames);
+    pauseForOpponentChange();
   };
 
   const showGeneralOpponent = (): void => {
-    updateSettings({ opponentSource: "general" });
+    if (opponentSource === "general") return;
+    updateSettings({ opponentSource: "general", activeOpponentListId: null });
     navigateToPracticeOpponents([]);
-    resetOpponentMoveChoices();
+    pauseForOpponentChange();
   };
 
   const showPlayerOpponent = (): void => {
-    updateSettings({ opponentSource: "player" });
-    navigateToPracticeOpponents(opponentUsernames);
-    resetOpponentMoveChoices();
-
-    if (opponentUsernames.length === 0) {
-      openUsernamePicker();
+    if (opponentSource !== "player") {
+      updateSettings({ opponentSource: "player" });
+      navigateToPracticeOpponents(opponentUsernames);
+      pauseForOpponentChange();
     }
+    if (opponentUsernames.length === 0) openUsernamePicker();
   };
 
   const requestAlternateAutoMove = useCallback((): void => {
@@ -1129,7 +1208,7 @@ export const PracticePage = () => {
   }, [canStepBack, clearAutoMoveState, currentTurn, opponentSide, queueNavigation, navigation]);
 
   useWorkspaceShortcuts({
-    blocked: usernamePickerOpen || settingsOpen || puzzleSaving,
+    blocked: usernamePickerOpen || listEditor !== undefined || settingsOpen || puzzleSaving,
     engineEnabled: atomicDbEngineSettings.enabled,
     moves: practiceMoves,
     status,
@@ -1142,54 +1221,63 @@ export const PracticePage = () => {
 
   const practiceSettingsContent = (
     <div className="analysisFilterPanel practiceSettingsPanel" id="practice-settings-panel">
+      <PracticeOpponentLists
+        lists={opponentLists}
+        activeList={activeOpponentList}
+        disabled={randomPlayerLoading || Boolean(puzzleDraft || navigation)}
+        onSelect={selectOpponentList}
+        onEdit={setListEditor}
+      />
       {opponentSource === "player" ? (
         <>
-          <div className="analysisPlayerSettings practicePlayerSettings">
-            <span>{allowMultiplePlayers ? "Players" : "Player"}</span>
-            <div
-              className={`practicePlayerChooserRow ${allowMultiplePlayers ? "multiple" : "single"}`}
-            >
-              <button
-                type="button"
-                className="analysisPlayerNameButton"
-                onClick={openUsernamePicker}
-                disabled={!canChoosePracticePlayer}
+          {!activeOpponentList ? (
+            <div className="analysisPlayerSettings practicePlayerSettings">
+              <span>{allowMultiplePlayers ? "Players" : "Player"}</span>
+              <div
+                className={`practicePlayerChooserRow ${allowMultiplePlayers ? "multiple" : "single"}`}
               >
-                {canChoosePracticePlayer
-                  ? allowMultiplePlayers
-                    ? "Add player"
-                    : opponentUsernames[0] || "Choose player"
-                  : "Player limit reached"}
-              </button>
-              {allowMultiplePlayers && opponentUsernames.length ? (
                 <button
                   type="button"
-                  className="analysisOpponentClearButton"
-                  aria-label={allowMultiplePlayers ? "Clear players" : "Clear player"}
-                  title={allowMultiplePlayers ? "Clear players" : "Clear player"}
-                  onClick={clearSelectedPlayers}
+                  className="analysisPlayerNameButton"
+                  onClick={openUsernamePicker}
+                  disabled={!canChoosePracticePlayer}
                 >
-                  <FontAwesomeIcon icon={faXmark} />
+                  {canChoosePracticePlayer
+                    ? allowMultiplePlayers
+                      ? "Add player"
+                      : opponentUsernames[0] || "Choose player"
+                    : "Player limit reached"}
                 </button>
+                {allowMultiplePlayers && opponentUsernames.length ? (
+                  <button
+                    type="button"
+                    className="analysisOpponentClearButton"
+                    aria-label={allowMultiplePlayers ? "Clear players" : "Clear player"}
+                    title={allowMultiplePlayers ? "Clear players" : "Clear player"}
+                    onClick={clearSelectedPlayers}
+                  >
+                    <FontAwesomeIcon icon={faXmark} />
+                  </button>
+                ) : null}
+              </div>
+              {allowMultiplePlayers && opponentUsernames.length ? (
+                <div className="practicePlayerChipList" aria-label="Selected players">
+                  {opponentUsernames.map((opponentUsername) => (
+                    <span className="practicePlayerChip" key={opponentUsername}>
+                      <span>{opponentUsername}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${opponentUsername}`}
+                        onClick={() => removeOpponentUsername(opponentUsername)}
+                      >
+                        <FontAwesomeIcon icon={faXmark} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
               ) : null}
             </div>
-            {allowMultiplePlayers && opponentUsernames.length ? (
-              <div className="practicePlayerChipList" aria-label="Selected players">
-                {opponentUsernames.map((opponentUsername) => (
-                  <span className="practicePlayerChip" key={opponentUsername}>
-                    <span>{opponentUsername}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${opponentUsername}`}
-                      onClick={() => removeOpponentUsername(opponentUsername)}
-                    >
-                      <FontAwesomeIcon icon={faXmark} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          ) : null}
           <label className="analysisFilterCheckbox">
             <span>Show performance rating</span>
             <input
@@ -1278,14 +1366,16 @@ export const PracticePage = () => {
         </div>
       ) : null}
 
-      <label className="practiceCheckbox">
-        <span>Allow multiple players</span>
-        <input
-          type="checkbox"
-          checked={allowMultiplePlayers}
-          onChange={(event) => updateAllowMultiplePlayers(event.target.checked)}
-        />
-      </label>
+      {!activeOpponentList ? (
+        <label className="practiceCheckbox">
+          <span>Allow multiple players</span>
+          <input
+            type="checkbox"
+            checked={allowMultiplePlayers}
+            onChange={(event) => updateAllowMultiplePlayers(event.target.checked)}
+          />
+        </label>
+      ) : null}
 
       {opponentSource === "player" ? (
         <div className="practiceSettingGroup">
@@ -1453,7 +1543,10 @@ export const PracticePage = () => {
             toggleTitle={`${gamePaused ? "Start or resume game" : "Pause game"}${pauseShortcutHint ? ` (${pauseShortcutHint})` : ""}`}
             toggleDisabled={!canRunPractice}
             randomDisabled={
-              isReplica || Boolean(puzzleDraft) || randomPlayerLoading || !canChoosePracticePlayer
+              isReplica ||
+              Boolean(puzzleDraft || navigation) ||
+              randomPlayerLoading ||
+              !canChoosePracticePlayer
             }
             differentDisabled={
               Boolean(puzzleDraft || navigation) ||
@@ -1599,6 +1692,17 @@ export const PracticePage = () => {
         />
       </AnalysisWorkspacePanel>
 
+      {listEditor !== undefined ? (
+        <PracticeOpponentListEditor
+          list={listEditor}
+          recentUsernames={recentUsernames}
+          onRemember={rememberUsername}
+          onRemoveRecentUsername={removeRecentUsername}
+          onSave={saveOpponentList}
+          onDelete={deleteOpponentList}
+          onClose={closeListEditor}
+        />
+      ) : null}
       {usernamePickerOpen ? (
         <UsernamePickerModal
           id="practice-username-picker-title"

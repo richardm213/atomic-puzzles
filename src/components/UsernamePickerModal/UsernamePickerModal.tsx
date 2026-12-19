@@ -2,7 +2,14 @@ import "./UsernamePickerModal.css";
 
 import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { z } from "zod";
 
 import { apiRequest } from "../../lib/api/postApi";
@@ -17,7 +24,9 @@ type UsernamePickerModalProps = {
     color: "white" | "black";
   }>;
   selectedUsernames?: string[];
-  maxSelectedUsernames?: number;
+  maxSelectedUsernames?: number | null;
+  beforeSearch?: ReactNode;
+  afterSelection?: ReactNode;
   submitLabel?: string;
   showSelectedUsernames?: boolean;
   onClose: () => void;
@@ -58,6 +67,8 @@ export const UsernamePickerModal = ({
   selectedUsernames = [],
   maxSelectedUsernames = 1,
   submitLabel = "Select",
+  beforeSearch,
+  afterSelection,
   showSelectedUsernames = false,
   onClose,
   onSelectUsername,
@@ -74,7 +85,9 @@ export const UsernamePickerModal = ({
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const canSelectMore =
-    maxSelectedUsernames === 1 || selectedUsernames.length < maxSelectedUsernames;
+    maxSelectedUsernames === null ||
+    maxSelectedUsernames === 1 ||
+    selectedUsernames.length < maxSelectedUsernames;
   const trimmedDraft = usernameDraft.trim();
   const searchPlayers = canSelectMore && trimmedDraft.length >= 2;
   const showSuggestions = searchPlayers && !suggestionsDismissed;
@@ -206,6 +219,7 @@ export const UsernamePickerModal = ({
           <FontAwesomeIcon icon={faXmark} />
         </button>
         <h2 id={id}>{title}</h2>
+        {beforeSearch}
         <form className="analysisUsernamePickerForm" onSubmit={submitUsername}>
           <input
             type="text"
@@ -277,7 +291,8 @@ export const UsernamePickerModal = ({
             <div className="usernamePickerSelectedHeader">
               <span>Selected players</span>
               <small>
-                {selectedUsernames.length}/{maxSelectedUsernames}
+                {selectedUsernames.length}
+                {maxSelectedUsernames === null ? "" : `/${maxSelectedUsernames}`}
               </small>
             </div>
             <div className="usernamePickerSelectedUsers" aria-label="Selected practice players">
@@ -298,6 +313,7 @@ export const UsernamePickerModal = ({
             </div>
           </div>
         ) : null}
+        {afterSelection}
         {!canSelectMore ? (
           <small className="usernamePickerLimitNote">
             Up to {maxSelectedUsernames} {maxSelectedUsernames === 1 ? "user" : "users"} can be

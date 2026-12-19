@@ -92,10 +92,11 @@ export const practiceEngineSearchOptions = (
   engineMaxDepth: PRACTICE_SEARCH_LIMITS[settings.speed - 1]!.depth,
 });
 
-export const fetchRandomPracticePlayer = () =>
+export const fetchRandomPracticePlayer = (signal?: AbortSignal) =>
   apiRequest("/api/opening-explorer?randomPlayer=1", {
     errorMessage: "Could not select a random player",
     invalidMessage: "No random player is available",
     schema: z.object({ username: z.string().trim().min(1) }),
     headers: { "X-Explorer-Intent": "visible" },
+    ...(signal ? { signal } : {}),
   });

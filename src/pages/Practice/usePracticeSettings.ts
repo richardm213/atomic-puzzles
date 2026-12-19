@@ -14,6 +14,12 @@ import {
   normalizePracticeEngineSettings,
   type PracticeEngineSettings,
 } from "../../lib/practice/engineSettings";
+import {
+  listContainsPlayer,
+  normalizeOpponentLists,
+  type PracticeOpponentList,
+  uniquePracticeUsernames,
+} from "./opponentLists";
 
 const PRACTICE_SETTINGS_STORAGE_KEY = "atomic-puzzles.practice.settings";
 export const MAX_PRACTICE_PLAYERS = 8;
@@ -36,6 +42,8 @@ type StoredPracticeSettings = {
   opponentUsernames: string[];
   opponentUsername?: string;
   allowMultiplePlayers: boolean;
+  opponentLists: PracticeOpponentList[];
+  activeOpponentListId: string | null;
   playerContinuation: PlayerContinuation;
   showPerformance: boolean;
   continueWithGeneralDb?: boolean;
@@ -53,6 +61,8 @@ const DEFAULT_SETTINGS: StoredPracticeSettings = {
   opponentSource: "general",
   opponentUsernames: [],
   allowMultiplePlayers: false,
+  opponentLists: [],
+  activeOpponentListId: null,
   showPerformance: false,
   clockMinutes: DEFAULT_CLOCK_MINUTES,
   clockIncrementSeconds: DEFAULT_CLOCK_INCREMENT_SECONDS,
@@ -65,30 +75,27 @@ export const normalizeClockValue = (value: unknown, fallback: number, maximum: n
   return Math.min(maximum, Math.max(0, Math.floor(numericValue)));
 };
 
-export const normalizePracticeUsernames = (value: unknown): string[] => {
-  const usernames = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
-  const seenUsernames = new Set<string>();
-  return usernames
-    .map((username) => String(username).trim())
-    .filter((username) => {
-      if (!username) return false;
-      const normalizedUsername = username.toLowerCase();
-      if (seenUsernames.has(normalizedUsername)) return false;
-      seenUsernames.add(normalizedUsername);
-      return true;
-    })
-    .slice(0, MAX_PRACTICE_PLAYERS);
-};
+export const normalizePracticeUsernames = (value: unknown): string[] =>
+  uniquePracticeUsernames(value).slice(0, MAX_PRACTICE_PLAYERS);
 
 const practiceSettingsSchema = z
   .record(z.string(), z.unknown())
   .transform((value): StoredPracticeSettings => {
-    const allowMultiplePlayers = value.allowMultiplePlayers === true;
+    const opponentLists = normalizeOpponentLists(value.opponentLists);
     const opponentUsernames = normalizePracticeUsernames(
       Array.isArray(value.opponentUsernames) && value.opponentUsernames.length
         ? value.opponentUsernames
         : value.opponentUsername,
     );
+
+    const activeList = opponentLists.find(
+      (list) =>
+        list.id === value.activeOpponentListId &&
+        value.opponentSource === "player" &&
+        opponentUsernames.length === 1 &&
+        listContainsPlayer(list, opponentUsernames[0]),
+    );
+    const allowMultiplePlayers = !activeList && value.allowMultiplePlayers === true;
 
     return {
       engine: normalizePracticeEngineSettings(value.engine),
@@ -110,6 +117,8 @@ const practiceSettingsSchema = z
       opponentSource: value.opponentSource === "player" ? "player" : "general",
       opponentUsernames: allowMultiplePlayers ? opponentUsernames : opponentUsernames.slice(0, 1),
       allowMultiplePlayers,
+      opponentLists,
+      activeOpponentListId: activeList?.id ?? null,
       // Migrate the former Manual and Stockfish choices to the shared engine path. The General DB
       // preference remains intact for people who already selected it.
       playerContinuation:
