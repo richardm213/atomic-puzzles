@@ -184,7 +184,7 @@ export const BoardWorkspace = ({
           {showActions ? (
             <div className={actionClassName ?? "analysisBoardActions"}>
               {lichessLink}
-              {atomicDbAction}
+              {chessboardProps.rules !== "chess" ? atomicDbAction : null}
               {atomicDbRequest?.state === "error" && atomicDbRequest.message ? (
                 <span className="analysisAtomicDbRequestMessage" role="alert">
                   {atomicDbRequest.message}

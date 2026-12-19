@@ -1,4 +1,4 @@
-import { startingPlyFromFen } from "../../lib/chess/pgn";
+import { type BoardRules, startingPlyFromFen } from "../../lib/chess/pgn";
 import type { GameMoveAssessment } from "../../lib/gameAnalysis/gameAnalysis";
 import type { PlaybackCommand } from "../../types/chessboard";
 import {
@@ -11,6 +11,7 @@ import { PlayedMoves } from "../PlayedMoves/PlayedMoves";
 
 export const MoveNotation = ({
   initialFen,
+  rules = "atomic",
   lines,
   moves,
   currentPly,
@@ -29,6 +30,7 @@ export const MoveNotation = ({
   assessments,
 }: {
   initialFen: string;
+  rules?: BoardRules;
   lines: string[][];
   moves: string[];
   currentPly: number;
@@ -64,6 +66,7 @@ export const MoveNotation = ({
     const mainline = lines[0] ?? moves;
     return (
       <PlayedMoves
+        rules={rules}
         moves={mainline}
         currentPly={currentPly}
         assessments={assessments}
@@ -83,6 +86,7 @@ export const MoveNotation = ({
 
   return (
     <AnalysisMoveTree
+      rules={rules}
       lines={displayedLines}
       moves={moves}
       currentPly={currentPly}

@@ -7,11 +7,11 @@ import type { Api } from "@lichess-org/chessground/api";
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import type { Color, Role, SquareName } from "chessops";
+import type { Position } from "chessops/chess";
 import { chessgroundDests } from "chessops/compat";
 import { makeFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import { makeUci, parseSquare } from "chessops/util";
-import type { Atomic } from "chessops/variant";
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -27,6 +27,7 @@ import { useAppSettings } from "../../context/AppSettings";
 import { useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { playBoardMoveSound } from "../../lib/boardSounds/boardSounds";
 import {
+  type BoardRules,
   convertUciLineToSan,
   formatSolutionMove,
   isAtomicCapturePromotion,
@@ -77,6 +78,7 @@ import {
   evaluateTrainingMove,
   isSolutionCompleteAt,
   tryCreateAtomicPosition,
+  tryCreateBoardPosition,
 } from "./puzzlePlayback";
 import { useBoardPremoves } from "./useBoardPremoves";
 import { useChessground } from "./useChessground";
@@ -101,6 +103,7 @@ type DisplaySolutionEntry = {
 
 export type ChessboardProps = {
   puzzleId: string | number | null | undefined;
+  rules?: BoardRules;
   fen: string;
   orientation: Color;
   coordinates: boolean;
@@ -137,7 +140,7 @@ export type ChessboardProps = {
   onStateChange?: (state: ChessboardState) => void;
 };
 
-const getStatus = (position: Atomic): string => {
+const getStatus = (position: Position): string => {
   const outcome = position.outcome();
   if (outcome) {
     if (outcome.winner === "white") return "White wins";
@@ -194,6 +197,7 @@ const useLatestRef = <T,>(value: T) => {
 
 const ChessboardComponent = ({
   puzzleId,
+  rules = "atomic",
   fen,
   orientation,
   coordinates,
@@ -255,7 +259,7 @@ const ChessboardComponent = ({
     effectivePremovesEnabled,
     disabled,
   );
-  const positionRef = useRef<Atomic | null>(null);
+  const positionRef = useRef<Position | null>(null);
   const pendingPromotionRef = useRef<PendingPromotion | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const historyRef = useRef<BoardHistory>(createBoardHistory());
@@ -295,12 +299,12 @@ const ChessboardComponent = ({
   const boardSoundSetRef = useLatestRef(boardSoundSet);
 
   const createBoardPosition = useCallback(
-    (nextFen: string) => tryCreateAtomicPosition(nextFen, completeOnAnyMove),
-    [completeOnAnyMove],
+    (nextFen: string) => tryCreateBoardPosition(nextFen, rules, completeOnAnyMove),
+    [completeOnAnyMove, rules],
   );
 
   const playMoveSound = useCallback(
-    (positionAfterMove: Atomic, san: string, uci: string): void => {
+    (positionAfterMove: Position, san: string, uci: string): void => {
       if (!boardSoundsEnabledRef.current) return;
       playBoardMoveSound(boardSoundSetRef.current, {
         san,
@@ -312,18 +316,18 @@ const ChessboardComponent = ({
   );
 
   const solutionUciLines = useMemo(
-    () => suppliedSolutionUciLines ?? parseSolutionUciLines(fen, solution),
-    [fen, solution, suppliedSolutionUciLines],
+    () => suppliedSolutionUciLines ?? parseSolutionUciLines(fen, solution, rules),
+    [fen, solution, suppliedSolutionUciLines, rules],
   );
   const solutionEntries = useMemo(
     () =>
       solutionUciLines.flatMap((line): DisplaySolutionEntry[] => {
-        const history = buildSolutionHistory(fen, line);
+        const history = buildSolutionHistory(fen, line, rules);
         return history
-          ? [{ moveEntries: line, sanLine: convertUciLineToSan(fen, line), history }]
+          ? [{ moveEntries: line, sanLine: convertUciLineToSan(fen, line, rules), history }]
           : [];
       }),
-    [fen, solutionUciLines],
+    [fen, solutionUciLines, rules],
   );
   const solutionUciLinesRef = useLatestRef(solutionUciLines);
   const solutionEntriesRef = useRef(solutionEntries);
@@ -452,7 +456,7 @@ const ChessboardComponent = ({
   );
 
   const getDisplayTurn = useCallback(
-    (position: Atomic, nextState?: BoardFeedback | undefined): Color => {
+    (position: Position, nextState?: BoardFeedback | undefined): Color => {
       if (
         viewRef.current.position === "beforeIntro" ||
         !solutionEntriesRef.current.length ||
@@ -472,7 +476,7 @@ const ChessboardComponent = ({
   );
 
   const emitState = useCallback(
-    (position: Atomic, next?: BoardFeedback | undefined): ChessboardState => {
+    (position: Position, next?: BoardFeedback | undefined): ChessboardState => {
       if (linkTranspositions && analysisModeRef.current) {
         const synchronized = synchronizeVariationHistory(
           historyRef.current,
@@ -575,7 +579,7 @@ const ChessboardComponent = ({
   }, []);
 
   const getMovableConfig = useCallback(
-    (position: Atomic) => {
+    (position: Position) => {
       if (blindFenRef.current || isMoveInputBlocked()) {
         return {
           dests: new Map(),
@@ -608,7 +612,7 @@ const ChessboardComponent = ({
 
   const saveMove = useCallback(
     (
-      position: Atomic,
+      position: Position,
       lastMove: [Key, Key] | undefined,
       moveUci: string,
       moveKey: string,
@@ -677,7 +681,7 @@ const ChessboardComponent = ({
 
   const syncBoard = useCallback(
     (
-      position: Atomic,
+      position: Position,
       lastMove: [Key, Key] | undefined,
       nextState?: BoardFeedback | undefined,
     ): void => {
@@ -855,7 +859,7 @@ const ChessboardComponent = ({
   );
 
   const autoplayOpponentMove = useCallback(
-    (position: Atomic): void => {
+    (position: Position): void => {
       const candidates = attemptRef.current.candidates;
       const progress = attemptRef.current.progress;
       const nextEntry: UciSolutionEntry | undefined =
@@ -1173,7 +1177,7 @@ const ChessboardComponent = ({
       clearMoveEvaluationTimer();
       clearPendingPromotion();
 
-      const result = buildPgnHistory(initialFen, pgn);
+      const result = buildPgnHistory(initialFen, pgn, rules);
       if (!result.ok) {
         const currentPosition = positionRef.current;
         if (currentPosition) {
@@ -1206,7 +1210,14 @@ const ChessboardComponent = ({
         locked: false,
       });
     },
-    [activateHistory, clearMoveEvaluationTimer, clearPendingPromotion, emitState, resetSession],
+    [
+      activateHistory,
+      clearMoveEvaluationTimer,
+      clearPendingPromotion,
+      emitState,
+      resetSession,
+      rules,
+    ],
   );
 
   const restoreAnalysis = useCallback(
@@ -1214,7 +1225,7 @@ const ChessboardComponent = ({
       if (!analysisModeRef.current || fen !== fenRef.current) return;
       const variations = createVariationHistory();
       if (customPgn) {
-        const result = buildPgnHistory(fen, customPgn);
+        const result = buildPgnHistory(fen, customPgn, rules);
         if (result.ok) result.histories.forEach((history) => saveVariation(variations, history));
       }
       customVariationsRef.current = variations;
@@ -1224,7 +1235,7 @@ const ChessboardComponent = ({
         showSolutionLine(line.index, ply);
       } else {
         const custom = line.source === "custom" ? variationHistoryAt(variations, line.index) : null;
-        const history = custom ? null : buildPgnHistory(fen, historyPgn);
+        const history = custom ? null : buildPgnHistory(fen, historyPgn, rules);
         activateHistory({
           history: custom ?? (history?.ok ? history.history : createBoardHistory(fen)),
           ply,
@@ -1234,7 +1245,7 @@ const ChessboardComponent = ({
       }
       if (view.position === "beforeIntro") navigateTo("beforeIntro");
     },
-    [activateHistory, analysisModeRef, fenRef, navigateTo, showSolutionLine],
+    [activateHistory, analysisModeRef, fenRef, navigateTo, showSolutionLine, rules],
   );
 
   const handleBoardMove = useCallback(

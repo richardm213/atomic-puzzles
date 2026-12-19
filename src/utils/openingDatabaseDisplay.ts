@@ -2,6 +2,7 @@ import type {
   OpeningDatabaseGame,
   OpeningDatabaseMove,
 } from "../components/OpeningDatabaseDisplay/OpeningDatabaseDisplay";
+import type { BoardRules } from "../lib/chess/pgn";
 import { sanFromUci } from "./chessNotation";
 import type { ExplorerApiGame, ExplorerApiMove } from "./openingExplorer";
 import { performanceFromScore } from "./performanceRating";
@@ -9,7 +10,7 @@ import { performanceFromScore } from "./performanceRating";
 export const toOpeningDatabaseMove = (
   row: ExplorerApiMove,
   fen: string,
-  options: { showPerformance: boolean; playerColor: "white" | "black" },
+  options: { showPerformance: boolean; playerColor: "white" | "black"; rules?: BoardRules },
 ): OpeningDatabaseMove => {
   const resultCount = row.whiteWins + row.draws + row.blackWins;
   const games = resultCount > 0 ? resultCount : row.games;
@@ -21,7 +22,7 @@ export const toOpeningDatabaseMove = (
 
   return {
     ...row,
-    move: sanFromUci(fen, row.uci),
+    move: sanFromUci(fen, row.uci, options.rules),
     white,
     draw,
     black,

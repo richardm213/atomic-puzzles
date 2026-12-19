@@ -60,7 +60,11 @@ export const ensurePuzzlePgnHeaders = (headerText: string, fen: string): string 
   return [...requiredHeaders, ...headerLines].join("\n");
 };
 
-export const parseAtomicPgnInput = (input: string, fallbackFen: string): ParsedPuzzlePgn => {
+export const parseBoardPgnInput = (
+  input: string,
+  fallbackFen: string,
+  rules: "atomic" | "chess" = "atomic",
+): ParsedPuzzlePgn => {
   const headers = new Map<string, string>();
   const headerLines: string[] = [];
   const movetextLines: string[] = [];
@@ -84,8 +88,15 @@ export const parseAtomicPgnInput = (input: string, fallbackFen: string): ParsedP
   }
 
   const variant = headers.get("variant");
-  if (variant && variant.toLowerCase() !== "atomic") {
-    throw new Error('The PGN Variant header must be "Atomic".');
+  if (variant) {
+    const valid =
+      rules === "atomic"
+        ? variant.toLowerCase() === "atomic"
+        : ["standard", "chess", "normal"].includes(variant.toLowerCase());
+    if (!valid)
+      throw new Error(
+        `The PGN Variant header must be "${rules === "atomic" ? "Atomic" : "Standard"}".`,
+      );
   }
 
   const solution = stripRetiredMoveAnnotations(movetextLines.join("\n").trim());
@@ -98,6 +109,9 @@ export const parseAtomicPgnInput = (input: string, fallbackFen: string): ParsedP
     headerText: headerLines.join("\n"),
   };
 };
+
+export const parseAtomicPgnInput = (input: string, fallbackFen: string): ParsedPuzzlePgn =>
+  parseBoardPgnInput(input, fallbackFen);
 
 export const parsePuzzlePgnInput = (input: string, fallbackFen: string): ParsedPuzzlePgn => {
   const parsed = parseAtomicPgnInput(input, fallbackFen);

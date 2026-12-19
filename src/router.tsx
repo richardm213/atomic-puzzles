@@ -14,6 +14,7 @@ import type { ComponentType } from "react";
 
 import {
   CONNECT_FOUR_ANALYSIS_PATH,
+  STANDARD_ANALYSIS_PATH,
   XIANGQI_ANALYSIS_ALIAS,
   XIANGQI_ANALYSIS_PATH,
 } from "../shared/seo";
@@ -59,6 +60,10 @@ const PredictionMarketPage = lazyRouteComponent(
 );
 const OpeningsPage = lazyRouteComponent(() => import("./pages/Openings/Openings"), "OpeningsPage");
 const AnalysisPage = lazyRouteComponent(() => import("./pages/Analysis/Analysis"), "AnalysisPage");
+const StandardAnalysisPage = lazyRouteComponent(
+  () => import("./pages/StandardAnalysis/StandardAnalysis"),
+  "StandardAnalysisPage",
+);
 const XiangqiPage = lazyRouteComponent(() => import("./pages/Xiangqi/Xiangqi"), "XiangqiPage");
 const ConnectFourPage = lazyRouteComponent(
   () => import("./pages/ConnectFour/ConnectFour"),
@@ -367,6 +372,12 @@ const analysisRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/analysis",
   component: AnalysisPage,
+});
+
+const standardAnalysisRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: STANDARD_ANALYSIS_PATH,
+  component: StandardAnalysisPage,
 });
 
 const connectFourRoute = createRoute({
@@ -1090,6 +1101,7 @@ const routeTree = rootRoute.addChildren([
   atomicTourRankingsRoute,
   atomicTourPointsRoute,
   analysisRoute,
+  standardAnalysisRoute,
   connectFourRoute,
   xiangqiRoute,
   xiangqiAliasRoute,

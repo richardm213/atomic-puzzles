@@ -1,11 +1,16 @@
 import { makeSan } from "chessops/san";
 
-import { createAtomicPosition, moveFromUci } from "../lib/puzzles/solutionPgn";
+import {
+  type BoardRules,
+  createAtomicPosition,
+  createBoardPosition,
+  moveFromUci,
+} from "../lib/chess/pgn";
 
 export { fenAfterAtomicMove as fenAfterUciMove } from "../../shared/domain/puzzles/solutionPgn";
 
-export const displayAtomicSan = (san: string): string =>
-  san.replace(/^([a-h]x[a-h][18])=[QRBN](?=[+#?!]*$)/, "$1");
+export const displayAtomicSan = (san: string, rules: BoardRules = "atomic"): string =>
+  rules === "atomic" ? san.replace(/^([a-h]x[a-h][18])=[QRBN](?=[+#?!]*$)/, "$1") : san;
 
 export const orientationFromFen = (fen: string | null | undefined): "white" | "black" =>
   fen?.trim().split(/\s+/)[1] === "b" ? "black" : "white";
@@ -36,24 +41,28 @@ export const threatFenFromFen = (fen: string): string | null => {
   ].join(" ");
 };
 
-export const sanFromUci = (fen: string, uci: string): string => {
+export const sanFromUci = (fen: string, uci: string, rules: BoardRules = "atomic"): string => {
   try {
-    const position = createAtomicPosition(fen);
+    const position = createBoardPosition(fen, rules);
     const move = moveFromUci(position, uci);
-    return move ? displayAtomicSan(makeSan(position, move)) : uci;
+    return move ? displayAtomicSan(makeSan(position, move), rules) : uci;
   } catch {
     return uci;
   }
 };
 
-export const sanLineFromUci = (fen: string, moves: string[]): string[] => {
+export const sanLineFromUci = (
+  fen: string,
+  moves: string[],
+  rules: BoardRules = "atomic",
+): string[] => {
   try {
-    const position = createAtomicPosition(fen);
+    const position = createBoardPosition(fen, rules);
     const sanMoves: string[] = [];
     for (const uci of moves) {
       const move = moveFromUci(position, uci);
       if (!move) break;
-      sanMoves.push(displayAtomicSan(makeSan(position, move)));
+      sanMoves.push(displayAtomicSan(makeSan(position, move), rules));
       position.play(move);
     }
     return sanMoves;
@@ -65,8 +74,12 @@ export const sanLineFromUci = (fen: string, moves: string[]): string[] => {
 export type SanLineToken =
   { type: "moveNumber"; value: string } | { type: "move"; value: string; ply: number };
 
-export const numberedSanLineFromUci = (fen: string, moves: string[]): SanLineToken[] => {
-  const sanMoves = sanLineFromUci(fen, moves);
+export const numberedSanLineFromUci = (
+  fen: string,
+  moves: string[],
+  rules: BoardRules = "atomic",
+): SanLineToken[] => {
+  const sanMoves = sanLineFromUci(fen, moves, rules);
   const fields = fen.trim().split(/\s+/);
   const startsWithBlack = fields[1] === "b";
   const parsedFullmove = Number(fields[5]);

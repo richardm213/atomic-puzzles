@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
 
 import {
+  type BoardRules,
   buildIndexedSolutionMoveTree,
   formatSolutionMove,
   movePrefix,
@@ -47,6 +48,7 @@ export const AnalysisContinuationChoices = ({
   currentPly,
   pinnedLineIndex,
   initialPly = 0,
+  rules = "atomic",
   onSelect,
   onCycleOptions,
 }: {
@@ -55,6 +57,7 @@ export const AnalysisContinuationChoices = ({
   currentPly: number;
   pinnedLineIndex?: number | undefined;
   initialPly?: number | undefined;
+  rules?: BoardRules;
   onSelect: (lineIndex: number, moveIndex: number) => void;
   onCycleOptions?: CycleOptions | undefined;
 }) => {
@@ -80,7 +83,7 @@ export const AnalysisContinuationChoices = ({
             onClick={() => onSelect(option.lineIndex, option.plyIndex)}
           >
             {movePrefix(ply, ply % 2 === 1)}
-            {displayAtomicSan(formatSolutionMove(option.move))}
+            {displayAtomicSan(formatSolutionMove(option.move), rules)}
           </button>
         ))}
       </div>
@@ -170,6 +173,7 @@ export const AnalysisMoveTree = ({
   moveActions,
   assessments = [],
   initialFen,
+  rules = "atomic",
 }: {
   lines: string[][];
   moves: string[];
@@ -188,6 +192,7 @@ export const AnalysisMoveTree = ({
   moveActions?: ((lineIndex: number, moveIndex: number) => MoveMenuAction[]) | undefined;
   assessments?: GameMoveAssessment[] | undefined;
   initialFen?: string | undefined;
+  rules?: BoardRules;
 }) => {
   const [annotationTarget, setAnnotationTarget] = useState<{
     lineIndex: number;
@@ -198,10 +203,10 @@ export const AnalysisMoveTree = ({
   const closeAnnotationMenu = useCallback(() => setAnnotationTarget(null), []);
   const tree = useMemo<TranspositionMoveNode>(
     () =>
-      initialFen
+      initialFen && rules === "atomic"
         ? buildTranspositionMoveTree(initialFen, lines)
         : buildIndexedSolutionMoveTree(lines),
-    [initialFen, lines],
+    [initialFen, lines, rules],
   );
 
   if (!lines.length && !previousMove) return null;
@@ -226,7 +231,7 @@ export const AnalysisMoveTree = ({
     const current = initialFen
       ? node === activeMove
       : node.lineIndexes.has(activeLine) && currentPly === ply + 1;
-    const move = displayAtomicSan(formatSolutionMove(node.move ?? ""));
+    const move = displayAtomicSan(formatSolutionMove(node.move ?? ""), rules);
     const markerLabel =
       mainlineMarker?.ply === ply + 1 && node.lineIndexes.has(0) ? mainlineMarker.label : "";
     return (
@@ -326,13 +331,13 @@ export const AnalysisMoveTree = ({
           <button
             type="button"
             className={`analysisTreeMove ${currentPly === 0 && !beforePreviousMove ? "active" : ""}`}
-            aria-label={`${movePrefix(previousMove.ply, true).trim()} ${displayAtomicSan(formatSolutionMove(previousMove.san))}`}
+            aria-label={`${movePrefix(previousMove.ply, true).trim()} ${displayAtomicSan(formatSolutionMove(previousMove.san), rules)}`}
             aria-current={currentPly === 0 && !beforePreviousMove ? "step" : undefined}
             onClick={onSelectPreviousMove}
           >
             <span className="visuallyHidden">Opponent’s previous move: </span>
             <span className="analysisTreeMoveNumber">{movePrefix(previousMove.ply, true)}</span>
-            {displayAtomicSan(formatSolutionMove(previousMove.san))}
+            {displayAtomicSan(formatSolutionMove(previousMove.san), rules)}
           </button>
         ) : null}
         {renderContinuations(tree, 0, "root", 0, !previousMove && initialPly % 2 === 1)}

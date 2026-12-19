@@ -1,10 +1,11 @@
 import type { Key } from "@lichess-org/chessground/types";
+import type { Position } from "chessops/chess";
 import { makeFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import { makeUci } from "chessops/util";
-import type { Atomic } from "chessops/variant";
 
 import {
+  type BoardRules,
   formatSolutionMove,
   moveFromUci,
   parsePgnUciLines,
@@ -13,14 +14,18 @@ import {
 } from "../../lib/chess/pgn";
 import { getErrorMessage } from "../../utils/errors";
 import { appendBoardMove, type BoardHistory, createBoardHistory } from "./boardHistory";
-import { tryCreateAtomicPosition } from "./puzzlePlayback";
+import { tryCreateBoardPosition } from "./puzzlePlayback";
 
 export type PgnHistoryResult =
-  | { ok: true; history: BoardHistory; histories: BoardHistory[]; position: Atomic }
+  | { ok: true; history: BoardHistory; histories: BoardHistory[]; position: Position }
   | { ok: false; error: string; kind: "fen" | "pgn" };
 
-const historyFromUciLine = (initialFen: string, line: UciSolutionLine): BoardHistory => {
-  const position = tryCreateAtomicPosition(initialFen).position;
+const historyFromUciLine = (
+  initialFen: string,
+  line: UciSolutionLine,
+  rules: BoardRules,
+): BoardHistory => {
+  const position = tryCreateBoardPosition(initialFen, rules).position;
   if (!position) throw new Error("Invalid position");
   const history = createBoardHistory(initialFen);
 
@@ -43,19 +48,24 @@ const historyFromUciLine = (initialFen: string, line: UciSolutionLine): BoardHis
   return history;
 };
 
-export const buildPgnHistory = (initialFen: string, pgn: string): PgnHistoryResult => {
-  const { position, error } = tryCreateAtomicPosition(initialFen);
+export const buildPgnHistory = (
+  initialFen: string,
+  pgn: string,
+  rules: BoardRules = "atomic",
+): PgnHistoryResult => {
+  const { position, error } = tryCreateBoardPosition(initialFen, rules);
   if (!position) return { ok: false, error, kind: "fen" };
   const history = createBoardHistory(initialFen);
 
   try {
-    const lines = parsePgnUciLines(initialFen, pgn);
+    const lines = parsePgnUciLines(initialFen, pgn, rules);
     if (lines === null) throw new Error("Invalid PGN");
     if (lines.length) {
-      const histories = lines.map((line) => historyFromUciLine(initialFen, line));
+      const histories = lines.map((line) => historyFromUciLine(initialFen, line, rules));
       const mainHistory = histories[0]!;
-      const mainPosition = tryCreateAtomicPosition(
+      const mainPosition = tryCreateBoardPosition(
         mainHistory.plies[mainHistory.index]!.fen,
+        rules,
       ).position;
       if (!mainPosition) throw new Error("Invalid PGN position");
       return { ok: true, history: mainHistory, histories, position: mainPosition };

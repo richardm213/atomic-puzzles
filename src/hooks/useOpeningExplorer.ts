@@ -4,6 +4,7 @@ import type {
   OpeningDatabaseGame,
   OpeningDatabaseMove,
 } from "../components/OpeningDatabaseDisplay/OpeningDatabaseDisplay";
+import type { BoardRules } from "../lib/chess/pgn";
 import { getErrorMessage } from "../utils/errors";
 import { toOpeningDatabaseGame, toOpeningDatabaseMove } from "../utils/openingDatabaseDisplay";
 import type { ExplorerApiResponse, ExplorerRequestNavigation } from "../utils/openingExplorer";
@@ -24,6 +25,7 @@ type OpeningExplorerState = {
 
 type UseOpeningExplorerOptions = {
   enabled?: boolean;
+  rules?: BoardRules;
   fen: string;
   playerColor: "white" | "black";
   showPerformance: boolean;
@@ -52,6 +54,7 @@ const emptyState = (status: OpeningExplorerStatus): OpeningExplorerState => ({
 
 export const useOpeningExplorer = ({
   enabled = true,
+  rules = "atomic",
   fen,
   playerColor,
   showPerformance,
@@ -65,7 +68,7 @@ export const useOpeningExplorer = ({
   const cacheRef = useRef(new Map<string, { result: OpeningExplorerRequest; expiresAt: number }>());
   const lastChangeAtRef = useRef<number | null>(null);
   const navigationRef = useRef<ExplorerRequestNavigation | null>(null);
-  const requestKey = JSON.stringify([cacheKey ?? fen, fen, playerColor, showPerformance]);
+  const requestKey = JSON.stringify([cacheKey ?? fen, fen, playerColor, showPerformance, rules]);
   const [stored, setStored] = useState(() => ({ key: requestKey, value: emptyState("idle") }));
   const setState = useCallback(
     (value: OpeningExplorerState) => setStored({ key: requestKey, value }),
@@ -91,7 +94,7 @@ export const useOpeningExplorer = ({
       startTransition(() => {
         setState({
           moves: response.moves.map((move) =>
-            toOpeningDatabaseMove(move, fen, { showPerformance, playerColor }),
+            toOpeningDatabaseMove(move, fen, { showPerformance, playerColor, rules }),
           ),
           recentGames: response.recentGames.map((game) => toOpeningDatabaseGame(game, fen)),
           response,
@@ -167,6 +170,7 @@ export const useOpeningExplorer = ({
     playerColor,
     request,
     showPerformance,
+    rules,
     timeoutMessage,
     timeoutMs,
     setState,

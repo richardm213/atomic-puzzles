@@ -1,0 +1,57 @@
+import { expect, test } from "./fixtures";
+
+test("standard analysis uses ordinary chess rules, variant navigation and the Masters database", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "atomic-puzzles.standard-analysis.engine",
+      JSON.stringify({
+        enabled: false,
+        network: "small",
+        threads: 1,
+        hashMiB: 64,
+        lineCount: 3,
+        seconds: 15,
+      }),
+    );
+  });
+  await page.route("https://explorer.lichess.ovh/masters?**", (route) =>
+    route.fulfill({
+      json: {
+        white: 10,
+        draws: 5,
+        black: 5,
+        moves: [{ uci: "e2e4", white: 10, draws: 5, black: 5 }],
+      },
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
+  await page.goto("/analysis/standard");
+  await expect(page.getByRole("region", { name: "Masters opening database" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show Masters database" }).click();
+  await page.getByRole("button", { name: "Play e4", exact: true }).click();
+  const fen = page.getByRole("textbox", { name: "FEN", exact: true });
+  const pgn = page.getByRole("textbox", { name: "PGN", exact: true });
+  await expect(fen).toHaveValue("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+  await page.getByRole("button", { name: "Hide Masters database" }).click();
+
+  const importPgn = async (text: string) => {
+    await pgn.fill(text);
+    await pgn.press("Enter");
+  };
+  await importPgn("1. e4 d5 2. exd5 (2. Nc3)");
+  await expect(fen).toHaveValue("rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2");
+  await page.getByRole("button", { name: /Nc3$/ }).click();
+  await expect(fen).toHaveValue("rnbqkbnr/ppp1pppp/8/3p4/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 2");
+  await page.keyboard.press("ArrowLeft");
+  await expect(fen).toHaveValue(/^rnbqkbnr\/ppp1pppp\/8\/3p4\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
+
+  await importPgn('[SetUp "1"]\n[FEN "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]\n\n1. O-O O-O-O');
+  await expect(fen).toHaveValue("2kr3r/8/8/8/8/8/8/R4RK1 w - - 2 2");
+  await importPgn('[SetUp "1"]\n[FEN "1r5k/P7/8/8/8/8/8/7K w - - 0 1"]\n\n1. axb8=N');
+  await expect(fen).toHaveValue("1N5k/8/8/8/8/8/8/7K b - - 0 1");
+  await expect(page.getByRole("button", { name: /axb8=N/ })).toBeVisible();
+  await expect(pgn).toHaveValue(/axb8=N/);
+  await expect(page.getByRole("link", { name: "View on AtomicDB" })).toHaveCount(0);
+});

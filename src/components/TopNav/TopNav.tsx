@@ -25,6 +25,7 @@ import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "reac
 import { PUZZLE_ADMIN_USERNAME } from "../../../shared/domain/puzzles/puzzleAdmin";
 import {
   CONNECT_FOUR_ANALYSIS_PATH,
+  STANDARD_ANALYSIS_PATH,
   XIANGQI_ANALYSIS_ALIAS,
   XIANGQI_ANALYSIS_PATH,
 } from "../../../shared/seo";
@@ -728,7 +729,9 @@ export const TopNav = () => {
                 <SiteSettings
                   pathname={pathname}
                   showBoardSettings={showBoardSettings}
-                  engineAvailable={boardVariant !== "xiangqi"}
+                  engineAvailable={
+                    boardVariant !== "xiangqi" && boardPath !== STANDARD_ANALYSIS_PATH
+                  }
                   isPuzzleTestPage={isPuzzleTestPage}
                   onOpenPage={setSettingsPage}
                 />

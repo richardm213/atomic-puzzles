@@ -1,5 +1,6 @@
 import type { SolutionNavigation } from "../../types/chessboard";
 import {
+  type BoardRules,
   convertUciLineToSan,
   parseSolutionUciLines,
   sameSolutionMove,
@@ -54,12 +55,17 @@ export const loadPuzzleDraftPgn = (fen: string, pgn: string, initialFen?: string
 
 // Rewriting the PGN can reorder its variations. Match the retained moves, not
 // the line's index before serialization, to return to the same board position.
-export const pgnLineIndexForPrefix = (fen: string, pgn: string, prefix: string[]): number => {
+export const pgnLineIndexForPrefix = (
+  fen: string,
+  pgn: string,
+  prefix: string[],
+  rules: BoardRules = "atomic",
+): number => {
   if (prefix.length === 0) return 0;
   let fallback: number | undefined;
-  for (const [index, line] of parseSolutionUciLines(fen, pgn).entries()) {
+  for (const [index, line] of parseSolutionUciLines(fen, pgn, rules).entries()) {
     if (line.length < prefix.length) continue;
-    const moves = convertUciLineToSan(fen, line.slice(0, prefix.length));
+    const moves = convertUciLineToSan(fen, line.slice(0, prefix.length), rules);
     if (prefix.every((move, ply) => move === moves[ply])) return index;
     if (fallback === undefined && prefix.every((move, ply) => sameSolutionMove(move, moves[ply]))) {
       fallback = index;

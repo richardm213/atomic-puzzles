@@ -1,6 +1,7 @@
 export const SITE_URL = "https://atomicpuzzles.org";
 export const SITE_NAME = "Atomic Puzzles";
 export const ATOMIC_CHESS_PATH = "/atomic-chess/";
+export const STANDARD_ANALYSIS_PATH = "/analysis/standard";
 export const CONNECT_FOUR_ANALYSIS_PATH = "/analysis/connect4";
 export const CONNECT_FOUR_ANALYSIS_TITLE = "Connect Four analysis";
 export const XIANGQI_ANALYSIS_PATH = "/analysis/xiangqi";
@@ -20,6 +21,7 @@ export const canonicalUrlForPath = (path: string): string => {
   // Shared board positions are states of the analysis tool, not separate landing pages.
   if (pathname === XIANGQI_ANALYSIS_PATH || pathname === XIANGQI_ANALYSIS_ALIAS)
     return `${SITE_URL}${XIANGQI_ANALYSIS_PATH}`;
+  if (pathname === STANDARD_ANALYSIS_PATH) return `${SITE_URL}${STANDARD_ANALYSIS_PATH}`;
   if (pathname.startsWith("/analysis/") && pathname !== CONNECT_FOUR_ANALYSIS_PATH)
     return `${SITE_URL}/analysis`;
   // Netlify serves these pre-rendered pages from directories with a trailing slash.

@@ -4,7 +4,13 @@ import { makeSan } from "chessops/san";
 import type { Setup } from "chessops/setup";
 import { Atomic } from "chessops/variant";
 
-import { createAtomicPosition, moveFromUci, type UciSolutionLine } from "../../lib/chess/pgn";
+import {
+  type BoardRules,
+  createAtomicPosition,
+  createBoardPosition,
+  moveFromUci,
+  type UciSolutionLine,
+} from "../../lib/chess/pgn";
 import { appendBoardMove, type BoardHistory, createBoardHistory } from "./boardHistory";
 
 export type TrainingState = {
@@ -68,6 +74,19 @@ export const tryCreateAtomicPosition = (
       position: null,
       error: getErrorMessage(error, "Invalid position"),
     };
+  }
+};
+
+export const tryCreateBoardPosition = (
+  fen: string,
+  rules: BoardRules,
+  allowKinglessIntro = false,
+): { position: Position | null; error: string } => {
+  if (rules === "atomic") return tryCreateAtomicPosition(fen, allowKinglessIntro);
+  try {
+    return { position: createBoardPosition(fen, rules), error: "" };
+  } catch (error) {
+    return { position: null, error: getErrorMessage(error, "Invalid position") };
   }
 };
 
@@ -151,8 +170,9 @@ export const evaluateTrainingMove = ({
 export const buildSolutionHistory = (
   initialFen: string,
   line: UciSolutionLine,
+  rules: BoardRules = "atomic",
 ): BoardHistory | null => {
-  const { position } = tryCreateAtomicPosition(initialFen);
+  const { position } = tryCreateBoardPosition(initialFen, rules);
   if (!position) return null;
 
   const history = createBoardHistory(initialFen);

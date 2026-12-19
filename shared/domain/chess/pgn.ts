@@ -1,11 +1,11 @@
 import type { Move, NormalMove, Square } from "chessops";
-import { castlingSide, normalizeMove } from "chessops/chess";
+import { castlingSide, Chess, normalizeMove, type Position } from "chessops/chess";
 import { makeFen, parseFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
 import { kingCastlesTo, makeUci, parseUci } from "chessops/util";
 import { Atomic } from "chessops/variant";
 
-type Position = Atomic;
+export type BoardRules = "atomic" | "chess";
 
 const isNormalMove = (move: Move): move is NormalMove => "from" in move;
 
@@ -14,14 +14,18 @@ const isPawnPromotion = (position: Position, from: Square, to: Square): boolean 
 
 // A capturing pawn explodes, so its promotion role cannot affect the result.
 export const isAtomicCapturePromotion = (position: Position, from: Square, to: Square): boolean =>
-  isPawnPromotion(position, from, to) && position.board.occupied.has(to);
+  position.rules === "atomic" &&
+  isPawnPromotion(position, from, to) &&
+  position.board.occupied.has(to);
 
-export const atomicPromotionRoles = (position: Position, from: Square, to: Square) =>
+export const promotionRoles = (position: Position, from: Square, to: Square) =>
   !isPawnPromotion(position, from, to)
     ? []
     : isAtomicCapturePromotion(position, from, to)
       ? (["queen"] as const)
       : (["queen", "knight", "rook", "bishop"] as const);
+
+export const atomicPromotionRoles = promotionRoles;
 
 export const canonicalAtomicCapturePromotionUci = (
   position: Position,
@@ -33,11 +37,11 @@ export const canonicalAtomicCapturePromotionUci = (
     : null;
 };
 
-export const atomicLegalMoveUcis = (position: Position): string[] => {
+export const legalMoveUcis = (position: Position): string[] => {
   const moves: string[] = [];
   for (const [from, destinations] of position.allDests()) {
     for (const to of destinations) {
-      const roles = atomicPromotionRoles(position, from, to);
+      const roles = promotionRoles(position, from, to);
       if (!roles.length) moves.push(makeUci({ from, to }));
       else {
         for (const promotion of roles) moves.push(makeUci({ from, to, promotion }));
@@ -46,6 +50,8 @@ export const atomicLegalMoveUcis = (position: Position): string[] => {
   }
   return moves;
 };
+
+export const atomicLegalMoveUcis = legalMoveUcis;
 
 export type UciSolutionEntry = {
   uci: string;
@@ -78,13 +84,22 @@ export type SolutionMoveNode<TExtras = Record<string, unknown>> = TExtras & {
   firstOccurrence: FirstOccurrence;
 };
 
-export const createAtomicPosition = (fen: string): Position => {
+export const createAtomicPosition = (fen: string): Atomic => {
   const parsed = parseFen(fen);
   if (parsed.isErr) throw new Error(`Invalid FEN: ${parsed.error.message}`);
 
   const created = Atomic.fromSetup(parsed.value);
   if (created.isErr) throw new Error(`Invalid atomic position: ${created.error.message}`);
 
+  return created.value;
+};
+
+export const createBoardPosition = (fen: string, rules: BoardRules = "atomic"): Position => {
+  if (rules === "atomic") return createAtomicPosition(fen);
+  const parsed = parseFen(fen);
+  if (parsed.isErr) throw new Error(`Invalid FEN: ${parsed.error.message}`);
+  const created = Chess.fromSetup(parsed.value);
+  if (created.isErr) throw new Error(`Invalid chess position: ${created.error.message}`);
   return created.value;
 };
 
@@ -125,9 +140,12 @@ export const canonicalAtomicMoveUci = (position: Position, uci: string): string 
   return move ? makeUci(normalizeMove(position, move)) : null;
 };
 
-export const parseAtomicMove = (position: Position, notation: string): Move | undefined => {
+export const parseBoardMove = (position: Position, notation: string): Move | undefined => {
   const san = notation.endsWith("+#") ? notation.slice(0, -2) + "#" : notation;
-  const move = parseSan(position, san.replace(/^([a-h]x[a-h][18])([+#]?)$/, "$1=Q$2"));
+  const move = parseSan(
+    position,
+    position.rules === "atomic" ? san.replace(/^([a-h]x[a-h][18])([+#]?)$/, "$1=Q$2") : san,
+  );
   if (move && isNormalMove(move) && isAtomicCapturePromotion(position, move.from, move.to)) {
     return { ...move, promotion: "queen" };
   }
@@ -138,6 +156,8 @@ export const parseAtomicMove = (position: Position, notation: string): Move | un
       : undefined)
   );
 };
+
+export const parseAtomicMove = parseBoardMove;
 
 export const fenAfterAtomicMove = (fen: string, uci: string): string | null => {
   try {
@@ -493,14 +513,18 @@ export const serializeSanLinesToPgn = (fen: string, sanLines: string[][] = []): 
   return serializeSolutionLines(sanLines, startingPlyFromFen(fen));
 };
 
-export const parsePgnUciLines = (fen: string, solution: unknown): UciSolutionLine[] | null => {
+export const parsePgnUciLines = (
+  fen: string,
+  solution: unknown,
+  rules: BoardRules = "atomic",
+): UciSolutionLine[] | null => {
   // 1. Validate the raw inputs and starting position.
   if (typeof solution !== "string") return null;
   if (solution.trim().length === 0) return [];
 
   let position: Position;
   try {
-    position = createAtomicPosition(fen);
+    position = createBoardPosition(fen, rules);
   } catch {
     return null;
   }
@@ -567,7 +591,7 @@ export const parsePgnUciLines = (fen: string, solution: unknown): UciSolutionLin
       lastBranchPosition = currentPosition.clone();
       lastBranchLine = [...currentLine];
 
-      const move = parseAtomicMove(currentPosition, parsedToken.san);
+      const move = parseBoardMove(currentPosition, parsedToken.san);
       if (!move) {
         parseFailed = true;
         return tokens.length;
@@ -602,13 +626,20 @@ export const parsePgnUciLines = (fen: string, solution: unknown): UciSolutionLin
 };
 
 // Puzzle callers treat invalid or empty input as having no solution lines.
-export const parseSolutionUciLines = (fen: string, solution: unknown): UciSolutionLine[] =>
-  parsePgnUciLines(fen, solution) ?? [];
+export const parseSolutionUciLines = (
+  fen: string,
+  solution: unknown,
+  rules: BoardRules = "atomic",
+): UciSolutionLine[] => parsePgnUciLines(fen, solution, rules) ?? [];
 
-export const convertUciLineToSan = (initialFen: string, uciLine: UciSolutionLine): string[] => {
+export const convertUciLineToSan = (
+  initialFen: string,
+  uciLine: UciSolutionLine,
+  rules: BoardRules = "atomic",
+): string[] => {
   let position: Position;
   try {
-    position = createAtomicPosition(initialFen);
+    position = createBoardPosition(initialFen, rules);
   } catch {
     return [];
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSquare } from "chessops/util";
 
-import { createAtomicPosition } from "../../lib/puzzles/solutionPgn";
+import { createAtomicPosition, createBoardPosition } from "../../lib/chess/pgn";
 import {
   createPendingPromotion,
   getPromotionChoices,
@@ -48,6 +48,18 @@ describe("getPromotionChoices", () => {
       piece,
     });
     expect(choices).toEqual(["queen", "knight", "rook", "bishop"]);
+  });
+
+  it("allows all four roles for a standard-chess capture promotion", () => {
+    const position = createBoardPosition("1r5k/P7/8/8/8/8/8/7K w - - 0 1", "chess");
+    const from = parseSquare("a7")!;
+    const to = parseSquare("b8")!;
+    expect(getPromotionChoices({ position, from, to, piece: position.board.get(from) })).toEqual([
+      "queen",
+      "knight",
+      "rook",
+      "bishop",
+    ]);
   });
 
   it("selects only the queen encoding for an exploding black pawn capture", () => {

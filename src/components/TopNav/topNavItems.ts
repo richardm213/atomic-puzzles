@@ -1,3 +1,5 @@
+import { STANDARD_ANALYSIS_PATH } from "../../../shared/seo";
+
 export type NavItem = {
   to: string;
   label: string;
@@ -225,12 +227,20 @@ export const navItems: NavItem[] = [
     label: "Analysis",
     linkToPage: true,
     isActive: (pathname) =>
-      pathname === "/analysis" || pathname === "/practice" || pathname === "/openings",
+      pathname === "/analysis" ||
+      pathname === STANDARD_ANALYSIS_PATH ||
+      pathname === "/practice" ||
+      pathname === "/openings",
     children: [
       {
         to: "/analysis",
         label: "Analysis board",
         isActive: (pathname) => pathname === "/analysis",
+      },
+      {
+        to: STANDARD_ANALYSIS_PATH,
+        label: "Standard analysis",
+        isActive: (pathname) => pathname === STANDARD_ANALYSIS_PATH,
       },
       {
         to: "/openings",

@@ -195,8 +195,7 @@ export const disableFirefoxAtomicsWaitAsync = (
   });
 };
 
-const createSharedWasmMemory = (): WebAssembly.Memory => {
-  const initial = 1_024;
+export const createSharedWasmMemory = (initial = 1_024): WebAssembly.Memory => {
   let maximum = 32_767;
   let shrinkDivisor = 4;
   while (true) {

@@ -1,13 +1,15 @@
+import { INITIAL_FEN } from "chessops/fen";
 import type { TextareaHTMLAttributes } from "react";
 
-import { createAtomicPosition } from "../lib/chess/pgn";
-import { parseAtomicPgnInput } from "../lib/puzzles/puzzleSubmission";
+import { type BoardRules, createBoardPosition } from "../lib/chess/pgn";
+import { parseBoardPgnInput } from "../lib/puzzles/puzzleSubmission";
 import type { ChessboardState } from "../types/chessboard";
 import { normalizeBoardFen, useBoardDocumentField } from "./useBoardDocumentField";
 
 type BoardDocumentOptions = {
   fen: string;
   pgn: string;
+  rules?: BoardRules;
   boardState: ChessboardState | null;
   onCommitFen: (fen: string) => void;
   onCommitPgn: (pgn: string, initialFen?: string) => void;
@@ -29,6 +31,7 @@ export type BoardDocument = {
 export const useBoardDocument = ({
   fen,
   pgn,
+  rules = "atomic",
   boardState,
   onCommitFen,
   onCommitPgn,
@@ -41,7 +44,7 @@ export const useBoardDocument = ({
     (draft) => {
       const nextFen = normalizeBoardFen(draft);
       if (nextFen === fen) return fen;
-      createAtomicPosition(nextFen);
+      createBoardPosition(nextFen, rules);
       onCommitFen(nextFen);
       if (pgnAfterFenCommit) pgnInput.replace(pgnAfterFenCommit(nextFen));
       return nextFen;
@@ -52,9 +55,11 @@ export const useBoardDocument = ({
   const pgnInput = useBoardDocumentField(
     pgn,
     (draft) => {
-      const parsed = parseAtomicPgnInput(draft, "");
-      const initialFen = normalizeBoardFen(parsed.fen) || undefined;
-      if (initialFen) createAtomicPosition(initialFen);
+      const parsed = parseBoardPgnInput(draft, "", rules);
+      const initialFen =
+        normalizeBoardFen(parsed.fen) ||
+        (rules === "chess" && parsed.hadHeaders ? INITIAL_FEN : undefined);
+      if (initialFen) createBoardPosition(initialFen, rules);
       onCommitPgn(draft, initialFen);
       if (initialFen && initialFen !== fen) fenInput.replace(initialFen);
       return draft;
