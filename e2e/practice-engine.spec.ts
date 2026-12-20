@@ -72,6 +72,29 @@ test("practice equips saved opponent lists and only randomizes color at the stan
   await expect(page).toHaveURL(/\/practice\/rechesster$/);
   await expect.poll(async () => (await getSaved()).side).toBe("black");
   expect(randomRequests).toBe(0);
+
+  const listId = (await getSaved()).activeOpponentListId;
+  await page.getByRole("tab", { name: "General", exact: true }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect.poll(async () => (await getSaved()).activeOpponentListId).toBe(listId);
+  await page.getByRole("button", { name: "Start over", exact: true }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "General", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.evaluate(() => {
+    Math.random = () => 0.1;
+  });
+  const savedListTab = page.getByRole("tab", { name: /rechesster.*Opening opponents/ });
+  await savedListTab.click();
+  await expect(page).toHaveURL(/\/practice\/rechesster$/);
+  await expect(savedListTab).toHaveAttribute("aria-selected", "true");
+  await expect.poll(async () => (await getSaved()).activeOpponentListId).toBe(listId);
+  await expect.poll(async () => (await getSaved()).side).toBe("black");
+  expect(randomRequests).toBe(0);
+
   await page.evaluate(() => {
     Math.random = () => 0.1;
   });

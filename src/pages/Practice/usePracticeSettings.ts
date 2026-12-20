@@ -91,7 +91,6 @@ const practiceSettingsSchema = z
     const activeList = opponentLists.find(
       (list) =>
         list.id === value.activeOpponentListId &&
-        value.opponentSource === "player" &&
         opponentUsernames.length === 1 &&
         listContainsPlayer(list, opponentUsernames[0]),
     );

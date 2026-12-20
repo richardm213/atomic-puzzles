@@ -911,7 +911,7 @@ export const PracticePage = () => {
       if (firstRender && opponentSource === "player" && opponentUsernames.length > 0) {
         navigateToPracticeOpponents(opponentUsernames, true);
       } else if (!firstRender && opponentSource !== "general") {
-        updateSettings({ opponentSource: "general", activeOpponentListId: null });
+        updateSettings({ opponentSource: "general" });
         pauseForOpponentChange();
       }
       return;
@@ -1029,8 +1029,11 @@ export const PracticePage = () => {
   });
 
   const restartPracticeGame = (): void => {
-    if (activeOpponentList) equipOpponentList(activeOpponentList, practiceRootFen);
-    else pauseForOpponentChange();
+    if (opponentSource === "player" && activeOpponentList) {
+      equipOpponentList(activeOpponentList, practiceRootFen);
+    } else {
+      pauseForOpponentChange();
+    }
     setSessionStarted(false);
     boardDocument.resetDrafts(practiceRootFen, buildPracticePgn(practiceRootFen));
     queueNavigation(buildBoardLoadNavigation({ fen: practiceRootFen }));
@@ -1180,7 +1183,7 @@ export const PracticePage = () => {
 
   const showGeneralOpponent = (): void => {
     if (opponentSource === "general") return;
-    updateSettings({ opponentSource: "general", activeOpponentListId: null });
+    updateSettings({ opponentSource: "general" });
     navigateToPracticeOpponents([]);
     pauseForOpponentChange();
   };
