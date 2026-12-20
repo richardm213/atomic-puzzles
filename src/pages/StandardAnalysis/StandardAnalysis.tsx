@@ -188,6 +188,7 @@ export const StandardAnalysisPage = () => {
     toggleThreat: () => {
       if (!threatAvailable) return false;
       setThreatMode(!threatMode);
+      return undefined;
     },
     playBestMove: () => {
       const bestMove = analysis?.candidates[0]?.move;
@@ -269,7 +270,6 @@ export const StandardAnalysisPage = () => {
                 inline={notationLayout === "inline"}
                 onNavigate={(ply) => goTo({ type: "history", ply })}
                 onSelectVariation={selectVariation}
-                onCycleOptions={navigate}
                 {...editing}
               />
             }

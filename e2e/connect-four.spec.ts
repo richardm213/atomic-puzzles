@@ -62,6 +62,16 @@ test("plays a computer game and toggles analysis and the explorer without a data
   await page.getByRole("button", { name: "Hide opening explorer" }).click();
   await expect(explorer).toHaveCount(0);
 
+  await page.keyboard.press("Home");
+  await board.getByRole("button", { name: "Drop red at d1" }).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(board.getByRole("button", { name: "Drop yellow at d2" })).toBeEnabled();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(board.getByRole("button", { name: "Drop yellow at e2" })).toBeEnabled();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open settings" }).click();
   await page.getByRole("button", { name: "Engine settings", exact: true }).click();

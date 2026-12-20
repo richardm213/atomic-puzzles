@@ -1043,6 +1043,7 @@ export const AnalysisPage = ({
       initialPly={startingPlyFromFen(rootFen)}
       pinnedLineIndex={activeLineIndex}
       onSelect={navigateToAnalysisMove}
+      onCycleOptions={requestNavigation}
     />
   );
   const moveNotation = (

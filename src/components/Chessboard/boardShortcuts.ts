@@ -18,8 +18,8 @@ const commandByAction: Partial<Record<string, BoardShortcutCommand>> = {
 };
 
 const analysisLineKeys: Partial<Record<string, BoardShortcutCommand>> = {
-  ArrowUp: "start",
-  ArrowDown: "end",
+  ArrowUp: "previousOption",
+  ArrowDown: "nextOption",
   Home: "start",
   End: "end",
 };
@@ -82,6 +82,11 @@ export const useBoardShortcuts = (
     captureInteractive = false,
     analysisLineNavigation = false,
     preventArrowScroll = !disabled,
+  }: {
+    disabled?: boolean;
+    captureInteractive?: boolean;
+    analysisLineNavigation?: boolean;
+    preventArrowScroll?: boolean;
   } = {},
 ): void => {
   const settings = useKeyboardShortcutSettings();

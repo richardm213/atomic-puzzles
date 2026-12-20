@@ -2,6 +2,7 @@ import "./VariationTree.css";
 
 import type { ReactNode } from "react";
 
+import { orderedContinuationOptions } from "../../lib/analysis/continuationOptions";
 import {
   buildIndexedSolutionMoveTree,
   compareMoves,
@@ -11,6 +12,7 @@ import {
   movePrefix,
   orderedChildren,
   sameSolutionMove,
+  stripSolutionMoveAnnotation,
 } from "../../lib/chess/pgn";
 
 export type VariationOption = { move: string; lineIndex: number; plyIndex: number };
@@ -25,8 +27,10 @@ export const sortMatchingLineIndexes = (
   currentPly: number,
   indexes: number[],
 ): number[] =>
-  [...indexes].sort((a, b) =>
-    compareMoves(lines[a]?.[currentPly] ?? "", lines[b]?.[currentPly] ?? "", a, b),
+  [...indexes].sort(
+    (a, b) =>
+      Number(!lines[a]?.[currentPly]) - Number(!lines[b]?.[currentPly]) ||
+      compareMoves(lines[a]?.[currentPly] ?? "", lines[b]?.[currentPly] ?? "", a, b),
   );
 
 export const activeLineIndex = (indexes: number[], pinned: number | null, fallback = 0): number =>
@@ -37,13 +41,13 @@ export const variationOptions = (
   currentPly: number,
   indexes: number[],
 ): VariationOption[] => {
-  const options = new Map<string, VariationOption>();
-  indexes.forEach((lineIndex) => {
-    const move = lines[lineIndex]?.[currentPly];
-    if (move && !options.has(move)) options.set(move, { move, lineIndex, plyIndex: currentPly });
-  });
-  return [...options.values()].sort((a, b) =>
-    compareMoves(a.move, b.move, a.lineIndex, b.lineIndex),
+  return orderedContinuationOptions(
+    indexes.flatMap((lineIndex) => {
+      const move = lines[lineIndex]?.[currentPly];
+      return move
+        ? [{ key: stripSolutionMoveAnnotation(move), move, lineIndex, plyIndex: currentPly }]
+        : [];
+    }),
   );
 };
 

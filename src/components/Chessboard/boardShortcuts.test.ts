@@ -14,8 +14,10 @@ describe("boardShortcutCommand", () => {
     );
     const analysisCommand = (key: string) =>
       boardShortcutCommand(new KeyboardEvent("keydown", { key }), true, undefined, true);
-    expect(analysisCommand("ArrowUp")).toBe("start");
-    expect(analysisCommand("ArrowDown")).toBe("end");
+    expect(analysisCommand("ArrowUp")).toBe("previousOption");
+    expect(analysisCommand("Home")).toBe("start");
+    expect(analysisCommand("ArrowDown")).toBe("nextOption");
+    expect(analysisCommand("End")).toBe("end");
     expect(boardShortcutCommand(new KeyboardEvent("keydown", { key: "Backspace" }))).toBe(
       "previous",
     );

@@ -332,7 +332,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const [explanationSaveStatus, setExplanationSaveStatus] = useState<AsyncActionStatus>({
     state: "idle",
   });
-  const [pinnedSolutionLineIndex, setPinnedSolutionLineIndex] = useState<number | null>(null);
   const [correctAttemptsOnly, setCorrectAttemptsOnly] = useState(false);
   const [ratingEditorOpen, setRatingEditorOpen] = useState(false);
   const [ratingDraftLevel, setRatingDraftLevel] = useState<PuzzleLevel>(1);
@@ -1002,7 +1001,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   );
 
   const openPuzzleAnalysis = useCallback(() => {
-    setPinnedSolutionLineIndex(null);
     setSolutionNavigation(null);
     setActivePuzzleInfoTab(completionInfoTab);
   }, [completionInfoTab]);
@@ -1113,7 +1111,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     dispatchPuzzleSession({ type: "reset" });
     setAttemptRatingFeedback(null);
     setFeedbackBadgeId(0);
-    setPinnedSolutionLineIndex(null);
     setCustomSetRefreshState({ status: "idle" });
     testMissesRef.current = 0;
     setFinishedIntroKey("");
@@ -1455,15 +1452,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         setFeedbackBadgeId((current) => current + 1);
       }
 
-      if (
-        inAnalysis &&
-        previousLine.source === "solution" &&
-        nextLine.source === "solution" &&
-        previousLine.index !== nextLine.index
-      ) {
-        setPinnedSolutionLineIndex(nextLine.index);
-      }
-
       previousBoardSnapshotRef.current = {
         fen: nextBoardState.fen,
         view: nextBoardState.view,
@@ -1505,10 +1493,10 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     () =>
       activeLineIndex(
         sortedMatchingSolutionLineIndexes,
-        pinnedSolutionLineIndex,
+        viewedSolutionIndex ?? null,
         viewedSolutionIndex,
       ),
-    [viewedSolutionIndex, pinnedSolutionLineIndex, sortedMatchingSolutionLineIndexes],
+    [viewedSolutionIndex, sortedMatchingSolutionLineIndexes],
   );
   const activeSolutionLine = boardState.solutionLines?.[activeSolutionLineIndex] ?? [];
   const isOnSolutionPath =
@@ -1538,7 +1526,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     (lineIndex: number, moveIndex: number): void => {
       const target = variationLineState.lineTargets[lineIndex];
       if (!target) return;
-      if (target.source === "solution") setPinnedSolutionLineIndex(target.index);
       setSolutionNavigation(boardLineNavigation(target, moveIndex + 1));
     },
     [variationLineState.lineTargets],
@@ -1632,7 +1619,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const toggleGameReview = () => {
     if (!gameReview) return;
     if (isMobileLayout) setActivePuzzleInfoTab("solution");
-    setPinnedSolutionLineIndex(null);
     setBoardState(createInitialBoardState());
     const leaving = showGameMoves
       ? leaveGameReview(boardState, gameReview, puzzleMoveDocument)
@@ -2590,9 +2576,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         </>
       ) : null}
 
-      {isMobileLayout &&
-      !isStudyIntro &&
-      (hasAttemptedActivePuzzle || canGiveUp || resigning) ? (
+      {isMobileLayout && !isStudyIntro && (hasAttemptedActivePuzzle || canGiveUp || resigning) ? (
         <div className="mobileWorkflowPanel">
           <div className="mobileActionCard">{renderPuzzleInfoSection(true)}</div>
         </div>

@@ -16,6 +16,7 @@ import {
   formatSolutionMove,
   movePrefix,
   orderedChildren,
+  sameSolutionMove,
   splitSolutionMove,
 } from "../../lib/chess/pgn";
 import {
@@ -67,7 +68,8 @@ export const AnalysisContinuationChoices = ({
 
   const activeLine = activeLineIndex(matchingLines, pinnedLineIndex ?? null);
   const activeMove =
-    options.find((option) => option.lineIndex === activeLine)?.move ?? options[0]?.move;
+    options.find((option) => sameSolutionMove(option.move, lines[activeLine]?.[currentPly]))
+      ?.move ?? options[0]?.move;
   const ply = initialPly + currentPly;
 
   return (
@@ -280,7 +282,6 @@ export const AnalysisMoveTree = ({
     parent: TranspositionMoveNode,
     ply: number,
     keyPrefix: string,
-    preferredLine: number,
     forceMoveNumber = false,
   ): ReactNode[] => {
     const target = parent.transposition;
@@ -293,9 +294,8 @@ export const AnalysisMoveTree = ({
         ]
       : [];
     const children: TranspositionMoveNode[] = orderedChildren(parent);
-    const main = children.find((child) => child.lineIndexes.has(preferredLine)) ?? children[0];
+    const [main, ...variations] = children;
     if (target?.sharedContinuation || !main) return jump;
-    const variations = children.filter((child) => child !== main);
     return [
       ...jump,
       renderMove(main, ply, keyPrefix, forceMoveNumber),
@@ -306,17 +306,12 @@ export const AnalysisMoveTree = ({
           <span key={key} className={`analysisTreeVariation${block ? " block" : ""}`}>
             {block ? null : <span aria-hidden="true">(</span>}
             {renderMove(variation, ply, key, true)}
-            {renderContinuations(
-              variation,
-              ply + 1,
-              key,
-              variation.firstOccurrence?.lineIndex ?? 0,
-            )}
+            {renderContinuations(variation, ply + 1, key)}
             {block ? null : <span aria-hidden="true">)</span>}
           </span>
         );
       }),
-      ...renderContinuations(main, ply + 1, keyPrefix, preferredLine, variations.length > 0),
+      ...renderContinuations(main, ply + 1, keyPrefix, variations.length > 0),
     ];
   };
 
@@ -340,7 +335,7 @@ export const AnalysisMoveTree = ({
             {displayAtomicSan(formatSolutionMove(previousMove.san), rules)}
           </button>
         ) : null}
-        {renderContinuations(tree, 0, "root", 0, !previousMove && initialPly % 2 === 1)}
+        {renderContinuations(tree, 0, "root", !previousMove && initialPly % 2 === 1)}
       </div>
       {onCycleOptions && (
         <AnalysisContinuationChoices
@@ -349,6 +344,7 @@ export const AnalysisMoveTree = ({
           currentPly={currentPly}
           pinnedLineIndex={pinnedLineIndex}
           initialPly={initialPly}
+          rules={rules}
           onSelect={onSelect}
           onCycleOptions={onCycleOptions}
         />

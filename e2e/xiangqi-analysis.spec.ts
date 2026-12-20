@@ -81,7 +81,9 @@ test("shows a batch of scored Xiangqi moves with optional ChessDB continuations"
     "from",
   );
   await expect(movedPiece).toHaveAttribute("data-last", "to");
-  await expect(movedPiece.locator("img")).toHaveJSProperty("naturalWidth", 70);
+  await expect
+    .poll(() => movedPiece.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
   await page.keyboard.press("ArrowUp");
   await expect(board.getByRole("button", { name: "e3", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -92,6 +94,18 @@ test("shows a batch of scored Xiangqi moves with optional ChessDB continuations"
   await expect(board.getByRole("button", { name: "e3 red elephant" })).toBeFocused();
   await page.keyboard.press("Shift+ArrowUp");
   await expect(board.getByRole("button", { name: "e4 red pawn" })).toBeFocused();
+
+  await page.keyboard.press("Home");
+  await board.getByRole("button", { name: "e4 red pawn" }).click();
+  await board.getByRole("button", { name: "e5", exact: true }).click();
+  await expect(board.getByRole("button", { name: "e5 red pawn" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(board.getByRole("button", { name: "e5 red pawn" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(board.getByRole("button", { name: "e3 red elephant" })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(board).toBeInViewport({ ratio: 1 });

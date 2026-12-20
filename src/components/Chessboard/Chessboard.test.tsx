@@ -355,18 +355,24 @@ describe("Chessboard orchestration", () => {
         ["h3", "h4"],
       ] as const) {
         play(from, to);
-        act(() => vi.advanceTimersByTime(250));
+        act(() => {
+          vi.advanceTimersByTime(250);
+        });
       }
       expect(states.at(-1)?.lineMoves).toEqual(["Rc4", "Nd6", "h4", "Bxa3"]);
       play("c7", "b8");
       expect(
         screen.queryByRole("group", { name: "Choose a promotion piece" }),
       ).not.toBeInTheDocument();
-      act(() => vi.advanceTimersByTime(250));
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
       expect(states.at(-1)?.lineMoves?.slice(4)).toEqual(["cxb8=Q", "gxf3+"]);
 
       play("c4", "g4");
-      act(() => vi.advanceTimersByTime(250));
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
       expect(onAttemptResolved).toHaveBeenCalledWith(
         expect.objectContaining({ puzzleCorrect: true }),
       );
@@ -1362,6 +1368,107 @@ describe("Chessboard orchestration", () => {
       lineMoves: ["e4", "c5", "Nf3"],
       view: { line: { source: "custom", index: 1 }, position: 2 },
     });
+  });
+
+  it.each(["standard PGN", "puzzle solution"] as const)(
+    "cycles every nested continuation and resets the local default when revisiting a fork (%s)",
+    (source) => {
+      const pgn =
+        "1. e4 e5 (1... c5 2. Nf3 (2. Nc3 Nc6) (2. d4 cxd4) d6 (2... Nc6 3. Bb5 (3. d4) (3. Nc3)) 3. d4) 2. Nf3";
+      const states = renderBoard(
+        source === "standard PGN"
+          ? {
+              rules: "chess",
+              analysisLineNavigation: true,
+              solutionNavigation: { type: "loadPgn", fen: STARTING_FEN, pgn, ply: 0 },
+            }
+          : { solution: pgn, showSolution: true },
+      );
+      const press = (key: string) => fireEvent.keyDown(window, { key: `Arrow${key}` });
+      const expectPath = (played: string[], next?: string) => {
+        const { lineMoves = [], view, playback } = states.at(-1)!;
+        expect(view.position).toBe(played.length);
+        expect(lineMoves.slice(0, played.length)).toEqual(played);
+        expect(lineMoves[played.length]).toBe(next);
+        expect(playback?.next).toBe(next !== undefined);
+      };
+      press("Right");
+      expectPath(["e4"], "e5");
+      press("Down");
+      expectPath(["e4"], "c5");
+      press("Right");
+      expectPath(["e4", "c5"], "Nf3");
+      press("Down");
+      expectPath(["e4", "c5"], "Nc3");
+      press("Down");
+      expectPath(["e4", "c5"], "d4");
+      press("Down");
+      expectPath(["e4", "c5"], "Nf3");
+      press("Up");
+      expectPath(["e4", "c5"], "d4");
+      press("Right");
+      expectPath(["e4", "c5", "d4"], "cxd4");
+      press("Right");
+      expectPath(["e4", "c5", "d4", "cxd4"]);
+      press("Left");
+      press("Left");
+      expectPath(["e4", "c5"], "Nf3");
+      press("Right");
+      expectPath(["e4", "c5", "Nf3"], "d6");
+      press("Down");
+      expectPath(["e4", "c5", "Nf3"], "Nc6");
+      press("Right");
+      expectPath(["e4", "c5", "Nf3", "Nc6"], "Bb5");
+      press("Down");
+      expectPath(["e4", "c5", "Nf3", "Nc6"], "d4");
+      press("Down");
+      expectPath(["e4", "c5", "Nf3", "Nc6"], "Nc3");
+      press("Right");
+      expectPath(["e4", "c5", "Nf3", "Nc6", "Nc3"]);
+      press("Left");
+      expectPath(["e4", "c5", "Nf3", "Nc6"], "Bb5");
+      press("Right");
+      expectPath(["e4", "c5", "Nf3", "Nc6", "Bb5"]);
+      press("Left");
+      press("Left");
+      expectPath(["e4", "c5", "Nf3"], "d6");
+      press("Left");
+      expectPath(["e4", "c5"], "Nf3");
+      press("Left");
+      expectPath(["e4"], "e5");
+      press("Right");
+      expectPath(["e4", "e5"], "Nf3");
+      press("Left");
+      press("Down");
+      press("Right");
+      expectPath(["e4", "c5"], "Nf3");
+      // Playing a known move on the board also enters its existing branch.
+      play("g1", "f3");
+      expectPath(["e4", "c5", "Nf3"], "d6");
+      press("Up");
+      press("Right");
+      expectPath(["e4", "c5", "Nf3", "Nc6"], "Bb5");
+      expect(states.at(-1)?.customLines?.length ?? 0).toBe(source === "standard PGN" ? 7 : 0);
+    },
+  );
+
+  it("continues a saved prefix that also has longer variations", () => {
+    const states = renderBoard({
+      solutionNavigation: {
+        type: "loadPgn",
+        fen: STARTING_FEN,
+        pgn: "1. e4 (1. e4 e5 2. Nf3) (1. e4 c5)",
+      },
+    });
+    expect(states.at(-1)?.playback?.next).toBe(true);
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(states.at(-1)?.lineMoves?.slice(0, 2)).toEqual(["e4", "c5"]);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(states.at(-1)?.lineMoves?.slice(0, 2)).toEqual(["e4", "e5"]);
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(states.at(-1)?.view.position).toBe(3);
   });
 
   it("loads a requested PGN branch at the requested ply", () => {

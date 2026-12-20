@@ -152,8 +152,11 @@ export const getBoardMoveState = (boardState: ChessboardState | null, fallbackFe
     ...lineState,
     currentFen: boardState?.fen || fallbackFen,
     terminalOutcome: boardState?.winner ?? (boardState?.status === "Draw" ? "draw" : null),
-    canStepBack: !lineState.beforeIntro && lineState.currentPly > 0,
-    canStepForward: lineState.beforeIntro || lineState.currentPly < lineState.moveList.length,
+    canStepBack:
+      boardState?.playback?.previous ?? (!lineState.beforeIntro && lineState.currentPly > 0),
+    canStepForward:
+      boardState?.playback?.next ??
+      (lineState.beforeIntro || lineState.currentPly < lineState.moveList.length),
   } as const;
 };
 

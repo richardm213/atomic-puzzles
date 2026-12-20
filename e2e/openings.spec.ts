@@ -118,6 +118,14 @@ test("builds a repertoire, saves it, and trains a branch without replaying its p
                 blackWins: 2,
                 avgOpponentRating: null,
               },
+              {
+                uci: "d7d6",
+                games: 3,
+                whiteWins: 2,
+                draws: 0,
+                blackWins: 1,
+                avgOpponentRating: null,
+              },
             ]
           : [],
         recentGames: [],
@@ -249,8 +257,17 @@ test("builds a repertoire, saves it, and trains a branch without replaying its p
   await tree.getByRole("button", { name: "1. e4", exact: true }).click();
   await page.getByRole("button", { name: "Start opponent practice", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "FEN", exact: true })).toHaveValue(/2p5/);
+  // Both e5 and c5 are already present in the reviewed branches. The next
+  // opponent move must come from the remaining database continuations.
+  await expect(
+    rightPanel
+      .getByRole("list", { name: "Analysis variations" })
+      .getByRole("button", { name: /e5$/ }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Choose a different opponent move", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "FEN", exact: true })).toHaveValue(/4p3/);
+  await expect(page.getByRole("textbox", { name: "FEN", exact: true })).toHaveValue(
+    /^rnbqkbnr\/ppp1pppp\/3p4\/8\/4P3/,
+  );
   await page.getByRole("button", { name: "Pause opponent practice", exact: true }).click();
   await page.getByRole("button", { name: "Practice a random opponent", exact: true }).click();
   await expect(page.getByRole("tab", { name: /TestOpponent/ })).toBeVisible();

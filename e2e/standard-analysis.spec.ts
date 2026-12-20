@@ -50,6 +50,43 @@ test("standard analysis uses ordinary chess rules, variant navigation and the Ma
   await page.keyboard.press("ArrowLeft");
   await expect(fen).toHaveValue(/^rnbqkbnr\/ppp1pppp\/8\/3p4\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
 
+  await importPgn("1. e4 e5 (1... c5 2. Nf3 (2. Nc3) (2. d4)) 2. Nf3");
+  await page.getByRole("button", { name: "1. e4", exact: true }).click();
+  const choices = page.getByRole("group", { name: "Choose continuation" });
+  await expect(choices).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.getByRole("button", { name: /c5$/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.keyboard.press("ArrowRight");
+  await expect(choices.getByRole("button", { name: /Nf3$/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.getByRole("button", { name: /d4$/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.keyboard.press("ArrowRight");
+  const tree = page.getByRole("list", { name: "Analysis variations" });
+  await expect(tree.locator("button[aria-current=step]")).toHaveText(/d4/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(choices.getByRole("button", { name: /Nf3$/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.keyboard.press("ArrowRight");
+  await expect(tree.locator("button[aria-current=step]")).toHaveText(/Nf3/);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(choices.getByRole("button", { name: /e5$/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
   await importPgn('[SetUp "1"]\n[FEN "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]\n\n1. O-O O-O-O');
   await expect(fen).toHaveValue("2kr3r/8/8/8/8/8/8/R4RK1 w - - 2 2");
   await importPgn('[SetUp "1"]\n[FEN "1r5k/P7/8/8/8/8/8/7K w - - 0 1"]\n\n1. axb8=N');

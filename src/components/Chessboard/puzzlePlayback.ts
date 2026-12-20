@@ -8,6 +8,7 @@ import {
   type BoardRules,
   createAtomicPosition,
   createBoardPosition,
+  formatSolutionMove,
   moveFromUci,
   type UciSolutionLine,
 } from "../../lib/chess/pgn";
@@ -182,7 +183,7 @@ export const buildSolutionHistory = (
     const move = moveFromUci(position, uci);
     if (!move) return null;
 
-    const san = makeSan(position, move);
+    const san = formatSolutionMove(makeSan(position, move), entry.annotation);
     position.play(move);
     appendBoardMove(history, {
       fen: makeFen(position.toSetup()),

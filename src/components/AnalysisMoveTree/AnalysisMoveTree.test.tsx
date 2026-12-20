@@ -126,6 +126,29 @@ describe("AnalysisMoveTree", () => {
     expect(onCycleOptions).toHaveBeenCalledWith("nextOption");
   });
 
+  it("highlights the selected move even when multiple descendant lines share it", () => {
+    render(
+      <AnalysisContinuationChoices
+        lines={[
+          ["e4", "e5"],
+          ["e4", "c5", "Nf3"],
+          ["e4", "c5", "Nc3"],
+        ]}
+        moves={["e4", "c5", "Nc3"]}
+        currentPly={1}
+        pinnedLineIndex={2}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    const group = screen.getByRole("group", { name: "Choose continuation" });
+    expect(within(group).getAllByRole("button")).toHaveLength(2);
+    expect(within(group).getByRole("button", { name: /c5$/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  });
+
   it("navigates on click and opens the annotation menu only from the context menu", () => {
     const onAnnotate = vi.fn();
     const onSelect = vi.fn();

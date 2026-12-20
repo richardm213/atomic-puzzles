@@ -25,6 +25,11 @@ import {
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
 import { useVariantAnalysisSettings } from "../../hooks/useVariantAnalysisSettings";
+import {
+  defaultLineAt,
+  resolveBranchNavigation,
+  sequenceBranches,
+} from "../../lib/analysis/continuationOptions";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { type AtomicDbEvaluation, formatAtomicDbEvaluation } from "../../utils/atomicDb";
 import { useXiangqiAnalysis } from "./useXiangqiAnalysis";
@@ -66,6 +71,8 @@ export const XiangqiPage = () => {
   const boardRef = useRef<HTMLDivElement>(null);
   const { lines, active, ply } = history;
   const line = lines[active]!;
+  const branches = useMemo(() => sequenceBranches(lines), [lines]);
+  const canStepForward = Boolean(resolveBranchNavigation(branches, branches[active]!, ply, "next"));
   const played = useMemo(() => line.slice(0, ply), [line, ply]);
   const { position } = useMemo(() => playXiangqiLine(start, played), [start, played]);
   const moveLabels = useMemo(
@@ -103,7 +110,11 @@ export const XiangqiPage = () => {
       next.every((move, index) => move === candidate[index]);
     const existing = beginsWithNext(line) ? active : lines.findIndex(beginsWithNext);
     if (existing >= 0) {
-      setHistory({ lines, active: existing, ply: next.length });
+      setHistory({
+        lines,
+        active: defaultLineAt(branches, branches[existing]!, next.length)?.index ?? existing,
+        ply: next.length,
+      });
     } else if (ply === line.length) {
       setHistory({
         lines: lines.map((variation, index) => (index === active ? next : variation)),
@@ -116,17 +127,15 @@ export const XiangqiPage = () => {
   };
 
   const navigate = useCallback((command: PlaybackCommand) => {
-    if (command !== "start" && command !== "previous" && command !== "next" && command !== "end")
-      return false;
     setHistory((current) => {
-      const end = current.lines[current.active]!.length;
-      const next = {
-        start: 0,
-        previous: Math.max(0, current.ply - 1),
-        next: Math.min(end, current.ply + 1),
-        end,
-      };
-      return { ...current, ply: next[command] };
+      const branches = sequenceBranches(current.lines);
+      const next = resolveBranchNavigation(
+        branches,
+        branches[current.active]!,
+        current.ply,
+        command,
+      );
+      return next ? { ...current, active: next.line.index, ply: next.ply } : current;
     });
     return true;
   }, []);
@@ -134,7 +143,7 @@ export const XiangqiPage = () => {
   useBoardWheelNavigation({
     boardPanelRef: boardRef,
     canStepBack: ply > 0,
-    canStepForward: ply < line.length,
+    canStepForward,
     onNavigate: navigate,
   });
 
@@ -366,14 +375,22 @@ export const XiangqiPage = () => {
                 currentPly={ply}
                 pinnedLineIndex={active}
                 initialPly={(start.fullmoves - 1) * 2 + (start.turn === "black" ? 1 : 0)}
-                onSelect={(next, index) => setHistory({ lines, active: next, ply: index + 1 })}
+                onSelect={(next, index) => {
+                  const ply = index + 1;
+                  setHistory({
+                    lines,
+                    active: defaultLineAt(branches, branches[next]!, ply)?.index ?? next,
+                    ply,
+                  });
+                }}
+                onCycleOptions={navigate}
               />
             }
           />
           <AnalysisPlaybackBar
             ariaLabel="Move navigation"
             canStepBack={ply > 0}
-            canStepForward={ply < line.length}
+            canStepForward={canStepForward}
             onNavigate={navigate}
             leading={
               <>

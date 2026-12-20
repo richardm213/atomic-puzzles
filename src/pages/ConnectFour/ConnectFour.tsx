@@ -37,6 +37,11 @@ import {
 import { OpeningExplorerPanel } from "../../features/analysisWorkspace/OpeningExplorerPanel";
 import { type BoardActions, useBoardActionShortcuts } from "../../hooks/useBoardActionShortcuts";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
+import {
+  defaultLineAt,
+  resolveBranchNavigation,
+  sequenceBranches,
+} from "../../lib/analysis/continuationOptions";
 import { keyboardShortcutHint } from "../../lib/keyboardShortcuts";
 import type { PlaybackCommand } from "../../types/chessboard";
 import { formatConnectFourEvaluation } from "./connectFourEvaluation";
@@ -74,6 +79,7 @@ export const ConnectFourPage = () => {
   const [game, setGame] = useState<ComputerGame | null>(null);
   const { lines, lineIndex, ply } = history;
   const line = lines[lineIndex]!;
+  const branches = useMemo(() => sequenceBranches(lines), [lines]);
   const sequence = game?.sequence ?? line.slice(0, ply);
   const position = useMemo(() => connectFourPosition(sequence)!, [sequence]);
   const moveLines = useMemo(
@@ -84,7 +90,8 @@ export const ConnectFourPage = () => {
   const { columns, moves, turn, outcome, winningCells } = position;
   const lastMove = moves.at(-1);
   const canStepBack = !game && ply > 0;
-  const canStepForward = !game && ply < line.length;
+  const canStepForward =
+    !game && Boolean(resolveBranchNavigation(branches, branches[lineIndex]!, ply, "next"));
   const computerTurn = game !== null && !outcome && turn !== game.human;
   const paused = Boolean(game?.paused);
   const computerCanMove = computerTurn && !paused;
@@ -175,7 +182,11 @@ export const ConnectFourPage = () => {
       ? lineIndex
       : lines.findIndex((variation) => variation.startsWith(next));
     if (existing >= 0) {
-      setHistory({ lines, lineIndex: existing, ply: next.length });
+      setHistory({
+        lines,
+        lineIndex: defaultLineAt(branches, branches[existing]!, next.length)?.index ?? existing,
+        ply: next.length,
+      });
     } else if (ply === line.length) {
       setHistory({
         lines: lines.map((variation, index) => (index === lineIndex ? next : variation)),
@@ -204,17 +215,15 @@ export const ConnectFourPage = () => {
   const navigate = useCallback(
     (command: PlaybackCommand) => {
       if (game) return false;
-      if (command !== "start" && command !== "previous" && command !== "next" && command !== "end")
-        return false;
       setHistory((current) => {
-        const end = current.lines[current.lineIndex]!.length;
-        const next = {
-          start: 0,
-          previous: Math.max(0, current.ply - 1),
-          next: Math.min(end, current.ply + 1),
-          end,
-        };
-        return { ...current, ply: next[command] };
+        const branches = sequenceBranches(current.lines);
+        const next = resolveBranchNavigation(
+          branches,
+          branches[current.lineIndex]!,
+          current.ply,
+          command,
+        );
+        return next ? { ...current, lineIndex: next.line.index, ply: next.ply } : current;
       });
       return true;
     },
@@ -480,9 +489,16 @@ export const ConnectFourPage = () => {
                   moves={moveLines[lineIndex]!}
                   currentPly={ply}
                   pinnedLineIndex={lineIndex}
-                  onSelect={(nextLine, moveIndex) =>
-                    setHistory({ lines, lineIndex: nextLine, ply: moveIndex + 1 })
-                  }
+                  onSelect={(nextLine, moveIndex) => {
+                    const ply = moveIndex + 1;
+                    setHistory({
+                      lines,
+                      lineIndex:
+                        defaultLineAt(branches, branches[nextLine]!, ply)?.index ?? nextLine,
+                      ply,
+                    });
+                  }}
+                  onCycleOptions={navigate}
                 />
               }
             />

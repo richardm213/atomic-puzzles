@@ -1647,6 +1647,7 @@ export const PracticePage = () => {
                   initialPly={startingPlyFromFen(puzzleDraft.fen)}
                   pinnedLineIndex={draftBoard.activeLineIndex}
                   onSelect={navigateToDraftMove}
+                  onCycleOptions={(command) => setDraftNavigation({ type: "command", command })}
                 />
               </PuzzleComposer>
             ) : (
@@ -1673,6 +1674,7 @@ export const PracticePage = () => {
                 initialPly={startingPlyFromFen(practiceRootFen)}
                 pinnedLineIndex={activeLineIndex}
                 onSelect={navigateToAnalysisMove}
+                onCycleOptions={requestNavigation}
               />
             )
           }

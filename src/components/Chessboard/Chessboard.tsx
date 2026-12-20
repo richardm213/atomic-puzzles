@@ -61,7 +61,13 @@ import {
   historyMoveKeys,
   historyMoveSans,
 } from "./boardHistory";
-import { playBoardLine, resolvePlayback } from "./boardPlayback";
+import {
+  continuationLineForMove,
+  createPlaybackContext,
+  defaultLineAt,
+  playBoardLine,
+  resolvePlayback,
+} from "./boardPlayback";
 import { BoardPromotionPicker } from "./BoardPromotionPicker";
 import { BoardResizeHandle } from "./BoardResizeHandle";
 import { useBoardShortcuts } from "./boardShortcuts";
@@ -333,7 +339,6 @@ const ChessboardComponent = ({
   const solutionEntriesRef = useRef(solutionEntries);
   solutionEntriesRef.current = solutionEntries;
   const viewRef = useRef(initialBoardView());
-  const alternativeContinuationSelectedRef = useRef(false);
   const customVariationsRef = useRef(createVariationHistory());
   const transpositionHistoryRef = useRef<TranspositionHistorySnapshot | null>(null);
   const pieceStyle = useMemo(() => buildPieceStyle(pieceSet), [pieceSet]);
@@ -390,7 +395,7 @@ const ChessboardComponent = ({
   );
 
   const getPlaybackContext = useCallback((): Parameters<typeof resolvePlayback>[0] => {
-    const lines: Parameters<typeof resolvePlayback>[0]["lines"] = [];
+    const lines: Parameters<typeof createPlaybackContext>[3] = [];
     if (canBrowseSolution()) {
       solutionEntriesRef.current.forEach(({ history }, index) => {
         lines.push({ line: { source: "solution", index }, history });
@@ -403,13 +408,12 @@ const ChessboardComponent = ({
         if (history) lines.push({ line: { source: "custom", index }, history });
       });
     }
-    return {
-      history: historyRef.current,
-      view: viewRef.current,
-      canBrowseIntro: Boolean(initialIntroRef.current),
-      keepContinuation: alternativeContinuationSelectedRef.current,
+    return createPlaybackContext(
+      historyRef.current,
+      viewRef.current,
+      Boolean(initialIntroRef.current),
       lines,
-    };
+    );
   }, [analysisModeRef, canBrowseSolution]);
 
   const isMoveInputBlocked = useCallback(
@@ -556,7 +560,6 @@ const ChessboardComponent = ({
       retryLinesRef.current = [];
       viewRef.current.position = historyRef.current.index;
       viewRef.current.line = { source: "history" };
-      alternativeContinuationSelectedRef.current = false;
       customVariationsRef.current = createVariationHistory();
       transpositionHistoryRef.current = null;
       resetTraining({ locked, candidates, solved });
@@ -621,25 +624,23 @@ const ChessboardComponent = ({
       const previousActiveLine = viewRef.current.line;
       const history = historyRef.current;
       const nextFen = makeFen(position.toSetup());
-      const previousCustomHistory =
-        previousActiveLine.source === "custom"
-          ? variationHistoryAt(customVariationsRef.current, previousActiveLine.index)
-          : null;
-      const previousLineHistory = previousCustomHistory ?? history;
-      const previousContinuationKey = previousLineHistory.plies[history.index + 1]?.key;
-      const followsPreviousContinuation = previousContinuationKey === moveKey;
+      if (analysisModeRef.current) {
+        const knownLine = continuationLineForMove(getPlaybackContext(), moveKey);
+        if (knownLine) {
+          const continuedHistory = cloneBoardHistory(knownLine.history);
+          continuedHistory.index = history.index + 1;
+          historyRef.current = continuedHistory;
+          viewRef.current.line = knownLine.line;
+          return;
+        }
+      }
+      const previousContinuationKey = history.plies[history.index + 1]?.key;
       const createsCustomBranch =
         previousContinuationKey !== undefined && previousContinuationKey !== moveKey;
 
-      if (analysisModeRef.current && followsPreviousContinuation) {
-        if (previousCustomHistory) {
-          const continuedHistory = cloneBoardHistory(previousCustomHistory);
-          continuedHistory.index = history.index + 1;
-          historyRef.current = continuedHistory;
-        } else {
-          history.index += 1;
-        }
-        viewRef.current.line = previousActiveLine;
+      // A single imported mainline may still live directly in board history.
+      if (analysisModeRef.current && previousContinuationKey === moveKey) {
+        history.index += 1;
         return;
       }
 
@@ -676,7 +677,7 @@ const ChessboardComponent = ({
         viewRef.current.line = { source: "history" };
       }
     },
-    [allowedSolutionContinuations, analysisModeRef, canBrowseSolution],
+    [allowedSolutionContinuations, analysisModeRef, canBrowseSolution, getPlaybackContext],
   );
 
   const syncBoard = useCallback(
@@ -723,7 +724,7 @@ const ChessboardComponent = ({
   );
 
   const navigateTo = useCallback(
-    (target: number | "beforeIntro", keepContinuation = false): boolean => {
+    (target: number | "beforeIntro"): boolean => {
       const history = historyRef.current;
       if (!canNavigateBoard() || !history.plies.length) return false;
       assertBoardHistory(history);
@@ -740,7 +741,6 @@ const ChessboardComponent = ({
       if (!position) return false;
 
       cancelPremove();
-      alternativeContinuationSelectedRef.current = keepContinuation;
       history.index = targetIndex;
       // The opponent's move precedes puzzle ply zero; inspecting its starting
       // position must not add a training ply or briefly activate the puzzle root.
@@ -766,14 +766,21 @@ const ChessboardComponent = ({
       ply,
       activeLine,
       locked,
-      keepContinuation = false,
+      chooseDefault = false,
     }: {
       history: BoardHistory;
       ply?: number | undefined;
       activeLine: BoardLineRef;
       locked: boolean;
-      keepContinuation?: boolean;
+      chooseDefault?: boolean;
     }): void => {
+      if (chooseDefault && ply !== undefined && ply > 0) {
+        const preferred = defaultLineAt(getPlaybackContext().lines, history, ply);
+        if (preferred) {
+          history = cloneBoardHistory(preferred.history);
+          activeLine = preferred.line;
+        }
+      }
       history.index = Math.max(
         0,
         Math.min(ply ?? history.plies.length - 1, history.plies.length - 1),
@@ -785,14 +792,19 @@ const ChessboardComponent = ({
       if (!position) return;
 
       clearMoveEvaluationTimer();
-      alternativeContinuationSelectedRef.current = keepContinuation;
       viewRef.current.position = history.index;
       historyRef.current = history;
       viewRef.current.line = activeLine;
       interactionLockedRef.current = locked;
       syncBoard(position, step.lastMove);
     },
-    [interactionLockedRef, clearMoveEvaluationTimer, createBoardPosition, syncBoard],
+    [
+      interactionLockedRef,
+      clearMoveEvaluationTimer,
+      createBoardPosition,
+      getPlaybackContext,
+      syncBoard,
+    ],
   );
 
   const showSolutionLine = useCallback(
@@ -804,6 +816,7 @@ const ChessboardComponent = ({
         history: cloneBoardHistory(solutionEntry.history),
         ply: targetPly,
         activeLine: { source: "solution", index: lineIndex },
+        chooseDefault: true,
         locked: !analysisModeRef.current,
       });
     },
@@ -819,6 +832,7 @@ const ChessboardComponent = ({
         history: cloneBoardHistory(storedHistory),
         ply: targetPly,
         activeLine: { source: "custom", index: lineIndex },
+        chooseDefault: true,
         locked: false,
       });
     },
@@ -838,15 +852,11 @@ const ChessboardComponent = ({
           ply: target.position,
           activeLine: target.line.line,
           locked: isSolutionPlaybackLocked(),
-          keepContinuation: Boolean(target.selectsContinuation),
         });
         return true;
       }
 
-      return navigateTo(
-        target.position,
-        command === "next" && alternativeContinuationSelectedRef.current,
-      );
+      return navigateTo(target.position);
     },
     [
       activateHistory,
