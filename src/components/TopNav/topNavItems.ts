@@ -230,6 +230,7 @@ export const navItems: NavItem[] = [
       pathname === "/analysis" ||
       pathname === STANDARD_ANALYSIS_PATH ||
       pathname === "/practice" ||
+      pathname === "/practice/standard" ||
       pathname === "/openings",
     children: [
       {
@@ -251,6 +252,11 @@ export const navItems: NavItem[] = [
         to: "/practice",
         label: "Practice",
         isActive: (pathname) => pathname === "/practice",
+      },
+      {
+        to: "/practice/standard",
+        label: "Standard practice",
+        isActive: (pathname) => pathname === "/practice/standard",
       },
     ],
   },

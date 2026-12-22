@@ -87,7 +87,7 @@ export const useOpeningExplorerSplit = ({
   movePanelRef,
   defaultPercent,
 }: {
-  scope: "analysis" | "games" | "practice" | "puzzles" | "standard";
+  scope: "analysis" | "games" | "practice" | "puzzles" | "standard" | "standard-practice";
   enabled: boolean;
   panelRef: PanelRef;
   movePanelRef: PanelRef;

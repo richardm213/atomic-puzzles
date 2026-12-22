@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { usePersistedState } from "../../hooks/usePersistedState";
-import { createBoardPosition, legalMoveUcis, parseSolutionUciLines } from "../chess/pgn";
+import {
+  canonicalAtomicMoveUci,
+  createBoardPosition,
+  legalMoveUcis,
+  parseSolutionUciLines,
+} from "../chess/pgn";
 import { type StandardAnalysisState, type StandardSearch, StandardStockfish } from "./stockfish";
 
 const maxThreads = () => Math.max(1, Math.min(32, (navigator.hardwareConcurrency || 2) - 1));
@@ -28,11 +33,13 @@ const settingsSchema = z.object({
 });
 export type StandardEngineSettings = z.output<typeof settingsSchema>;
 export const standardMaxThreads = maxThreads;
-export const useStandardEngineSettings = () =>
+export const useStandardEngineSettings = (practice = false) =>
   usePersistedState<StandardEngineSettings>(
-    "atomic-puzzles.standard-analysis.engine",
+    practice
+      ? "atomic-puzzles.standard-practice.engine"
+      : "atomic-puzzles.standard-analysis.engine",
     settingsSchema,
-    defaultSettings,
+    () => ({ ...defaultSettings(), enabled: !practice }),
   );
 
 export const useStandardStockfish = (
@@ -41,6 +48,7 @@ export const useStandardStockfish = (
   fen: string,
   settings: StandardEngineSettings,
   suspended = false,
+  options: Pick<StandardSearch, "maxDepth" | "searchMoves" | "minimumThinkTimeMs"> = {},
 ) => {
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
   const [state, setState] = useState<StandardAnalysisState | null>(null);
@@ -48,11 +56,20 @@ export const useStandardStockfish = (
   const session = useRef<StandardStockfish | null>(null);
   const { enabled, network, threads, hashMiB, lineCount, seconds } = settings;
   const moveText = moves.join(" ");
+  const { maxDepth, minimumThinkTimeMs } = options;
+  const searchMovesKey = options.searchMoves?.join(" ");
   const job = useMemo<StandardSearch | null>(() => {
     if (suspended) return null;
     const pos = createBoardPosition(fen, "chess");
     if (pos.isEnd()) return null;
-    const legalCount = legalMoveUcis(pos).length;
+    const searchMoves =
+      searchMovesKey === undefined
+        ? undefined
+        : searchMovesKey
+            .split(" ")
+            .map((move) => canonicalAtomicMoveUci(pos, move))
+            .filter((move): move is string => move !== null);
+    const legalCount = searchMoves?.length ?? legalMoveUcis(pos).length;
     if (!legalCount) return null;
     const played =
       parseSolutionUciLines(rootFen, moveText, "chess")[0]?.map((move) => move.uci) ?? [];
@@ -62,12 +79,25 @@ export const useStandardStockfish = (
         ? `position fen ${rootFen}${played.length ? ` moves ${played.join(" ")}` : ""}`
         : `position fen ${fen}`;
     return {
-      key: JSON.stringify([positionCommand, network, threads, hashMiB, lineCount, seconds]),
+      key: JSON.stringify([
+        positionCommand,
+        network,
+        threads,
+        hashMiB,
+        lineCount,
+        seconds,
+        maxDepth,
+        searchMovesKey,
+        minimumThinkTimeMs,
+      ]),
       positionCommand,
       lineCount: Math.min(lineCount, legalCount),
       threads,
       hashMiB,
       seconds,
+      ...(maxDepth ? { maxDepth } : {}),
+      ...(searchMoves ? { searchMoves } : {}),
+      ...(minimumThinkTimeMs ? { minimumThinkTimeMs } : {}),
     };
   }, [
     rootFen,
@@ -80,6 +110,9 @@ export const useStandardStockfish = (
     lineCount,
     seconds,
     suspended,
+    maxDepth,
+    searchMovesKey,
+    minimumThinkTimeMs,
   ]);
 
   useEffect(() => {
@@ -88,8 +121,8 @@ export const useStandardStockfish = (
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   useEffect(() => {
-    if (!enabled || !visible) return;
     setState(null);
+    if (!enabled || !visible) return;
     const engine = new StandardStockfish(network, setState);
     session.current = engine;
     return () => {

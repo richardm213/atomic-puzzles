@@ -767,6 +767,9 @@ export const TopNav = () => {
                     ) : (
                       <EngineSettings
                         practice={pathname === "/practice" || pathname.startsWith("/practice/")}
+                        standard={
+                          pathname === "/practice/standard" || pathname === "/analysis/standard"
+                        }
                       />
                     )}
                   </div>

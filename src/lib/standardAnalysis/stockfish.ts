@@ -20,6 +20,9 @@ export type StandardSearch = {
   threads: number;
   hashMiB: number;
   seconds: number;
+  maxDepth?: number;
+  searchMoves?: readonly string[];
+  minimumThinkTimeMs?: number;
 };
 export type StandardAnalysisState = {
   key: string;
@@ -128,6 +131,8 @@ export class StandardStockfish {
   private publishTimer: number | undefined;
   private startupTimer: number | undefined;
   private stopTimer: number | undefined;
+  private readyTimer: number | undefined;
+  private searchStartedAt = 0;
   private options = { threads: 0, hashMiB: 0, lineCount: 0 };
 
   constructor(
@@ -164,6 +169,7 @@ export class StandardStockfish {
 
   search(job: StandardSearch | null): void {
     this.pending = job;
+    window.clearTimeout(this.readyTimer);
     window.clearTimeout(this.publishTimer);
     this.publishTimer = undefined;
     if (job) this.emit(job, this.error ? "error" : "loading", this.cache.get(job.key) ?? []);
@@ -203,7 +209,13 @@ export class StandardStockfish {
       this.module.uci(`setoption name MultiPV value ${lineCount}`);
     this.options = { threads, hashMiB, lineCount };
     this.module.uci(job.positionCommand);
-    this.module.uci(job.seconds ? `go movetime ${job.seconds * 1000}` : "go infinite");
+    this.searchStartedAt = performance.now();
+    const limits = [
+      ...(job.seconds ? [`movetime ${Math.round(job.seconds * 1000)}`] : []),
+      ...(job.maxDepth ? [`depth ${job.maxDepth}`] : []),
+    ];
+    if (job.searchMoves?.length) limits.push(`searchmoves ${job.searchMoves.join(" ")}`);
+    this.module.uci(`go ${limits.length ? limits.join(" ") : "infinite"}`);
     this.emit(job, "searching");
   }
 
@@ -228,7 +240,19 @@ export class StandardStockfish {
         this.cache.set(job.key, this.candidates);
         if (this.cache.size > 64) this.cache.delete(this.cache.keys().next().value!);
       }
-      if (!this.stopping) this.emit(job, "ready");
+      if (!this.stopping) {
+        // A short, broad MultiPV search can finish before a complete iteration.
+        // Retain the legal bestmove to avoid stalling an opponent on low speeds.
+        const bestMove = /^bestmove ([a-h][1-8][a-h][1-8][qrbn]?)/.exec(line)?.[1];
+        if (job.minimumThinkTimeMs && !this.candidates.length && bestMove) {
+          this.candidates = [{ move: bestMove, multipv: 1, scoreType: "cp", score: 0 }];
+        }
+        const remaining =
+          (job.minimumThinkTimeMs ?? 0) - (performance.now() - this.searchStartedAt);
+        if (remaining > 0) {
+          this.readyTimer = window.setTimeout(() => this.emit(job, "ready"), remaining);
+        } else this.emit(job, "ready");
+      }
       this.stopping = false;
       this.startPending();
       return;
@@ -263,6 +287,7 @@ export class StandardStockfish {
     window.clearTimeout(this.startupTimer);
     window.clearTimeout(this.stopTimer);
     window.clearTimeout(this.publishTimer);
+    window.clearTimeout(this.readyTimer);
     const module = this.module;
     this.module = undefined;
     module?.uci("quit");

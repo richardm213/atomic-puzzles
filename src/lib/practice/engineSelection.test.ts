@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { classifyPracticeMove } from "../../../shared/domain/gameAnalysis";
 import type { AtomicDbPosition } from "../../utils/atomicDb";
-import { choosePracticeEngineMove } from "./engineSelection";
+import { choosePracticeEngineMove, chooseStandardPracticeMove } from "./engineSelection";
 import {
   handoffApplies,
   normalizePracticeEngineSettings,
@@ -354,4 +354,18 @@ it("does not let numerous short forced losses overwhelm the best defensive moves
   );
   expect(chosen.filter((move) => move === "e7e5").length).toBeGreaterThan(125);
   expect(chosen.filter((move) => move === "g4e6").length).toBeLessThan(5);
+});
+
+it("uses standard Stockfish scores from the side to move and excludes already played moves", () => {
+  const fen = initial.replace(" w ", " b ");
+  const settings = normalizePracticeEngineSettings({ strength: 12 });
+  const candidates = [
+    { move: "e7e5", scoreType: "cp" as const, score: 30, multipv: 1 },
+    { move: "d7d5", scoreType: "cp" as const, score: 20, multipv: 2 },
+    { move: "g8f6", scoreType: "cp" as const, score: -400, multipv: 3 },
+  ];
+  expect(chooseStandardPracticeMove(fen, candidates, settings, undefined, () => 0)).toBe("e7e5");
+  expect(chooseStandardPracticeMove(fen, candidates, settings, new Set(["e7e5"]), () => 0)).toBe(
+    "d7d5",
+  );
 });

@@ -1,16 +1,17 @@
 import { attacks } from "chessops/attacks";
+import type { Position } from "chessops/chess";
 
 import {
   canonicalAtomicMoveUci,
-  createAtomicPosition,
+  createBoardPosition,
   moveFromUci,
 } from "../../../shared/domain/chess/pgn";
 import { classifyPracticeMove, type ReviewScore } from "../../../shared/domain/gameAnalysis";
 import { type AtomicDbPosition, getAtomicDbMoveEvaluation } from "../../utils/atomicDb";
 import { PRACTICE_PRESETS, type PracticeEngineSettings } from "./engineSettings";
+import type { EngineCandidate } from "./fairyStockfish";
 
 const values = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 };
-type Position = ReturnType<typeof createAtomicPosition>;
 const material = (p: Position, color: "white" | "black") => {
   let total = 0;
   for (const square of p.board[color]) total += values[p.board.get(square)!.role];
@@ -23,7 +24,7 @@ const pressure = (p: Position, color: "white" | "black"): number => {
   for (const square of p.board[color]) {
     const piece = p.board.get(square)!;
     for (const target of attacks(piece, square, p.board.occupied)) {
-      // In atomic a capture beside the king is a threat too.
+      // Attacks around the opposing king measure pressure in both variants.
       if (Math.max(Math.abs((target & 7) - (king & 7)), Math.abs((target >> 3) - (king >> 3))) <= 1)
         total++;
     }
@@ -76,22 +77,22 @@ const mateWeight = (
   return rankBias * resistance * shortMate;
 };
 
-export const choosePracticeEngineMove = (
-  fen: string,
-  position: AtomicDbPosition,
+type PracticeCandidate = { uci: string } & EvaluatedMove;
+
+const chooseEvaluatedPracticeMove = (
+  root: Position,
+  evaluated: PracticeCandidate[],
   lines: Record<string, string[]>,
   settings: PracticeEngineSettings,
-  excluded: ReadonlySet<string> = new Set(),
-  random = Math.random,
+  excluded: ReadonlySet<string>,
+  random: () => number,
 ): string | null => {
-  const root = createAtomicPosition(fen);
   const us = root.turn;
   const them = us === "white" ? "black" : "white";
-  const legalCandidates = position.moves.flatMap((candidate) => {
-    if (excluded.has(canonicalAtomicMoveUci(root, candidate.uci) ?? candidate.uci)) return [];
-    const move = moveFromUci(root, candidate.uci);
-    const evaluation = scoreFor(candidate, fen);
-    return move && root.isLegal(move) && evaluation ? [{ candidate, move, ...evaluation }] : [];
+  const legalCandidates = evaluated.flatMap(({ uci, ...evaluation }) => {
+    if (excluded.has(canonicalAtomicMoveUci(root, uci) ?? uci)) return [];
+    const move = moveFromUci(root, uci);
+    return move && root.isLegal(move) ? [{ candidate: { uci }, move, ...evaluation }] : [];
   });
   const candidates = legalCandidates.sort((left, right) => right.value - left.value);
   const best = candidates[0];
@@ -131,7 +132,7 @@ export const choosePracticeEngineMove = (
     const after = root.clone();
     after.play(c.move);
     const givesCheck = after.isCheck();
-    // Measure the full explosion AND the principal reply, rather than treating every capture as a gain.
+    // Include the principal reply when evaluating material gains.
     const reply = lines[c.candidate.uci]?.[1];
     if (reply) {
       const move = moveFromUci(after, reply);
@@ -140,7 +141,7 @@ export const choosePracticeEngineMove = (
     const gain =
       material(after, us) - material(after, them) - (material(root, us) - material(root, them));
     // Follow the available principal line through four move pairs so material
-    // threats count, while later recaptures and explosions offset temporary gains.
+    // threats count, while later recaptures offset temporary gains.
     const materialPosition = after.clone();
     for (const uci of lines[c.candidate.uci]?.slice(2, 8) ?? []) {
       const move = moveFromUci(materialPosition, uci);
@@ -196,3 +197,49 @@ export const choosePracticeEngineMove = (
   }
   return weighted.at(-1)?.uci ?? null;
 };
+
+export const choosePracticeEngineMove = (
+  fen: string,
+  position: AtomicDbPosition,
+  lines: Record<string, string[]>,
+  settings: PracticeEngineSettings,
+  excluded: ReadonlySet<string> = new Set(),
+  random = Math.random,
+): string | null =>
+  chooseEvaluatedPracticeMove(
+    createBoardPosition(fen),
+    position.moves.flatMap((move) => {
+      const evaluation = scoreFor(move, fen);
+      return evaluation ? [{ uci: move.uci, ...evaluation }] : [];
+    }),
+    lines,
+    settings,
+    excluded,
+    random,
+  );
+
+export const chooseStandardPracticeMove = (
+  fen: string,
+  candidates: EngineCandidate[],
+  settings: PracticeEngineSettings,
+  excluded: ReadonlySet<string> = new Set(),
+  random = Math.random,
+): string | null =>
+  chooseEvaluatedPracticeMove(
+    createBoardPosition(fen, "chess"),
+    candidates.map(({ move, scoreType, score }) => ({
+      uci: move,
+      score:
+        scoreType === "mate"
+          ? { type: "mate", value: score > 0 ? 1 : -1 }
+          : { type: "cp", value: score },
+      value: scoreType === "mate" ? Math.sign(score) * 100000 - score : score,
+      mate: scoreType === "mate" ? score : null,
+    })),
+    Object.fromEntries(
+      candidates.map(({ move, principalVariation }) => [move, principalVariation ?? [move]]),
+    ),
+    settings,
+    excluded,
+    random,
+  );

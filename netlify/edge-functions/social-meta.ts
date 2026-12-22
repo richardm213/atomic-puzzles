@@ -96,6 +96,10 @@ const staticMetadata: Record<string, SocialMetadata> = {
     title: "Atomic Chess Opening Practice",
     description: "Practice atomic openings against the game database or a selected player.",
   },
+  "/practice/standard": {
+    title: "Standard Chess Practice",
+    description: "Practice standard chess against the Masters database and Stockfish.",
+  },
   "/puzzles/endgames": {
     title: "Atomic Endgame Practice",
     description: "Practice timed atomic queen endgames and compare leaderboard results.",

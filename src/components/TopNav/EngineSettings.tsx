@@ -49,13 +49,19 @@ const RatingInput = ({
   );
 };
 
-export const EngineSettings = ({ practice }: { practice: boolean }) => {
+export const EngineSettings = ({
+  practice,
+  standard = false,
+}: {
+  practice: boolean;
+  standard?: boolean;
+}) => {
   const { localAnalysisEngine, setLocalAnalysisEngine, showBestMoveArrow, setShowBestMoveArrow } =
     useAppSettings();
   const { settings, updateSettings } = usePracticeSettings();
   const [localModels, setLocalModels] = useState({ rechesster: false, human: false });
   useEffect(() => {
-    if (!import.meta.env.DEV || !practice) return;
+    if (!import.meta.env.DEV || !practice || standard) return;
     const controller = new AbortController();
     void fetch("/api/practice-replica", { signal: controller.signal })
       .then((response) => response.json())
@@ -64,28 +70,30 @@ export const EngineSettings = ({ practice }: { practice: boolean }) => {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [practice]);
+  }, [practice, standard]);
   return (
     <>
-      <div className="navSettingsField">
-        <label className="navSettingsLabel" htmlFor="local-analysis-engine-select">
-          Analysis engine
-        </label>
-        <select
-          id="local-analysis-engine-select"
-          value={localAnalysisEngine}
-          onChange={(event) =>
-            setLocalAnalysisEngine(
-              event.target.value === "fairy-stockfish-14"
-                ? "fairy-stockfish-14"
-                : "atomic-stockfish",
-            )
-          }
-        >
-          <option value="atomic-stockfish">Atomic-Stockfish</option>
-          <option value="fairy-stockfish-14">Fairy-Stockfish 14</option>
-        </select>
-      </div>
+      {!standard ? (
+        <div className="navSettingsField">
+          <label className="navSettingsLabel" htmlFor="local-analysis-engine-select">
+            Analysis engine
+          </label>
+          <select
+            id="local-analysis-engine-select"
+            value={localAnalysisEngine}
+            onChange={(event) =>
+              setLocalAnalysisEngine(
+                event.target.value === "fairy-stockfish-14"
+                  ? "fairy-stockfish-14"
+                  : "atomic-stockfish",
+              )
+            }
+          >
+            <option value="atomic-stockfish">Atomic-Stockfish</option>
+            <option value="fairy-stockfish-14">Fairy-Stockfish 14</option>
+          </select>
+        </div>
+      ) : null}
       <label className="navSettingsCheckbox">
         <span>Best move arrow</span>
         <input
@@ -96,28 +104,30 @@ export const EngineSettings = ({ practice }: { practice: boolean }) => {
       </label>
       {practice ? (
         <>
-          <div className="navSettingsField">
-            <label className="navSettingsLabel" htmlFor="practice-opponent-model">
-              Opponent
-            </label>
-            <select
-              id="practice-opponent-model"
-              value={settings.opponentModel}
-              onChange={(event) =>
-                updateSettings({
-                  opponentModel:
-                    event.target.value === "rechesster" || event.target.value === "human"
-                      ? event.target.value
-                      : "database",
-                })
-              }
-            >
-              <option value="database">Database / engine</option>
-              {localModels.rechesster ? <option value="rechesster">Rechesster</option> : null}
-              {localModels.human ? <option value="human">Human model (local)</option> : null}
-            </select>
-          </div>
-          {settings.opponentModel === "human" ? (
+          {!standard ? (
+            <div className="navSettingsField">
+              <label className="navSettingsLabel" htmlFor="practice-opponent-model">
+                Opponent
+              </label>
+              <select
+                id="practice-opponent-model"
+                value={settings.opponentModel}
+                onChange={(event) =>
+                  updateSettings({
+                    opponentModel:
+                      event.target.value === "rechesster" || event.target.value === "human"
+                        ? event.target.value
+                        : "database",
+                  })
+                }
+              >
+                <option value="database">Database / engine</option>
+                {localModels.rechesster ? <option value="rechesster">Rechesster</option> : null}
+                {localModels.human ? <option value="human">Human model (local)</option> : null}
+              </select>
+            </div>
+          ) : null}
+          {!standard && settings.opponentModel === "human" ? (
             <>
               <RatingInput
                 id="practice-humanRating"
@@ -139,9 +149,10 @@ export const EngineSettings = ({ practice }: { practice: boolean }) => {
               </p>
             </>
           ) : null}
-          {settings.opponentModel === "database" ? (
+          {standard || settings.opponentModel === "database" ? (
             <PracticeEngineSettings
               value={settings.engine}
+              standard={standard}
               onChange={(engine) => updateSettings({ engine })}
             />
           ) : null}

@@ -216,9 +216,16 @@ test("practice hands off below the game threshold and honors engine speed", asyn
       },
     }),
   );
-  await page.route("**/api/atomicdb-analysis?**", (route) =>
-    route.fulfill({ status: 404, json: { code: "position_not_found" } }),
-  );
+  let releaseAtomicDb!: () => void;
+  const delayedAtomicDb = new Promise<void>((resolve) => {
+    releaseAtomicDb = resolve;
+  });
+  await page.route("**/api/atomicdb-analysis?**", async (route) => {
+    await delayedAtomicDb;
+    await route
+      .fulfill({ status: 404, json: { code: "position_not_found" } })
+      .catch(() => undefined);
+  });
   // Exercise the real browser worker connection and board playback without fetching the hosted NNUE.
   await page.route("**/engines/atomic-stockfish/*/atomic-stockfish-gzip.worker.js", (route) =>
     route.fulfill({
@@ -284,10 +291,15 @@ test("practice hands off below the game threshold and honors engine speed", asyn
   });
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   // The exported FEN proves the worker's move actually reached the board.
-  await expect(page.getByRole("textbox", { name: "FEN", exact: true })).toHaveValue(
-    /^rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b /,
-  );
-  expect(searchCommands).toContain("go movetime 150 depth 4");
+  try {
+    await expect(page.getByText("AtomicDB…", { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "FEN", exact: true })).toHaveValue(
+      /^rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b /,
+    );
+    expect(searchCommands).toContain("go movetime 150 depth 4");
+  } finally {
+    releaseAtomicDb();
+  }
 });
 
 test("practice keeps its PGN and position when creating puzzles or changing opponents", async ({

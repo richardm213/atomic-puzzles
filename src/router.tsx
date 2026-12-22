@@ -64,6 +64,10 @@ const StandardAnalysisPage = lazyRouteComponent(
   () => import("./pages/StandardAnalysis/StandardAnalysis"),
   "StandardAnalysisPage",
 );
+const StandardPracticePage = lazyRouteComponent(
+  () => import("./pages/StandardAnalysis/StandardAnalysis"),
+  "StandardPracticePage",
+);
 const XiangqiPage = lazyRouteComponent(() => import("./pages/Xiangqi/Xiangqi"), "XiangqiPage");
 const ConnectFourPage = lazyRouteComponent(
   () => import("./pages/ConnectFour/ConnectFour"),
@@ -437,6 +441,12 @@ const practiceRoute = createRoute({
   component: PracticePage,
 });
 
+const standardPracticeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/practice/standard",
+  component: StandardPracticePage,
+});
+
 const endgamePracticeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/puzzles/endgames",
@@ -582,6 +592,13 @@ const awcSemifinalsPredictionMarketRoute = createRoute({
 const awcFinalsPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-finals",
+  loader: loadPredictionMarketRoute,
+  component: PredictionMarketPage,
+});
+
+const awcGrandFinalPredictionMarketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/betting/awc-2026-grand-final",
   loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
@@ -1109,6 +1126,7 @@ const routeTree = rootRoute.addChildren([
   gameRoute,
   legacyGameRoute,
   practiceRoute,
+  standardPracticeRoute,
   openingPracticeRoute,
   endgamePracticeRoute,
   recentRoute,
@@ -1124,6 +1142,7 @@ const routeTree = rootRoute.addChildren([
   retiredAwcSideBetsRoute,
   awcSemifinalsPredictionMarketRoute,
   awcFinalsPredictionMarketRoute,
+  awcGrandFinalPredictionMarketRoute,
   awcQuarterfinalsPredictionMarketRoute,
   awcLosersRound1PredictionMarketRoute,
   awcLosersRound2PredictionMarketRoute,

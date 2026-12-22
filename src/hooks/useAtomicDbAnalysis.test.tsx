@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { normalizePracticeEngineSettings } from "../lib/practice/engineSettings";
 import { analyzeFairyStockfishPosition } from "../lib/practice/fairyStockfish";
-import { practiceEngineSearchOptions } from "../lib/practice/moveSource";
+import {
+  PRACTICE_ATOMIC_DB_TIMEOUT_MS,
+  practiceEngineSearchOptions,
+} from "../lib/practice/moveSource";
 import { getAtomicDbPositionEvaluation } from "../utils/atomicDb";
 import { useAtomicDbAnalysis } from "./useAtomicDbAnalysis";
 
@@ -610,7 +613,7 @@ describe("useAtomicDbAnalysis", () => {
       const { result } = renderHook(() =>
         useAtomicDbAnalysis(fen, practiceEngineSearchOptions(fen, settings, true)),
       );
-      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      await act(() => vi.advanceTimersByTimeAsync(PRACTICE_ATOMIC_DB_TIMEOUT_MS - 1));
       expect(result.current.status).toBe("loading");
       expect(analyzeWithEngineMock).not.toHaveBeenCalled();
       const moves = complete ? ["d2d4", "e2e4", "g1f3", "b1c3", "e2e3", "c2c4"] : ["d2d4"];
@@ -639,6 +642,46 @@ describe("useAtomicDbAnalysis", () => {
       }
     },
   );
+
+  it("falls back promptly when practice AtomicDB is delayed and ignores the late response", async () => {
+    vi.useFakeTimers();
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 631";
+    let resolveDatabase!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveDatabase = resolve;
+          }),
+      ),
+    );
+    analyzeWithEngineMock.mockResolvedValue([
+      { move: "e2e4", multipv: 1, scoreType: "cp", score: 80 },
+    ]);
+    const settings = normalizePracticeEngineSettings({ speed: 4, strength: 12 });
+    const { result } = renderHook(() =>
+      useAtomicDbAnalysis(fen, practiceEngineSearchOptions(fen, settings, true)),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(PRACTICE_ATOMIC_DB_TIMEOUT_MS - 1));
+    expect(analyzeWithEngineMock).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(analyzeWithEngineMock).toHaveBeenCalledOnce();
+    expect(result.current.source).toBe("engine");
+    await act(() => vi.advanceTimersByTimeAsync(settings.maxThinkTimeMs));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.result?.position?.bestMove).toBe("e2e4");
+    await act(async () =>
+      resolveDatabase(
+        bundleResponse({
+          moves: ["d2d4", "g1f3", "b1c3", "e2e3", "c2c4"].map((uci) => ({ uci, score: 100 })),
+        }),
+      ),
+    );
+    expect(result.current.source).toBe("engine");
+    expect(result.current.result?.position?.bestMove).toBe("e2e4");
+    expect(analyzeWithEngineMock).toHaveBeenCalledOnce();
+  });
 
   it("searches only unplayed practice moves when the AtomicDB candidates are exhausted", async () => {
     vi.useFakeTimers();

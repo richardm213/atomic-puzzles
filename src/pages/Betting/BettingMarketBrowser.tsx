@@ -36,6 +36,7 @@ const singleColumnGroups = new Set([
   "awc-2026-quarterfinals",
   "awc-2026-semifinals",
   "awc-2026-finals",
+  "awc-2026-grand-final",
   "awc-2026-losers-round-1",
   "awc-2026-losers-round-2",
   "awc-2026-losers-round-3",

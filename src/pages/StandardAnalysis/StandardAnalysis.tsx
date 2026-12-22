@@ -1,5 +1,8 @@
 import "./StandardAnalysis.css";
+import "../Practice/Practice.css";
 
+import { faBookOpen, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { INITIAL_FEN } from "chessops/fen";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
@@ -10,7 +13,9 @@ import { AnalysisEvaluationBar } from "../../components/AtomicDbEngine/AnalysisE
 import { BoardWorkspace } from "../../components/BoardWorkspace/BoardWorkspace";
 import { buildPgnHistory } from "../../components/Chessboard/pgnHistory";
 import { MoveNotation } from "../../components/MoveNotation/MoveNotation";
+import { PracticeMoveButtons } from "../../components/PracticeMoveButtons/PracticeMoveButtons";
 import { Seo } from "../../components/Seo/Seo";
+import { ShareExportPanel } from "../../components/ShareExportPanel/ShareExportPanel";
 import { AnalysisEngineExplorerPanels } from "../../features/analysisWorkspace/AnalysisEngineExplorerPanels";
 import { AnalysisToolbar } from "../../features/analysisWorkspace/AnalysisToolbar";
 import {
@@ -18,6 +23,7 @@ import {
   AnalysisWorkspacePanel,
 } from "../../features/analysisWorkspace/AnalysisWorkspaceLayout";
 import {
+  OpeningExplorerCompactHeader,
   OpeningExplorerPanel,
   OpeningExplorerResizeHandle,
 } from "../../features/analysisWorkspace/OpeningExplorerPanel";
@@ -33,7 +39,7 @@ import { useBoardMoveEditing } from "../../hooks/useBoardMoveEditing";
 import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
 import { useMoveNotationLayout } from "../../hooks/useMoveNotationLayout";
 import { useOpeningExplorer } from "../../hooks/useOpeningExplorer";
-import { usePersistedState } from "../../hooks/usePersistedState";
+import { readPersistedState, usePersistedState } from "../../hooks/usePersistedState";
 import { useWorkspaceShortcuts } from "../../hooks/useWorkspaceShortcuts";
 import { buildBoardLoadNavigation } from "../../lib/analysis/boardLoading";
 import { boardVariationNavigation, getBoardMoveState } from "../../lib/analysis/boardState";
@@ -43,27 +49,84 @@ import {
   startingPlyFromFen,
   toComparableUci,
 } from "../../lib/chess/pgn";
+import { excludePracticeMoves, practiceUnplayedMoves } from "../../lib/practice/continuations";
+import { chooseStandardPracticeMove } from "../../lib/practice/engineSelection";
+import {
+  handoffApplies,
+  PRACTICE_SEARCH_LIMITS,
+  type PracticeHandoff,
+} from "../../lib/practice/engineSettings";
+import { PRACTICE_AUTOMOVE_MIN_THINK_MS } from "../../lib/practice/moveSource";
 import { fetchMastersExplorer } from "../../lib/standardAnalysis/masters";
 import {
   useStandardEngineSettings,
   useStandardStockfish,
 } from "../../lib/standardAnalysis/useStandardStockfish";
-import type { ChessboardState, PlaybackCommand, SolutionNavigation } from "../../types/chessboard";
+import {
+  boardPly,
+  type ChessboardState,
+  type PlaybackCommand,
+  type SolutionNavigation,
+} from "../../types/chessboard";
+import { chooseDatabaseMove } from "../../utils/boardMoveSelection";
+import { setBrowserStorageJson } from "../../utils/browserStorage";
 import { threatFenFromFen } from "../../utils/chessNotation";
+import { formatGameCount } from "../../utils/formatters";
+import { PracticeSessionSettings } from "../Practice/PracticeSessionSettings";
+import { usePracticeClocks } from "../Practice/usePracticeClocks";
+import { usePracticeSettings } from "../Practice/usePracticeSettings";
 import { StandardEnginePanel, standardEvaluation } from "./StandardEnginePanel";
 
-export const StandardAnalysisPage = () => {
-  const [rootFen, setRootFen] = useState(INITIAL_FEN);
+const STANDARD_PRACTICE_PATH = "/practice/standard";
+const PRACTICE_BOARD_KEY = "atomic-puzzles.standard-practice.board";
+const boardSchema = z.object({
+  fen: z.string(),
+  pgn: z.string(),
+  line: z.number().int().nonnegative(),
+  ply: z.number().int().nonnegative(),
+});
+const clockTime = (ms: number) => {
+  const seconds = Math.ceil(Math.max(0, ms) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
+  const { settings: practiceSettings, updateSettings } = usePracticeSettings();
+  const {
+    engine: opponentEngine,
+    clockEnabled,
+    clockMinutes,
+    clockIncrementSeconds,
+    opponentMode,
+  } = practiceSettings;
+  const [restored] = useState(() =>
+    practice ? readPersistedState(PRACTICE_BOARD_KEY, boardSchema) : undefined,
+  );
+  const [rootFen, setRootFen] = useState(restored?.fen ?? INITIAL_FEN);
   const [board, setBoard] = useState<ChessboardState | null>(null);
-  const [orientation, setOrientation] = useState<"white" | "black">("white");
-  const [navigation, setNavigation] = useState<SolutionNavigation | null>(null);
+  const [orientation, setOrientation] = useState<"white" | "black">(
+    practice ? practiceSettings.side : "white",
+  );
+  const [navigation, setNavigation] = useState<SolutionNavigation | null>(() =>
+    restored ? buildBoardLoadNavigation(restored) : null,
+  );
+  const [paused, setPaused] = useState(true);
+  const [sessionStarted, setSessionStarted] = useState(false);
+  const [alternate, setAlternate] = useState(false);
+  const [handoff, setHandoff] = useState<PracticeHandoff | null>(null);
+  const [practiceError, setPracticeError] = useState("");
+  const [practiceSettingsOpen, setPracticeSettingsOpen] = useState(false);
+  const lastAutoFen = useRef("");
+
   const [hoveredMove, setHoveredMove] = useState<string | null>(null);
-  const [settings, setSettings] = useStandardEngineSettings();
+  const [settings, setSettings] = useStandardEngineSettings(practice);
   const [notationLayout, setNotationLayout] = useMoveNotationLayout();
   const [explorerOpen, setExplorerOpen] = usePersistedState(
-    "atomic-puzzles.standard-analysis.masters-open",
+    practice
+      ? "atomic-puzzles.standard-practice.masters-open"
+      : "atomic-puzzles.standard-analysis.masters-open",
     z.boolean(),
-    false,
+    practice,
   );
   const boardPanelRef = useRef<HTMLDivElement>(null);
   const lowerRowRef = useRef<HTMLDivElement>(null);
@@ -84,23 +147,99 @@ export const StandardAnalysisPage = () => {
   } = boardState;
   const position = useMemo(() => createBoardPosition(currentFen, "chess"), [currentFen]);
   const outcome = position.outcome();
+  const playing = practice && !paused;
+  const opponentSide = orientation === "white" ? "black" : "white";
+  const turn = position.turn;
+  const handoffActive = handoffApplies(handoff, currentMoves);
+  const moveText = currentMoves.join(" ");
+  const requestMasters = useCallback(
+    (signal: AbortSignal) => fetchMastersExplorer(rootFen, moveText, signal),
+    [rootFen, moveText],
+  );
+  const explorer = useOpeningExplorer({
+    enabled: explorerOpen || (practice && !handoffActive),
+    rules: "chess",
+    fen: currentFen,
+    playerColor: practice ? opponentSide : orientation,
+    showPerformance: false,
+    request: requestMasters,
+    cacheKey: JSON.stringify([rootFen, moveText]),
+    debounceMs: practice ? 0 : 150,
+    timeoutMs: practice ? 2_000 : 15_000,
+  });
+  const alternateChoices = useMemo(
+    () =>
+      alternate && turn === opponentSide
+        ? practiceUnplayedMoves(rootFen, lines, currentFen, "chess")
+        : undefined,
+    [alternate, turn, opponentSide, rootFen, lines, currentFen],
+  );
+  const availableMoves = useMemo(
+    () => excludePracticeMoves(currentFen, explorer.moves, alternateChoices?.played, "chess"),
+    [currentFen, explorer.moves, alternateChoices],
+  );
+  const totalGames =
+    explorer.response?.summary?.games ?? explorer.moves.reduce((sum, move) => sum + move.games, 0);
+  const engineFallback =
+    handoffActive ||
+    explorer.status === "error" ||
+    (explorer.status === "ready" &&
+      (totalGames < opponentEngine.minGames || !availableMoves.length));
+  const runningSide =
+    clockEnabled && playing && !outcome && !navigation && currentPly === moveList.length
+      ? turn
+      : null;
+  const {
+    remaining,
+    expired,
+    reset: resetClocks,
+    addIncrement,
+  } = usePracticeClocks(clockMinutes, clockIncrementSeconds, runningSide);
+  const clockExpired = clockEnabled && expired !== null;
+  const canRun = !outcome && !clockExpired;
+  const opponentThinking =
+    playing &&
+    canRun &&
+    !navigation &&
+    turn === opponentSide &&
+    alternateChoices?.remaining.length !== 0 &&
+    lastAutoFen.current !== currentFen;
+  const engineTurn = opponentThinking && engineFallback;
+
   const [threatPosition, setThreatPosition] = useState<string | null>(null);
   const threatFen = useMemo(() => {
     const fen = threatFenFromFen(currentFen, "chess");
     return fen && !createBoardPosition(fen, "chess").isEnd() ? fen : null;
   }, [currentFen]);
-  const threatAvailable = settings.enabled && !outcome && threatFen !== null;
+  const analysisEnabled = settings.enabled && !playing;
+  const threatAvailable = analysisEnabled && !outcome && threatFen !== null;
   const threatMode = threatAvailable && threatPosition === currentFen;
   useEffect(() => setThreatPosition(null), [currentFen, threatAvailable]);
   const setThreatMode = (enabled: boolean) => setThreatPosition(enabled ? currentFen : null);
   const analysisFen = threatMode ? threatFen : currentFen;
-  const { state: analysis, retry } = useStandardStockfish(
+  const searchSettings = playing
+    ? {
+        ...settings,
+        enabled: handoffActive || engineTurn,
+        lineCount: opponentEngine.strength >= 8 ? 5 : 64,
+        seconds: opponentEngine.maxThinkTimeMs / 1000,
+      }
+    : settings;
+  const { state: engineState, retry } = useStandardStockfish(
     threatMode ? analysisFen : rootFen,
     threatMode ? [] : currentMoves,
     analysisFen,
-    settings,
-    Boolean(navigation),
+    searchSettings,
+    Boolean(navigation) || (playing && !engineTurn),
+    playing
+      ? {
+          maxDepth: PRACTICE_SEARCH_LIMITS[opponentEngine.speed - 1]!.depth,
+          minimumThinkTimeMs: opponentEngine.maxThinkTimeMs,
+          ...(alternateChoices ? { searchMoves: alternateChoices.remaining } : {}),
+        }
+      : {},
   );
+  const analysis = playing ? null : engineState;
   const evaluated = standardEvaluation(analysis?.candidates[0], analysisFen);
   const evaluation = outcome
     ? {
@@ -108,27 +247,157 @@ export const StandardAnalysisPage = () => {
         percent: outcome.winner === "white" ? 100 : outcome.winner === "black" ? 0 : 50,
       }
     : evaluated;
-  const engineMoves = threatMode
-    ? []
-    : (analysis?.candidates.map(({ move }) => toComparableUci(position, move)) ?? []);
+  const engineMoves =
+    threatMode || !analysisEnabled
+      ? []
+      : (analysis?.candidates.map(({ move }) => toComparableUci(position, move)) ?? []);
   const threatMove =
     threatMode && analysis?.candidates[0]
       ? toComparableUci(createBoardPosition(analysisFen, "chess"), analysis.candidates[0].move)
       : null;
-  const toggleExplorer = () => setExplorerOpen((value) => !value);
-  const flipBoard = () => setOrientation((value) => (value === "white" ? "black" : "white"));
+  const toggleExplorer = () => {
+    setExplorerOpen((value) => !value);
+    setPracticeSettingsOpen(false);
+  };
+  const clearOpponent = useCallback(() => {
+    lastAutoFen.current = "";
+    setAlternate(false);
+    setPracticeError("");
+  }, []);
+  const resetSession = useCallback(
+    (minutes = clockMinutes) => {
+      clearOpponent();
+      setPaused(true);
+      setSessionStarted(false);
+      setHandoff(null);
+      resetClocks(minutes);
+    },
+    [clearOpponent, clockMinutes, resetClocks],
+  );
+  const flipBoard = () => {
+    const next = orientation === "white" ? "black" : "white";
+    setOrientation(next);
+    if (practice) {
+      updateSettings({ side: next });
+      resetSession();
+    }
+  };
+  const togglePractice = useCallback(() => {
+    if (!practice || !canRun) return;
+    clearOpponent();
+    setPaused((value) => !value);
+    if (paused) {
+      setSessionStarted(true);
+      setSettings((value) => ({ ...value, enabled: false }));
+      retry();
+    }
+  }, [practice, canRun, clearOpponent, paused, setSettings, retry]);
   const goTo = useCallback((next: SolutionNavigation) => {
     setHoveredMove(null);
     setNavigation(next);
   }, []);
   const navigate = useCallback(
-    (command: PlaybackCommand) => goTo({ type: "command", command }),
-    [goTo],
+    (command: PlaybackCommand) => {
+      clearOpponent();
+      if (practice && (command === "previous" || command === "start")) setPaused(true);
+      goTo({ type: "command", command });
+    },
+    [clearOpponent, goTo, practice],
   );
-  const playMove = (uci: string) => goTo({ type: "play", uci });
+  const playMove = (uci: string) => {
+    clearOpponent();
+    goTo({ type: "play", uci });
+  };
+  const requestAlternate = useCallback(() => {
+    if (navigation || (turn !== opponentSide && !canStepBack)) return;
+    clearOpponent();
+    setAlternate(true);
+    setPaused(false);
+    setSessionStarted(true);
+    setSettings((value) => ({ ...value, enabled: false }));
+    if (turn !== opponentSide) goTo({ type: "command", command: "previous" });
+  }, [navigation, turn, opponentSide, canStepBack, clearOpponent, goTo, setSettings]);
+  useEffect(() => {
+    if (!practice || !playing || navigation) return;
+    if (!canRun) setPaused(true);
+    else if (alternateChoices?.remaining.length === 0) {
+      setPracticeError("All legal opponent moves are already in the PGN.");
+      setPaused(true);
+    }
+  }, [practice, playing, navigation, canRun, alternateChoices]);
+  useEffect(() => {
+    if (!opponentThinking) return;
+    if (engineFallback) {
+      if (!handoffActive) setHandoff({ prefix: [...currentMoves] });
+      if (engineState?.status === "error") {
+        setPracticeError(engineState.error);
+        setPaused(true);
+      }
+      if (engineState?.status !== "ready") return;
+      const uci = chooseStandardPracticeMove(
+        currentFen,
+        engineState.candidates,
+        opponentEngine,
+        alternateChoices?.played,
+      );
+      if (!uci) {
+        setPracticeError("Stockfish did not return a legal opponent move.");
+        setPaused(true);
+        return;
+      }
+      lastAutoFen.current = currentFen;
+      setAlternate(false);
+      goTo({ type: "play", uci });
+      return;
+    }
+    if (explorer.status !== "ready") return;
+    const move = chooseDatabaseMove(availableMoves, opponentMode);
+    if (!move) return;
+    const timer = window.setTimeout(() => {
+      lastAutoFen.current = currentFen;
+      setAlternate(false);
+      goTo({ type: "play", uci: move.uci });
+    }, PRACTICE_AUTOMOVE_MIN_THINK_MS);
+    return () => window.clearTimeout(timer);
+  }, [
+    opponentThinking,
+    engineFallback,
+    handoffActive,
+    currentMoves,
+    engineState,
+    currentFen,
+    opponentEngine,
+    alternateChoices,
+    explorer.status,
+    availableMoves,
+    opponentMode,
+    goTo,
+  ]);
+  const restart = () => {
+    resetSession();
+    goTo({ type: "reset", fen: rootFen });
+  };
+  const handleBoardChange = (next: ChessboardState) => {
+    if (
+      playing &&
+      clockEnabled &&
+      board?.turn &&
+      board.turn !== next.turn &&
+      boardPly(next) > boardPly(board) &&
+      (!navigation || navigation.type === "play")
+    )
+      addIncrement(board.turn);
+    setBoard(next);
+  };
   const selectVariation = (lineIndex: number, moveIndex: number) => {
     const target = boardVariationNavigation(lineTargets, lineIndex, moveIndex);
-    if (target) goTo(target);
+    if (target) {
+      if (practice) {
+        clearOpponent();
+        setPaused(true);
+      }
+      goTo(target);
+    }
   };
   const pgnFor = (fen: string, text = "") =>
     fen === INITIAL_FEN ? text : `[SetUp "1"]\n[FEN "${fen}"]\n\n${text}`.trim();
@@ -140,6 +409,7 @@ export const StandardAnalysisPage = () => {
     boardState: board,
     pgnAfterFenCommit: pgnFor,
     onCommitFen: (fen) => {
+      if (practice) resetSession();
       setRootFen(fen);
       goTo({ type: "reset", fen });
     },
@@ -147,6 +417,7 @@ export const StandardAnalysisPage = () => {
       const fen = initialFen ?? rootFen;
       const result = buildPgnHistory(fen, text, "chess");
       if (!result.ok) throw new Error(result.error);
+      if (practice) resetSession();
       setRootFen(fen);
       goTo(buildBoardLoadNavigation({ fen, pgn: text }));
     },
@@ -155,33 +426,46 @@ export const StandardAnalysisPage = () => {
     fen: rootFen,
     lines,
     lineTargets,
-    onNavigate: goTo,
+    onNavigate: (next) => {
+      if (practice) {
+        setPaused(true);
+        clearOpponent();
+      }
+      goTo(next);
+    },
     rules: "chess",
   });
   useBoardWheelNavigation({ boardPanelRef, canStepBack, canStepForward, onNavigate: navigate });
-  const moveText = currentMoves.join(" ");
-  const requestMasters = useCallback(
-    (signal: AbortSignal) => fetchMastersExplorer(rootFen, moveText, signal),
-    [rootFen, moveText],
-  );
-  const explorer = useOpeningExplorer({
-    enabled: explorerOpen,
-    rules: "chess",
-    fen: currentFen,
-    playerColor: orientation,
-    showPerformance: false,
-    request: requestMasters,
-    cacheKey: JSON.stringify([rootFen, moveText]),
-    debounceMs: 150,
-  });
+  useEffect(() => {
+    if (practice && board && !navigation && board.status !== "Invalid PGN") {
+      setBrowserStorageJson("local", PRACTICE_BOARD_KEY, {
+        fen: rootFen,
+        pgn,
+        line: activeLineIndex,
+        ply: currentPly,
+      });
+    }
+  }, [practice, board, navigation, rootFen, pgn, activeLineIndex, currentPly]);
+  useEffect(() => {
+    if (handoff && !navigation && !handoffActive) setHandoff(null);
+  }, [handoff, navigation, handoffActive]);
+  const previousEngine = useRef(opponentEngine);
+  useEffect(() => {
+    if (practice && previousEngine.current !== opponentEngine) {
+      previousEngine.current = opponentEngine;
+      resetSession();
+    }
+  }, [practice, opponentEngine, resetSession]);
   useWorkspaceShortcuts({
-    blocked: false,
-    engineEnabled: settings.enabled,
+    blocked: practiceSettingsOpen,
+    engineEnabled: analysisEnabled,
     moves: explorer.moves,
     status: explorer.status,
     explorerOpen,
     onPlay: playMove,
     onExplorer: toggleExplorer,
+    onPause: practice ? togglePractice : undefined,
+    onAlternate: practice ? requestAlternate : undefined,
   });
   useBoardActionShortcuts({
     flipBoard,
@@ -192,7 +476,7 @@ export const StandardAnalysisPage = () => {
     },
     playBestMove: () => {
       const bestMove = analysis?.candidates[0]?.move;
-      if (!settings.enabled || threatMode || !bestMove) return false;
+      if (!analysisEnabled || threatMode || !bestMove) return false;
       playMove(bestMove);
       return undefined;
     },
@@ -200,7 +484,7 @@ export const StandardAnalysisPage = () => {
 
   const panelHeight = useBoardAlignedPanelHeight(rightPanelRef, boardPanelRef, lowerRowRef);
   const split = useOpeningExplorerSplit({
-    scope: "standard",
+    scope: practice ? "standard-practice" : "standard",
     enabled: explorerOpen,
     panelRef: rightPanelRef,
     movePanelRef,
@@ -214,30 +498,77 @@ export const StandardAnalysisPage = () => {
         }
       : {}),
     ...(explorerOpen && split.movePanelHeight !== null
-      ? { "--analysis-move-panel-height": `${split.movePanelHeight}px` }
+      ? {
+          [practice ? "--practice-move-panel-height" : "--analysis-move-panel-height"]:
+            `${split.movePanelHeight}px`,
+        }
       : {}),
   } as CSSProperties;
   return (
     <AnalysisWorkspaceLayout
-      className="standardAnalysisPage"
+      className={practice ? "standardAnalysisPage practicePage" : "standardAnalysisPage"}
       style={analysisBoardStyle(width)}
-      data-board-resize="analysis"
+      data-board-resize={practice ? "practice" : "analysis"}
     >
       <Seo
-        title="Standard chess analysis"
-        description="Analyze standard chess positions with Stockfish 19 and the Masters opening database."
-        path={STANDARD_ANALYSIS_PATH}
+        title={practice ? "Standard Chess Practice" : "Standard chess analysis"}
+        description={
+          practice
+            ? "Practice standard chess against the Masters database and Stockfish."
+            : "Analyze standard chess positions with Stockfish 19 and the Masters opening database."
+        }
+        path={practice ? STANDARD_PRACTICE_PATH : STANDARD_ANALYSIS_PATH}
       />
-      <div className="analysisRightRail">
+      <div
+        className={practice ? undefined : "analysisRightRail"}
+        style={practice ? { display: "contents" } : undefined}
+      >
         <AnalysisWorkspacePanel
           ref={rightPanelRef}
-          className={`analysisRightPanel ${explorerOpen ? "explorerOpen" : "explorerCollapsed"} ${explorerOpen && split.movePanelHeight !== null ? "customExplorerSplit" : ""} ${split.resizing ? "explorerResizing" : ""}`}
+          className={`${practice ? "practicePanel" : "analysisRightPanel"} ${explorerOpen ? "explorerOpen" : "explorerCollapsed"} ${explorerOpen && split.movePanelHeight !== null ? "customExplorerSplit" : ""} ${split.resizing ? "explorerResizing" : ""}`}
           style={panelStyle}
-          aria-label="Analysis controls"
+          aria-label={practice ? "Practice controls" : "Analysis controls"}
         >
+          {practice ? (
+            <div className="practiceSessionControls" role="group" aria-label="Practice session">
+              <div className="practiceHeaderTitle">
+                <h1>Standard Chess Practice</h1>
+              </div>
+              <div className="practiceStatus" aria-live="polite">
+                <strong>
+                  {opponentThinking
+                    ? engineFallback
+                      ? "Stockfish…"
+                      : "Database…"
+                    : `${formatGameCount(totalGames)} games`}
+                </strong>
+              </div>
+              <PracticeMoveButtons
+                paused={paused}
+                onToggle={togglePractice}
+                onDifferent={requestAlternate}
+                toggleLabel={
+                  paused ? (sessionStarted ? "Resume game" : "Start game") : "Pause game"
+                }
+                toggleDisabled={!canRun}
+                differentDisabled={Boolean(navigation) || (turn !== opponentSide && !canStepBack)}
+                afterToggle={
+                  <button
+                    type="button"
+                    onClick={restart}
+                    aria-label="Start over"
+                    title="Start over from the initial position"
+                  >
+                    <FontAwesomeIcon icon={faRotateLeft} />
+                  </button>
+                }
+              />
+            </div>
+          ) : null}
           <AnalysisEngineExplorerPanels
             movePanelRef={movePanelRef}
             movePanelAriaLabel="Position analysis and played moves"
+            {...(practice ? { movePanelClassName: "practicePlayedMovesPanel" } : {})}
             engine={
               <StandardEnginePanel
                 fen={analysisFen}
@@ -247,7 +578,10 @@ export const StandardAnalysisPage = () => {
                 evaluation={evaluation.label}
                 finished={Boolean(outcome)}
                 settings={settings}
-                setSettings={setSettings}
+                setSettings={(next) => {
+                  if (practice && playing) setPaused(true);
+                  setSettings(next);
+                }}
                 analysis={analysis}
                 retry={retry}
                 onFlip={flipBoard}
@@ -255,7 +589,10 @@ export const StandardAnalysisPage = () => {
                 onToggleNotation={() =>
                   setNotationLayout((value) => (value === "inline" ? "non-inline" : "inline"))
                 }
-                onPlayLine={(ucis) => goTo({ type: "line", ucis })}
+                onPlayLine={(ucis) => {
+                  if (practice) setPaused(true);
+                  goTo({ type: "line", ucis });
+                }}
                 onHoverMove={setHoveredMove}
               />
             }
@@ -268,7 +605,13 @@ export const StandardAnalysisPage = () => {
                 currentPly={currentPly}
                 pinnedLineIndex={activeLineIndex}
                 inline={notationLayout === "inline"}
-                onNavigate={(ply) => goTo({ type: "history", ply })}
+                onNavigate={(ply) => {
+                  if (practice && ply < currentPly) {
+                    setPaused(true);
+                    clearOpponent();
+                  }
+                  goTo({ type: "history", ply });
+                }}
                 onSelectVariation={selectVariation}
                 {...editing}
               />
@@ -288,39 +631,104 @@ export const StandardAnalysisPage = () => {
             explorer={
               explorerOpen ? (
                 <OpeningExplorerPanel
-                  className="analysisExplorerPanel"
+                  className={
+                    practice
+                      ? `practiceMovesPanel ${practiceSettingsOpen ? "settingsOpen" : ""}`
+                      : "analysisExplorerPanel"
+                  }
                   tableClassName="analysisOpeningTable"
                   ariaLabel="Masters opening database"
-                  displayProps={{
-                    moves: explorer.moves,
-                    recentGames: explorer.recentGames,
-                    summary: explorer.response?.summary,
-                    status: explorer.status,
-                    error: explorer.error,
-                    emptyMessage: "No Masters games in this position.",
-                    showPerformance: false,
-                    orientation,
-                    currentPly,
-                    onPlayMove: playMove,
-                    onHoverMove: setHoveredMove,
-                  }}
+                  displayProps={
+                    practice && practiceSettingsOpen
+                      ? undefined
+                      : {
+                          moves: explorer.moves,
+                          recentGames: explorer.recentGames,
+                          summary: explorer.response?.summary,
+                          status: explorer.status,
+                          error: explorer.error,
+                          emptyMessage: "No Masters games in this position.",
+                          showPerformance: false,
+                          orientation,
+                          currentPly,
+                          onPlayMove: playMove,
+                          onHoverMove: setHoveredMove,
+                        }
+                  }
                 >
                   <OpeningExplorerResizeHandle {...split.separatorProps} />
-                  <div className="analysisExplorerCompactHeader standardMastersHeader">
-                    <span>Masters</span>
-                    {explorer.response?.opening ? (
-                      <span className="standardOpeningName" title={explorer.response.opening.name}>
-                        {explorer.response.opening.eco} · {explorer.response.opening.name}
-                      </span>
-                    ) : null}
-                  </div>
+                  {practice ? (
+                    <section className="practiceSettings" aria-label="Opponent settings">
+                      <OpeningExplorerCompactHeader
+                        controlsId="standard-practice-settings"
+                        settingsOpen={practiceSettingsOpen}
+                        settingsTitle="Practice settings"
+                        tabListLabel="Opponent source"
+                        onSettingsToggle={() => setPracticeSettingsOpen((value) => !value)}
+                      >
+                        <button type="button" role="tab" className="active" aria-selected="true">
+                          <FontAwesomeIcon icon={faBookOpen} /> <span>Masters</span>
+                        </button>
+                        {explorer.response?.opening ? (
+                          <span
+                            className="standardOpeningName"
+                            title={explorer.response.opening.name}
+                          >
+                            {explorer.response.opening.eco} · {explorer.response.opening.name}
+                          </span>
+                        ) : null}
+                      </OpeningExplorerCompactHeader>
+                      {practiceSettingsOpen ? (
+                        <div
+                          id="standard-practice-settings"
+                          className="analysisFilterPanel practiceSettingsPanel"
+                        >
+                          <PracticeSessionSettings
+                            opponentMode={opponentMode}
+                            clockEnabled={clockEnabled}
+                            clockMinutes={clockMinutes}
+                            clockIncrementSeconds={clockIncrementSeconds}
+                            onModeChange={(opponentMode) => {
+                              updateSettings({ opponentMode });
+                              clearOpponent();
+                              setPaused(true);
+                            }}
+                            onClockEnabledChange={(clockEnabled) => {
+                              updateSettings({ clockEnabled });
+                              if (clockEnabled) resetSession();
+                            }}
+                            onMinutesChange={(clockMinutes) => {
+                              updateSettings({ clockMinutes });
+                              resetSession(clockMinutes);
+                            }}
+                            onIncrementChange={(clockIncrementSeconds) =>
+                              updateSettings({ clockIncrementSeconds })
+                            }
+                          />
+                        </div>
+                      ) : null}
+                    </section>
+                  ) : (
+                    <div className="analysisExplorerCompactHeader standardMastersHeader">
+                      <span>Masters</span>
+                      {explorer.response?.opening ? (
+                        <span
+                          className="standardOpeningName"
+                          title={explorer.response.opening.name}
+                        >
+                          {explorer.response.opening.eco} · {explorer.response.opening.name}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
                 </OpeningExplorerPanel>
               ) : null
             }
           />
           <AnalysisToolbar
             active={explorerOpen}
-            ariaLabel="Analysis menu"
+            ariaLabel={practice ? "Practice navigation" : "Analysis menu"}
+            {...(practice ? { className: "practiceToolbar" } : {})}
             canStepBack={canStepBack}
             canStepForward={canStepForward}
             onNavigate={navigate}
@@ -332,10 +740,10 @@ export const StandardAnalysisPage = () => {
       </div>
       <BoardWorkspace
         boardPanelRef={boardPanelRef}
-        boardAriaLabel="Standard chess board"
+        boardAriaLabel={practice ? "Standard practice board" : "Standard chess board"}
         boardTabIndex={0}
         chessboardProps={{
-          puzzleId: "standard-analysis",
+          puzzleId: practice ? "standard-practice" : "standard-analysis",
           rules: "chess",
           fen: rootFen,
           orientation,
@@ -344,29 +752,77 @@ export const StandardAnalysisPage = () => {
           showSolution: false,
           analysisMode: true,
           analysisLineNavigation: true,
+          ...(practice
+            ? { premoveColor: orientation, premovesEnabled: sessionStarted && playing && canRun }
+            : {}),
           captureNavigationShortcuts: true,
           preventArrowScroll: true,
           solutionNavigation: navigation,
           onNavigateHandled: () => setNavigation(null),
-          onStateChange: setBoard,
+          onStateChange: practice ? handleBoardChange : setBoard,
           engineMoves,
           threatMove,
           previewMove: hoveredMove ? toComparableUci(position, hoveredMove) : null,
         }}
-        positionStatus={{ fen: currentFen, lowerRowRef }}
+        positionStatus={{
+          fen: currentFen,
+          lowerRowRef,
+          ...(practice
+            ? {
+                clockFor: (color: "white" | "black") => ({
+                  value: clockEnabled ? clockTime(remaining[color]) : undefined,
+                  ariaLabel: `${color === orientation ? "Your" : "Opponent"} clock: ${clockTime(remaining[color])}`,
+                  active: runningSide === color && !clockExpired,
+                  expired: expired === color,
+                }),
+              }
+            : {}),
+        }}
         boardOverlay={
           <AnalysisEvaluationBar
             label={evaluation.label || "Position evaluation"}
             percent={evaluation.percent}
-            enabled={settings.enabled}
+            enabled={analysisEnabled}
             flipped={orientation === "black"}
-            loading={!evaluation.label && settings.enabled}
+            loading={!evaluation.label && analysisEnabled}
           />
         }
+        boardAfter={
+          practice ? (
+            <ShareExportPanel
+              className="practiceShareExport"
+              title="Share & export"
+              document={document}
+              fileName="standard-practice.pgn"
+              actions={
+                <a
+                  href={`https://lichess.org/analysis/standard/${currentFen.replaceAll(" ", "_")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View on Lichess
+                </a>
+              }
+            />
+          ) : null
+        }
+        showActions={!practice}
+        showDocument={!practice}
         lichessHref={`https://lichess.org/analysis/standard/${currentFen.replaceAll(" ", "_")}`}
         atomicDbHref={null}
         document={document}
       />
+      {practice && practiceError ? (
+        <div className="practiceErrorToast" role="alert">
+          <span>{practiceError}</span>
+          <button type="button" aria-label="Dismiss error" onClick={() => setPracticeError("")}>
+            ×
+          </button>
+        </div>
+      ) : null}
     </AnalysisWorkspaceLayout>
   );
 };
+
+export const StandardAnalysisPage = () => <StandardBoardPage />;
+export const StandardPracticePage = () => <StandardBoardPage practice />;

@@ -108,10 +108,10 @@ import {
   practiceUsernamesFromRoute,
   samePracticeUsernames,
 } from "./practiceRoutes";
+import { PracticeSessionSettings } from "./PracticeSessionSettings";
 import { usePracticeClocks } from "./usePracticeClocks";
 import {
   MAX_PRACTICE_PLAYERS,
-  normalizeClockValue,
   normalizePracticeUsernames,
   type PracticeSide,
   usePracticeSettings,
@@ -560,6 +560,18 @@ export const PracticePage = () => {
   const totalGames = practiceMoves.reduce((total, move) => total + move.games, 0);
   const canRunPractice =
     !puzzleDraft && canUsePlayerSource && !gameFinished && !(clockEnabled && clockExpired);
+  const opponentThinking =
+    canRunPractice &&
+    !isReplica &&
+    !gamePaused &&
+    currentTurn === opponentSide &&
+    !navigation &&
+    !pendingAutoMove;
+  const engineThinking =
+    opponentThinking && engineFallbackReady && engineMoveAnalysis.status === "loading";
+  const databaseThinking = opponentThinking && !handoffActive && status === "loading";
+  const engineLabel = engineMoveAnalysis.source === "atomicdb" ? "AtomicDB…" : "Stockfish…";
+  const opponentWaitLabel = engineThinking ? engineLabel : databaseThinking ? "Database…" : null;
   const maxPracticePlayers = allowMultiplePlayers ? MAX_PRACTICE_PLAYERS : 1;
   const canAddPracticePlayer = opponentUsernames.length < maxPracticePlayers;
   const canChoosePracticePlayer = allowMultiplePlayers ? canAddPracticePlayer : true;
@@ -1292,82 +1304,19 @@ export const PracticePage = () => {
         </>
       ) : null}
 
-      <div className="practiceSettingGroup">
-        <span>Move choice</span>
-        <div className="practiceModeGrid" role="group" aria-label="Database move selection">
-          <button
-            type="button"
-            className={opponentMode === "frequency" ? "active" : ""}
-            aria-pressed={opponentMode === "frequency"}
-            onClick={() => updateSettings({ opponentMode: "frequency" })}
-          >
-            Frequency
-          </button>
-          <button
-            type="button"
-            className={opponentMode === "random" ? "active" : ""}
-            aria-pressed={opponentMode === "random"}
-            onClick={() => updateSettings({ opponentMode: "random" })}
-          >
-            Random
-          </button>
-          <button
-            type="button"
-            className={opponentMode === "popular" ? "active" : ""}
-            aria-pressed={opponentMode === "popular"}
-            onClick={() => updateSettings({ opponentMode: "popular" })}
-          >
-            Popular
-          </button>
-        </div>
-      </div>
-
-      <label className="practiceCheckbox">
-        <span>Enable clock</span>
-        <input
-          type="checkbox"
-          checked={clockEnabled}
-          onChange={(event) => updateClockEnabled(event.target.checked)}
-        />
-      </label>
-
-      {clockEnabled ? (
-        <div className="practiceSettingGroup">
-          <div className="practiceTimeControl" aria-label="Practice time control">
-            <label>
-              <span>Minutes</span>
-              <input
-                type="number"
-                min="0"
-                max="180"
-                step="1"
-                value={clockMinutes}
-                onChange={(event) => {
-                  const nextMinutes = normalizeClockValue(event.target.value, 0, 180);
-                  updateSettings({ clockMinutes: nextMinutes });
-                  resetPracticeClock(nextMinutes);
-                }}
-              />
-            </label>
-            <span aria-hidden="true">+</span>
-            <label>
-              <span>Increment</span>
-              <input
-                type="number"
-                min="0"
-                max="60"
-                step="1"
-                value={clockIncrementSeconds}
-                onChange={(event) =>
-                  updateSettings({
-                    clockIncrementSeconds: normalizeClockValue(event.target.value, 0, 60),
-                  })
-                }
-              />
-            </label>
-          </div>
-        </div>
-      ) : null}
+      <PracticeSessionSettings
+        opponentMode={opponentMode}
+        clockEnabled={clockEnabled}
+        clockMinutes={clockMinutes}
+        clockIncrementSeconds={clockIncrementSeconds}
+        onModeChange={(opponentMode) => updateSettings({ opponentMode })}
+        onClockEnabledChange={updateClockEnabled}
+        onMinutesChange={(clockMinutes) => {
+          updateSettings({ clockMinutes });
+          resetPracticeClock(clockMinutes);
+        }}
+        onIncrementChange={(clockIncrementSeconds) => updateSettings({ clockIncrementSeconds })}
+      />
 
       {!activeOpponentList ? (
         <label className="practiceCheckbox">
@@ -1529,9 +1478,8 @@ export const PracticePage = () => {
             <strong>
               {isReplica
                 ? `${replicaName}${settings.opponentModel === "human" ? ` · ${settings.humanRating}` : ""}`
-                : totalGames
-                  ? `${formatGameCount(totalGames)} games`
-                  : "0 games"}
+                : (opponentWaitLabel ??
+                  (totalGames ? `${formatGameCount(totalGames)} games` : "0 games"))}
             </strong>
           </div>
 

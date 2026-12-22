@@ -13,7 +13,8 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   const expiredMarketId = "expired-fixture-strike";
   const bettingRequests: { action: string; marketIds?: string[]; scope?: string }[] = [];
   const groups = [
-    ["awc-2026-finals", "AWC 2026 Finals"],
+    ["awc-2026-finals", "AWC 2026 Winners Final"],
+    ["awc-2026-grand-final", "AWC 2026 Finals"],
     ["awc-2026-semifinals", "AWC 2026 Semifinals"],
     ["ban-2026", "Ban markets"],
     ["awc-2026-losers-round-1", "AWC 2026 Losers Round 1"],
@@ -91,7 +92,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await page.goto("/betting?market=semifinals");
   const categories = page.getByLabel("Market categories", { exact: true });
   await expect(categories.getByRole("button")).toHaveText([
-    "AWC Losers Final",
+    "AWC Finals",
     "AWC Champion",
     "AWC 2027",
     "Ban",
@@ -188,30 +189,40 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await expect(orderBook).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(orderBook).toHaveAttribute("aria-pressed", "true");
-  for (const category of ["AWC Round of 16", "AWC Losers 1", "AWC Finals"]) {
+  for (const category of [
+    "AWC Round of 16",
+    "AWC Losers 1",
+    "AWC Winners Final",
+    "AWC Losers Final",
+  ]) {
     await expect(page.getByRole("button", { name: category, exact: true })).toHaveCount(0);
     await other.selectOption(category);
     await expect(other).toHaveValue(category);
   }
   await page.reload();
-  await expect(other).toHaveValue("AWC Finals");
+  await expect(other).toHaveValue("AWC Losers Final");
   await page.goBack();
-  await expect(other).toHaveValue("AWC Losers 1");
+  await expect(other).toHaveValue("AWC Winners Final");
   await page.goForward();
-  await expect(other).toHaveValue("AWC Finals");
+  await expect(other).toHaveValue("AWC Losers Final");
   await page.setViewportSize({ width: 390, height: 844 });
   await other.selectOption("AWC Round of 16");
   await expect(other).toHaveValue("AWC Round of 16");
   await page.goto("/betting?market=shield");
-  await expect(categories.getByRole("button", { name: "AWC Losers Final", exact: true })).toHaveAttribute(
+  await expect(categories.getByRole("button", { name: "AWC Finals", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(page.getByText("AWC 2026 Losers Final", { exact: true })).toBeVisible();
-  await other.selectOption("AWC Finals");
+  await expect(page.getByText("AWC 2026 Finals", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /Open market/ }).click();
+  await expect(page).toHaveURL(/\/betting\/awc-2026-grand-final$/);
+  await page.goBack();
+  await other.selectOption("AWC Winners Final");
   await page.getByRole("link", { name: /Open market/ }).click();
   await expect(page).toHaveURL(/\/betting\/awc-2026-finals$/);
-  await expect(page.getByRole("heading", { name: "AWC 2026 Finals", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "AWC 2026 Winners Final", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("complementary", { name: "Order ticket" }).getByRole("button", {
       name: /(?:Buy|Bid) Yes/,
@@ -953,7 +964,7 @@ test("betting order-book ticket sells only unreserved owned shares", async ({ pa
   });
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (socket) => socket.close());
   await page.route("**/api/coins", (route) =>
-    route.fulfill({ json: { result: { balance: 0, dailyClaimAvailable: false } } }),
+    route.fulfill({ json: { result: { balance: 0, inBets: 3.2, dailyClaimAvailable: false } } }),
   );
   await page.route("**/api/betting", (route) => {
     const body = route.request().postDataJSON();

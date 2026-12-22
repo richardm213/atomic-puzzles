@@ -95,3 +95,44 @@ test("standard analysis uses ordinary chess rules, variant navigation and the Ma
   await expect(pgn).toHaveValue(/axb8=N/);
   await expect(page.getByRole("link", { name: "View on AtomicDB" })).toHaveCount(0);
 });
+
+test("standard practice plays Masters replies and chooses an unplayed alternative", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.route("https://explorer.lichess.ovh/masters?**", (route) => {
+    const play = new URL(route.request().url()).searchParams.get("play");
+    const moves =
+      play === "e2e4"
+        ? [
+            { uci: "d7d5", white: 100, draws: 0, black: 0 },
+            { uci: "e7e5", white: 20, draws: 0, black: 0 },
+          ]
+        : !play
+          ? [{ uci: "e2e4", white: 100, draws: 0, black: 0 }]
+          : [];
+    return route.fulfill({
+      json: { white: 120, draws: 0, black: 0, moves },
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  await page.goto("/practice/standard");
+  await expect(page.getByLabel("Standard practice board", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
+  await page.getByRole("button", { name: "Play e4", exact: true }).click();
+  const fen = page.getByRole("textbox", { name: "FEN", exact: true });
+  await expect(fen).toHaveValue(/^rnbqkbnr\/ppp1pppp\/8\/3p4\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
+  await page.getByRole("button", { name: "Choose a different opponent move" }).click();
+  await expect(fen).toHaveValue(/^rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
+  await page.getByRole("button", { name: "Pause game", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Resume game" })).toBeVisible();
+  await page.reload();
+  await expect(fen).toHaveValue(/^rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
+  await expect(page.getByRole("link", { name: "View on AtomicDB" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Practice settings", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Database move selection" })).toBeVisible();
+  await expect(page.getByLabel("Enable clock")).toBeVisible();
+});

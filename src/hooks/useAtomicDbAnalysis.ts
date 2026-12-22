@@ -53,6 +53,7 @@ type AtomicDbAnalysisOptions = {
   suspended?: boolean;
   fallbackToEngine?: boolean;
   waitForAtomicDb?: boolean;
+  atomicDbTimeoutMs?: number;
   allAtomicDbMoves?: boolean;
   searchMoves?: readonly string[];
   engineThinkTimeMs?: number;
@@ -99,6 +100,7 @@ export const useAtomicDbAnalysis = (
     suspended = false,
     fallbackToEngine = false,
     waitForAtomicDb = false,
+    atomicDbTimeoutMs,
     allAtomicDbMoves = false,
     searchMoves,
     engineThinkTimeMs,
@@ -117,6 +119,7 @@ export const useAtomicDbAnalysis = (
     atomicDbFollowUps,
     fallbackToEngine,
     waitForAtomicDb,
+    atomicDbTimeoutMs,
     allAtomicDbMoves,
     searchMovesKey,
     requestedLineCount,
@@ -422,14 +425,22 @@ export const useAtomicDbAnalysis = (
 
     let graceTimer: number | undefined;
     let previewTimer: number | undefined;
+    let databaseTimer: number | undefined;
+    const databaseController = new AbortController();
     const previewController = new AbortController();
     const finishDatabaseRequest = () => {
       window.clearTimeout(graceTimer);
       window.clearTimeout(previewTimer);
+      window.clearTimeout(databaseTimer);
+      databaseController.abort();
       previewController.abort();
     };
     const requestPosition = async (): Promise<void> => {
       databasePending = true;
+      // Practice can abandon its own lookup without cancelling other consumers.
+      if (fallbackToEngine && atomicDbTimeoutMs !== undefined) {
+        databaseTimer = window.setTimeout(() => databaseController.abort(), atomicDbTimeoutMs);
+      }
       if (fallbackToEngine && !waitForAtomicDb) {
         graceTimer = window.setTimeout(() => {
           if (needsEngine(preview)) startEngine();
@@ -457,15 +468,19 @@ export const useAtomicDbAnalysis = (
           fen,
           databaseLineCount,
           databasePlyCount,
-          controller.signal,
+          databaseController.signal,
           allAtomicDbMoves,
         );
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || databaseController.signal.aborted) return;
         databasePending = false;
         publishAtomicDbOrFallback(bundle.position, bundle.lines);
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
         databasePending = false;
+        if (databaseController.signal.aborted && fallbackToEngine) {
+          startEngine(true);
+          return;
+        }
         if (preview) {
           publishAtomicDbOrFallback(preview, previewLinesFor(preview));
           return;
@@ -509,6 +524,7 @@ export const useAtomicDbAnalysis = (
     storedPosition,
     fallbackToEngine,
     waitForAtomicDb,
+    atomicDbTimeoutMs,
     allAtomicDbMoves,
     restrictedMoves,
     engineFocusEpoch,

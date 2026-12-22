@@ -13,6 +13,7 @@ import { PRACTICE_SEARCH_LIMITS, type PracticeEngineSettings } from "./engineSet
 export { DEFAULT_PRACTICE_MOVE_SETTINGS } from "./engineSettings";
 
 export const PRACTICE_AUTOMOVE_MIN_THINK_MS = 240;
+export const PRACTICE_ATOMIC_DB_TIMEOUT_MS = 2_000;
 const fetchGeneralPracticeExplorerResponse = (fen: string, signal: AbortSignal) =>
   fetchExplorerApiResponse(buildOpeningExplorerUrl({ fen, speeds: [0, 1] }), "practice", signal);
 
@@ -84,6 +85,7 @@ export const practiceEngineSearchOptions = (
   plyCount: 5,
   fallbackToEngine: true,
   waitForAtomicDb: true,
+  atomicDbTimeoutMs: PRACTICE_ATOMIC_DB_TIMEOUT_MS,
   allAtomicDbMoves: true,
   ...(searchMoves ? { searchMoves } : {}),
   candidateLimit: settings.strength >= 8 ? 5 : 64,

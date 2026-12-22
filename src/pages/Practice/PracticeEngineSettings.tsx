@@ -11,8 +11,8 @@ import {
   strengthDefaults,
 } from "../../lib/practice/engineSettings";
 
-type Props = { value: Settings; onChange: (value: Settings) => void };
-export const PracticeEngineSettings = ({ value, onChange }: Props) => {
+type Props = { value: Settings; onChange: (value: Settings) => void; standard?: boolean };
+export const PracticeEngineSettings = ({ value, onChange, standard = false }: Props) => {
   const [minGamesText, setMinGamesText] = useState(String(value.minGames));
   const draft = useRef(minGamesText);
   const latest = useRef({ value, onChange });
@@ -97,14 +97,16 @@ export const PracticeEngineSettings = ({ value, onChange }: Props) => {
           {value.speed} / {PRACTICE_SEARCH_LIMITS.length} · {value.maxThinkTimeMs / 1000}s
         </span>
       </label>
-      <label className="practiceCheckbox">
-        <span>Use AtomicDB</span>
-        <input
-          type="checkbox"
-          checked={value.atomicDbEnabled}
-          onChange={(event) => update({ atomicDbEnabled: event.target.checked })}
-        />
-      </label>
+      {!standard ? (
+        <label className="practiceCheckbox">
+          <span>Use AtomicDB</span>
+          <input
+            type="checkbox"
+            checked={value.atomicDbEnabled}
+            onChange={(event) => update({ atomicDbEnabled: event.target.checked })}
+          />
+        </label>
+      ) : null}
       <label>
         Switch to engine below this many games
         <input
