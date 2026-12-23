@@ -1191,6 +1191,17 @@ a.tournamentGroupHistoryChip:focus-visible {
   line-height: 1rem;
 }
 
+.tournamentMatchFooter {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+  justify-content: end;
+}
+
+.tournamentMatchFooter time {
+  margin-inline-end: auto;
+}
+
 .tournamentDoubleByeAnchor {
   position: absolute;
   height: 102px;

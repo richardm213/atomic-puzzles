@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { BannedPlayerMark } from "../../components/BannedPlayerMark/BannedPlayerMark";
 import { MatchDetails } from "../../components/MatchDetails/MatchDetails";
+import { MatchRecordingLinks } from "../../components/MatchRecordingLinks/MatchRecordingLinks";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { CommunityDiscussion } from "../../components/PuzzleCommunity/PuzzleCommunity";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
@@ -14,6 +15,7 @@ import { modeLabels } from "../../constants/matches";
 import { useAppSettings } from "../../context/AppSettings";
 import { toMatchCardData } from "../../lib/matches/data";
 import { matchupToSlug } from "../../lib/matches/h2hRoutes";
+import { matchRecordings } from "../../lib/matches/matchRecordings";
 import { matchDetailQueryOptions } from "../../lib/matches/queries";
 import { decodeRouteParam, normalizeMatchMode } from "../../lib/matches/routes";
 import { getTournamentRouteId } from "../../lib/matches/tournaments";
@@ -38,6 +40,11 @@ const MatchPageContent = ({ decodedMatchId }: { decodedMatchId: string }) => {
   const match = matchQuery.data?.match ? toMatchCardData(matchQuery.data.match, mode) : null;
   const modeLabel = match ? (match.mode && modeLabels[match.mode]) || match.mode : "";
   const tournamentLocation = matchQuery.data?.tournamentLocation ?? null;
+  const recordings = matchRecordings(
+    match?.matchId || decodedMatchId,
+    tournamentLocation?.tournament.id,
+    tournamentLocation?.match.id,
+  );
   const isTournamentMatch = Boolean(tournamentLocation || matchQuery.data?.match?.tournament_id);
   const openInAtomicPuzzles =
     linkOverride ?? (isTournamentMatch || lichessLinkTarget === "atomic-puzzles");
@@ -138,6 +145,7 @@ const MatchPageContent = ({ decodedMatchId }: { decodedMatchId: string }) => {
                       </span>
                     </Link>
                   ) : null}
+                  <MatchRecordingLinks recordings={recordings} />
                   <div className="matchPageMatchActions">
                     <Link
                       className="matchPageH2HLink"

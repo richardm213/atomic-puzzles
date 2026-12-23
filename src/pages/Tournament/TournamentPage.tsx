@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { CommunityCommentsLink } from "../../components/CommunityCommentsLink/CommunityCommentsLink";
+import { MatchRecordingLinks } from "../../components/MatchRecordingLinks/MatchRecordingLinks";
 import { CommunityDiscussion } from "../../components/PuzzleCommunity/PuzzleCommunity";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
@@ -17,6 +18,7 @@ import { modeLabels } from "../../constants/matches";
 import { TournamentFairPlayFlag } from "../../features/tournaments/TournamentFairPlayFlag";
 import { usePersistedState } from "../../hooks/usePersistedState";
 import { useUnderscoreUsernameCutoff } from "../../hooks/useUnderscoreUsernameCutoff";
+import { matchRecordings } from "../../lib/matches/matchRecordings";
 import {
   formatMatchKickoff,
   getMatchKickoff,
@@ -487,6 +489,7 @@ const TournamentMatchCard = ({
   const byeAdvancePlayer = byeAdvancePlayerName(match);
   const { hasSchedule, startTime } = useMatchSchedule(match);
   const matchDate = startTime || (showMatchDates ? formatCalendarDate(match.played_on) : "");
+  const recordings = matchRecordings(match.match_id, match.tournament, match.id);
   const representedLosers = new Set(
     [match.p1, match.p2]
       .filter((playerName) => !isEmptyPlayer(playerName))
@@ -561,7 +564,7 @@ const TournamentMatchCard = ({
 
   return (
     <div
-      className={`tournamentMatchCard tournamentMatchCardTree${hasMatchPage || hasSchedule ? " isClickable" : ""}${shouldShowTrophy ? " hasTrophy" : ""}${shouldShowTrophy && placeTrophyOnSide ? " hasSideTrophy" : ""}${match.replacement_for ? " hasReplacementHistory" : ""}${matchDate ? " hasMatchDate" : ""}`}
+      className={`tournamentMatchCard tournamentMatchCardTree${hasMatchPage || hasSchedule ? " isClickable" : ""}${shouldShowTrophy ? " hasTrophy" : ""}${shouldShowTrophy && placeTrophyOnSide ? " hasSideTrophy" : ""}${match.replacement_for ? " hasReplacementHistory" : ""}${matchDate || recordings.length ? " hasMatchDate" : ""}`}
       style={{
         left: `${match.x}px`,
         top: `${match.y}px`,
@@ -679,13 +682,22 @@ const TournamentMatchCard = ({
             {scoreSlotDisplay(match, match.p2)}
           </strong>
         </div>
-        {matchDate ? (
-          <time
-            className="tournamentMatchDate"
-            dateTime={startTime ? match.scheduled_at : match.played_on || undefined}
-          >
-            {matchDate}
-          </time>
+        {matchDate || recordings.length ? (
+          <div className="tournamentMatchFooter">
+            {matchDate ? (
+              <time
+                className="tournamentMatchDate"
+                dateTime={startTime ? match.scheduled_at : match.played_on || undefined}
+              >
+                {matchDate}
+              </time>
+            ) : null}
+            <MatchRecordingLinks
+              recordings={recordings}
+              compact
+              shouldSuppressClick={shouldSuppressClick}
+            />
+          </div>
         ) : null}
       </div>
     </div>
