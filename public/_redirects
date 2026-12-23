@@ -34,6 +34,7 @@
 /matches    /recent    301
 /solve/leaderboard    /rankings/puzzles    301
 /puzzles/motifs    /tactical-motifs/    301
+/tournaments/anti-spam-open-2026/rules    https://lichess.org/@/seaside_tiramisu/blog/2026-atomic-anti-spam-open-rules/1rOrJ1fl    302
 /tactical-motifs/index.html    /tactical-motifs/    301!
 /atomic-chess/index.html    /atomic-chess/    301!
 /*    /app.html   200
