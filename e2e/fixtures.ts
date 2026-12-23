@@ -79,6 +79,7 @@ const installApiMocks = async (page: Page) => {
       const username = url.searchParams.get("exact") ?? "";
       return jsonResponse(route, username ? [{ username }] : []);
     }
+    if (url.searchParams.get("resource") === "player_of_day") return jsonResponse(route, null);
     return jsonResponse(route, []);
   });
   await page.route("**/__e2e_supabase/**", (route) => {

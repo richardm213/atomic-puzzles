@@ -17,6 +17,7 @@ import { HomeDirectory } from "./HomeDirectory";
 import { HomeHeroLead } from "./HomeHeroLead";
 import { HomePlayerOfDay } from "./HomePlayerOfDay";
 import { HomePuzzleArtwork } from "./HomePuzzleArtwork";
+import { HomeTournamentRaffle } from "./HomeTournamentRaffle";
 
 const HomeNavigationLink = ({ href, className, children }: ComponentProps<"a">) => (
   <Link to={href ?? "/"} className={className ?? ""}>
@@ -58,6 +59,7 @@ export const HomePage = () => {
         <HomePuzzleArtwork />
       </section>
 
+      <HomeTournamentRaffle />
       <HomePlayerOfDay />
       <HomeAltCheck />
       <HomeDirectory tournaments={featuredTournaments} LinkComponent={HomeNavigationLink} />
