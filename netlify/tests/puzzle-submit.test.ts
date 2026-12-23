@@ -12,6 +12,11 @@ vi.mock("../archive/queries", () => ({
   queryArchiveResource: mocks.queryArchiveResource,
 }));
 
+vi.mock("../archive/aliases", () => ({
+  resolveCanonicalArchiveUsername: async (username: string) =>
+    username === "alice_alt" ? "alice" : username.toLowerCase(),
+}));
+
 import { handler } from "../functions/puzzle-submit";
 import { createSiteSessionCookie } from "../lib/siteSession";
 
@@ -35,6 +40,174 @@ describe("puzzle-submit function", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
+
+  const linkedPuzzle = {
+    fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1",
+    solution: "1. Nf3",
+    explanation: "",
+    lichessGameUrl: "https://lichess.org/AbCd1234/black#2",
+    whitePlayer: "spoofed",
+  };
+  const exportedGame = {
+    id: "AbCd1234",
+    variant: "atomic",
+    status: "resign",
+    moves: "e4 e5 Nf3 Nc6",
+    createdAt: Date.UTC(2026, 11, 20),
+    players: {
+      white: { user: { id: "alice_alt" } },
+      black: { user: { id: "Bob" } },
+    },
+  };
+
+  it.each(["submitter", "wolfram_ep"])(
+    "stores verified full and lead-up game moves for %s",
+    async (username) => {
+      const queue = username === "submitter";
+      const fetchGame = vi.fn(async () => Response.json(exportedGame));
+      vi.stubGlobal("fetch", fetchGame);
+      const rpc = vi.fn(() =>
+        queue
+          ? { single: async () => ({ data: { id: 4 }, error: null }) }
+          : Promise.resolve({ data: [1801], error: null }),
+      );
+      mocks.createClient.mockReturnValue({
+        from: vi.fn(() => ({ upsert: async () => ({ error: null }) })),
+        rpc,
+      });
+      const response = await handler({
+        httpMethod: "POST",
+        headers: authHeaders(username),
+        body: JSON.stringify(linkedPuzzle),
+      });
+      expect(response.statusCode).toBe(201);
+      expect(fetchGame).toHaveBeenCalledExactlyOnceWith(
+        "https://lichess.org/game/export/AbCd1234?clocks=false&evals=false&opening=false",
+        expect.objectContaining({ redirect: "error" }),
+      );
+      const saved = expect.objectContaining({
+        gameId: "AbCd1234",
+        gameMoves: ["e4", "e5", "Nf3", "Nc6"],
+        positionMoves: ["e4", "e5"],
+        solution: "2. Nf3",
+        whitePlayer: "alice",
+        blackPlayer: "bob",
+        players: ["alice", "bob"],
+        eventDate: "2026-12-20",
+      });
+      expect(rpc).toHaveBeenCalledWith(
+        queue ? "enqueue_puzzle_with_position_history" : "publish_approved_puzzle_batch",
+        expect.objectContaining(queue ? { p_puzzle: saved } : { p_puzzles: [saved] }),
+      );
+    },
+  );
+
+  it("imports a custom starting position and strips a private game suffix", async () => {
+    const initialFen = "4k1n1/8/8/8/8/8/8/4K1N1 w - - 0 15";
+    const fetchGame = vi.fn(async () =>
+      Response.json({ ...exportedGame, initialFen, moves: "Nf3 Nf6 Ng5" }),
+    );
+    vi.stubGlobal("fetch", fetchGame);
+    const rpc = vi.fn(() => ({ single: async () => ({ data: { id: 4 }, error: null }) }));
+    mocks.createClient.mockReturnValue({
+      from: vi.fn(() => ({ upsert: async () => ({ error: null }) })),
+      rpc,
+    });
+    const response = await handler({
+      httpMethod: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        ...linkedPuzzle,
+        lichessGameUrl: "lichess.org/AbCd1234WXYZ#2",
+        fen: "4k3/8/5n2/8/8/5N2/8/4K3 w - - 0 1",
+        solution: "1. Ng5",
+      }),
+    });
+    expect(response.statusCode).toBe(201);
+    expect(fetchGame).toHaveBeenCalledExactlyOnceWith(
+      "https://lichess.org/game/export/AbCd1234?clocks=false&evals=false&opening=false",
+      expect.anything(),
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      "enqueue_puzzle_with_position_history",
+      expect.objectContaining({
+        p_puzzle: expect.objectContaining({
+          gameInitialFen: initialFen,
+          positionMoves: ["Nf3", "Nf6"],
+          gameMoves: ["Nf3", "Nf6", "Ng5"],
+          solution: "16. Ng5",
+        }),
+      }),
+    );
+  });
+
+  it("rejects an ambiguous repeated position rather than guessing its lead-up", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          ...exportedGame,
+          moves: "Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8",
+        }),
+      ),
+    );
+    const rpc = vi.fn();
+    mocks.createClient.mockReturnValue({ rpc });
+    const response = await handler({
+      httpMethod: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        ...linkedPuzzle,
+        fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1 99",
+        solution: "99. Nf3",
+      }),
+    });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body).error).toMatch(/unique position/);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      label: "untrusted URL",
+      url: "https://lichess.org.evil.test/AbCd1234",
+      status: 400,
+      fetch: false,
+    },
+    {
+      label: "analysis URL",
+      url: "https://lichess.org/analysis/atomic",
+      status: 400,
+      fetch: false,
+    },
+    { label: "wrong variant", game: { variant: "standard" }, status: 400 },
+    { label: "ongoing game", game: { status: "started" }, status: 400 },
+    { label: "unmatched position", game: { moves: "d4 d5" }, status: 400 },
+    { label: "invalid game moves", game: { moves: "e4 e5 garbage" }, status: 502 },
+    { label: "missing game", http: 404, status: 400 },
+    { label: "rate limit", http: 429, status: 503 },
+  ])(
+    "rejects $label without storing a puzzle",
+    async ({ url, game, status, http, fetch: shouldFetch }) => {
+      const fetchGame = vi.fn(async () =>
+        Response.json({ ...exportedGame, ...game }, { status: http ?? 200 }),
+      );
+      vi.stubGlobal("fetch", fetchGame);
+      const rpc = vi.fn();
+      mocks.createClient.mockReturnValue({ rpc });
+      const response = await handler({
+        httpMethod: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          ...linkedPuzzle,
+          lichessGameUrl: url ?? linkedPuzzle.lichessGameUrl,
+        }),
+      });
+      expect(response.statusCode).toBe(status);
+      expect(rpc).not.toHaveBeenCalled();
+      if (shouldFetch === false) expect(fetchGame).not.toHaveBeenCalled();
+    },
+  );
 
   it("requires a signed site session", async () => {
     const response = await handler({
@@ -302,6 +475,7 @@ describe("puzzle-submit function", () => {
             eventName: savedName,
             tournamentMatch,
             positionMoves: ["e4", "c5"],
+            gameMoves: ["e2e4", "e7e5", "g1f3"],
             gameInitialFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
             explanation: "The opening move changes the center.",
             opaStyle: true,

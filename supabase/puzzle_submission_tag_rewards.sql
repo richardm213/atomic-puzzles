@@ -196,7 +196,7 @@ begin
     insert into public.puzzles (
       id, fen, solution, event, event_name, event_date, players,
       white_player, black_player, explanation, opa_style, author, tags, game_id, match_id,
-      position_moves, game_initial_fen, submitted_tags
+      position_moves, game_initial_fen, game_moves, submitted_tags
     )
     values (
       p_puzzle_id,
@@ -216,6 +216,7 @@ begin
       queued.match_id,
       queued.position_moves,
       queued.game_initial_fen,
+      queued.game_moves,
       coalesce(queued.submitted_tags,'{}'::text[])
     );
   exception

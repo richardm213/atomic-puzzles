@@ -10,17 +10,19 @@ import { normalizePuzzlePlayers } from "../../../../shared/domain/puzzles/puzzle
 import {
   compactPuzzleSolution,
   parsePuzzlePgnInput,
-  validateParsedPuzzleSubmission,
   type PuzzlePositionHistory,
   type PuzzleSubmissionValue,
+  validateParsedPuzzleSubmission,
 } from "../../../../shared/domain/puzzles/puzzleSubmission";
 import { HttpError } from "../../../platform/errors";
+import { loadLichessPuzzleGame } from "./lichessGame";
 import type { loadMatchPuzzleContext } from "./matchContext";
-import type { PuzzleSubmissionRepository } from "./repository";
+import type { PuzzleSubmissionRepository, QueuedPuzzleSubmission } from "./repository";
 
 export type PuzzleSubmissionInput = PuzzleSubmissionValue & {
   opaStyle: boolean;
   author: string;
+  lichessGameUrl?: string;
   positionInitialFen?: PuzzlePositionHistory["positionInitialFen"] | undefined;
   positionMoves?: PuzzlePositionHistory["positionMoves"] | undefined;
 };
@@ -99,7 +101,26 @@ export class PuzzleSubmissionService {
 
   async submit(username: string, input: PuzzleSubmissionInput) {
     try {
-      const puzzle = this.normalize(username, input);
+      // Validate the draft before doing network work. The source controls the
+      // player metadata and verified prefix when a game URL is supplied.
+      let puzzle: QueuedPuzzleSubmission = this.normalize(username, input);
+      if (input.lichessGameUrl) {
+        const game = await loadLichessPuzzleGame(input.lichessGameUrl, puzzle.fen);
+        puzzle = {
+          ...this.normalize(username, {
+            ...input,
+            fen: puzzle.fen,
+            solution: puzzle.solution,
+            whitePlayer: game.whitePlayer,
+            blackPlayer: game.blackPlayer,
+            positionInitialFen: game.gameInitialFen,
+            positionMoves: game.positionMoves,
+          }),
+          eventDate: game.eventDate,
+          gameId: game.gameId,
+          gameMoves: game.gameMoves,
+        };
+      }
       if (isApprovedPuzzleCreator(username)) {
         return {
           destination: "published" as const,
@@ -146,6 +167,7 @@ export class PuzzleSubmissionService {
         username,
         puzzle: {
           ...puzzle,
+          ...(context.sourceGame.moves?.length ? { gameMoves: context.sourceGame.moves } : {}),
           event: setName,
           eventName: setName,
           tournamentMatch: context.tournamentMatch,

@@ -50,7 +50,6 @@ export class PuzzleReviewRepository {
         solution: puzzle.solution,
         event: puzzle.event,
         event_name: "",
-        event_date: "",
         players: normalizePuzzlePlayers([puzzle.whitePlayer, puzzle.blackPlayer]),
         white_player: puzzle.whitePlayer ?? "",
         black_player: puzzle.blackPlayer ?? "",

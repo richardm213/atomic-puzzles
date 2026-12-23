@@ -25,10 +25,14 @@ import { PuzzleEditor } from "./PuzzleEditor";
 export const PuzzleSubmissionPage = () => {
   const { isAuthenticated, isLoading, user, login } = useAuth();
   const [value, setValue] = useState<PuzzleSubmissionValue>(createEmptyPuzzleSubmission);
+  const [lichessGameUrl, setLichessGameUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [editorVersion, setEditorVersion] = useState(0);
-  const [feedback, setFeedback] = useState<{ tone: "error" | "success"; text: ReactNode }>();
+  const [feedback, setFeedback] = useState<{
+    tone: "error" | "success" | "progress";
+    text: ReactNode;
+  }>();
   const publishesDirectly = isApprovedPuzzleCreator(user?.username ?? "");
   const canSetAuthor = normalizeUsername(user?.username) === PUZZLE_ADMIN_USERNAME;
   const [author, setAuthor] = useState("");
@@ -41,7 +45,17 @@ export const PuzzleSubmissionPage = () => {
     setFeedback(undefined);
     try {
       const submission = validatePuzzleSubmission(value);
-      const result = await submitPuzzle(submission, { author: canSetAuthor ? author : undefined });
+      if (lichessGameUrl.trim()) {
+        setFeedback({
+          tone: "progress",
+          text: "Loading the Lichess game and verifying the puzzle position…",
+        });
+      }
+      const result = await submitPuzzle(submission, {
+        author: canSetAuthor ? author : undefined,
+        lichessGameUrl,
+      });
+      setLichessGameUrl("");
       setValue(createEmptyPuzzleSubmission());
       setEditorVersion((version) => version + 1);
       if (!keepAuthor) setAuthor("");
@@ -99,27 +113,39 @@ export const PuzzleSubmissionPage = () => {
           showAnalysisEngine
           allowSolutionEditing
           additionalMetadata={
-            canSetAuthor ? (
-              <div className="puzzleAuthorField">
-                <PuzzleDraftField label="Puzzle author">
-                  <input
-                    type="text"
-                    value={author}
-                    placeholder={user?.username ?? PUZZLE_ADMIN_USERNAME}
-                    spellCheck={false}
-                    onChange={(event) => setAuthor(event.target.value)}
-                  />
-                </PuzzleDraftField>
-                <label className="puzzleAuthorKeep" title="Keep author for next puzzle">
-                  <input
-                    type="checkbox"
-                    aria-label="Keep author for next puzzle"
-                    checked={keepAuthor}
-                    onChange={(event) => setKeepAuthor(event.target.checked)}
-                  />
-                </label>
-              </div>
-            ) : null
+            <>
+              <PuzzleDraftField label="Lichess game URL (optional)">
+                <input
+                  type="text"
+                  inputMode="url"
+                  value={lichessGameUrl}
+                  placeholder="https://lichess.org/..."
+                  spellCheck={false}
+                  onChange={(event) => setLichessGameUrl(event.target.value)}
+                />
+              </PuzzleDraftField>
+              {canSetAuthor ? (
+                <div className="puzzleAuthorField">
+                  <PuzzleDraftField label="Puzzle author">
+                    <input
+                      type="text"
+                      value={author}
+                      placeholder={user?.username ?? PUZZLE_ADMIN_USERNAME}
+                      spellCheck={false}
+                      onChange={(event) => setAuthor(event.target.value)}
+                    />
+                  </PuzzleDraftField>
+                  <label className="puzzleAuthorKeep" title="Keep author for next puzzle">
+                    <input
+                      type="checkbox"
+                      aria-label="Keep author for next puzzle"
+                      checked={keepAuthor}
+                      onChange={(event) => setKeepAuthor(event.target.checked)}
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </>
           }
           feedback={feedback}
           actions={(disabled) => (

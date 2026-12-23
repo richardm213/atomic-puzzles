@@ -235,6 +235,48 @@ describe("PuzzleSubmissionPage fields", () => {
     expect(screen.queryByRole("textbox", { name: "Event" })).toBeNull();
   });
 
+  it("reports game import progress, preserves the draft on failure, and clears the URL after success", async () => {
+    const user = userEvent.setup();
+    let finish!: (response: Response) => void;
+    let attempts = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes("/api/puzzles/submit"))
+        return Promise.resolve(new Response(null, { status: 503 }));
+      const body = JSON.parse(String(init?.body));
+      if (body.action === "starting-fen-match")
+        return Promise.resolve(Response.json({ puzzleId: null }));
+      expect(body.lichessGameUrl).toBe("https://lichess.org/AbCd1234");
+      attempts++;
+      return new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PuzzleSubmissionPage />);
+    const pgn = screen.getByRole("textbox", { name: "PGN" });
+    fireEvent.change(pgn, { target: { value: "1. e4" } });
+    await user.type(pgn, "{Enter}");
+    const gameUrl = screen.getByRole("textbox", { name: "Lichess game URL (optional)" });
+    await user.type(gameUrl, "https://lichess.org/AbCd1234");
+    await user.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(await screen.findByText(/Loading the Lichess game/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Submitting…" })).toBeDisabled();
+    expect(gameUrl).toBeDisabled();
+    finish(
+      Response.json(
+        { error: "The puzzle starting position does not match the linked game." },
+        { status: 400 },
+      ),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/starting position does not match/);
+    expect(gameUrl).toHaveValue("https://lichess.org/AbCd1234");
+    await user.click(screen.getByRole("button", { name: "Submit for review" }));
+    await waitFor(() => expect(attempts).toBe(2));
+    finish(Response.json({ destination: "review", puzzle: { id: 12 } }, { status: 201 }));
+    expect(await screen.findByText(/Puzzle submitted for review/)).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Lichess game URL (optional)" })).toHaveValue("");
+  });
+
   it("shows seaside_tiramisu's selected puzzle author as the creation target", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<PuzzleSubmissionPage />);

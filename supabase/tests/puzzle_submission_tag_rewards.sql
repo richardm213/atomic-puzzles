@@ -1,4 +1,4 @@
--- Run in Firefox on the current database after puzzle_creation_great_explanation_bonus.sql.
+-- Run from the terminal on the current database after puzzle_creation_great_explanation_bonus.sql.
 -- Every fixture and credit rolls back; restore the puzzle sequence touched by approval.
 begin;
 do $$
@@ -25,8 +25,21 @@ begin
   begin
     select coalesce(sum(amount),0) into ledger_before from public.coin_transactions
     where username='maracker';
-    queued := public.enqueue_puzzle_submission(template.fen,template.solution,'','','',
-      '{}'::text[],'','','',false,'maracker',array['fork','material','draw'],'maracker');
+    queued := public.enqueue_puzzle_with_position_history(jsonb_build_object(
+      'fen','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      'solution','1... e5','event','','eventName','','eventDate','2026-12-20',
+      'players',jsonb_build_array('alice','bob'),'whitePlayer','alice','blackPlayer','bob',
+      'explanation','','opaStyle',false,'author','maracker',
+      'tags',jsonb_build_array('fork','material','draw'),
+      'gameId','TEST0001','gameMoves',jsonb_build_array('e4','e5','Nf3'),
+      'positionMoves',jsonb_build_array('e4'),
+      'gameInitialFen','rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    ),'maracker');
+    if queued.game_id is distinct from 'TEST0001'
+      or queued.game_moves is distinct from '["e4","e5","Nf3"]'::jsonb
+      or queued.position_moves is distinct from '["e4"]'::jsonb then
+      raise exception 'Queued submission lost verified source game history';
+    end if;
     select coalesce(sum(amount),0) into ledger_after from public.coin_transactions
     where username='maracker';
     if ledger_after <> ledger_before then raise exception 'Queue submission paid coins before approval'; end if;
@@ -43,6 +56,11 @@ begin
     update public.puzzles_queue set explanation='The forcing move clears a line for the attack.'
       where id=queued.id;
     published_id := public.approve_queued_puzzle(queued.id,'seaside_tiramisu',first_id,true,true,true);
+    if not exists (select 1 from public.puzzles where id=published_id
+      and game_id='TEST0001' and game_moves='["e4","e5","Nf3"]'::jsonb
+      and position_moves='["e4"]'::jsonb and event_date='2026-12-20') then
+      raise exception 'Approval lost queued source game history';
+    end if;
     if (select metadata->>'greatExplanationBonus' from public.coin_transactions
         where source_key='puzzle:' || published_id) is distinct from '3' then
       raise exception 'Creation ledger receipt must identify the great explanation bonus';
@@ -81,8 +99,16 @@ begin
     perform set_config('app.puzzle_creation_complexity_bonus','',true);
     perform set_config('app.puzzle_creation_explanation_bonus','',true);
     published_id := (public.publish_approved_puzzle_batch(jsonb_build_array(jsonb_build_object(
-      'fen',template.fen,'solution',template.solution,'tags',
-      jsonb_build_array('fork','epaulette_fork','material'))),'wolfram_ep'))[1];
+      'fen','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      'solution','1... e5','tags',jsonb_build_array('fork','epaulette_fork','material'),
+      'gameId','TEST0002','gameMoves',jsonb_build_array('e4','e5','Nf3'),
+      'positionMoves',jsonb_build_array('e4'),
+      'gameInitialFen','rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')),'wolfram_ep'))[1];
+    if not exists (select 1 from public.puzzles where id=published_id
+      and game_id='TEST0002' and game_moves='["e4","e5","Nf3"]'::jsonb
+      and position_moves='["e4"]'::jsonb) then
+      raise exception 'Direct publication lost verified source game history';
+    end if;
     if (select reward from public.puzzle_submission_tag_credits where puzzle_id=published_id) <> 0.30 then
       raise exception 'Parent and child were paid separately or visible-tag threshold changed';
     end if;

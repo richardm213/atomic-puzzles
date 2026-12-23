@@ -87,6 +87,11 @@ export type PuzzleRatingEventRow = {
 
 export type PuzzleQueueRow = {
   id: number;
+  game_id?: string | null;
+  match_id?: string | null;
+  game_moves?: string[] | null;
+  position_moves?: string[] | null;
+  game_initial_fen?: string | null;
   fen: string;
   solution: string;
   event: string;

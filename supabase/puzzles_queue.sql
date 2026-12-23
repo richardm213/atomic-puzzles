@@ -44,6 +44,7 @@ alter table public.puzzles_queue
   add column if not exists author text not null default '',
   add column if not exists tags text[] not null default '{}'::text[],
   add column if not exists game_id text,
+  add column if not exists game_moves jsonb,
   add column if not exists match_id text,
   add column if not exists position_moves jsonb,
   add column if not exists game_initial_fen text;
@@ -220,7 +221,9 @@ begin
   );
 
   update public.puzzles_queue
-  set position_moves = p_puzzle->'positionMoves',
+  set game_id = p_puzzle->>'gameId',
+      game_moves = p_puzzle->'gameMoves',
+      position_moves = p_puzzle->'positionMoves',
       game_initial_fen = p_puzzle->>'gameInitialFen'
   where id = queued.id
   returning * into queued;
@@ -385,7 +388,7 @@ begin
 
     insert into public.puzzles (
       id, fen, solution, event, event_name, event_date, players,
-      white_player, black_player, explanation, opa_style, author, tags, position_moves, game_initial_fen
+      white_player, black_player, explanation, opa_style, author, tags, game_id, game_moves, position_moves, game_initial_fen
     )
     values (
       next_puzzle_id,
@@ -407,6 +410,8 @@ begin
         array(select jsonb_array_elements_text(coalesce(item->'tags', '[]'::jsonb))),
         '{}'::text[]
       ),
+      item->>'gameId',
+      item->'gameMoves',
       item->'positionMoves',
       item->>'gameInitialFen'
     );
@@ -490,7 +495,7 @@ begin
       p_allow_different_start_move
     ))[1];
     update public.puzzles
-    set game_id = p_game_id, match_id = p_match_id,
+    set game_id = p_game_id, match_id = p_match_id, game_moves = p_puzzle->'gameMoves',
         position_moves = source_moves, game_initial_fen = source_fen
     where id = saved_puzzle_id;
   else
@@ -502,7 +507,7 @@ begin
       p_submitted_by, p_allow_different_start_move
     );
     update public.puzzles_queue
-    set game_id = p_game_id, match_id = p_match_id,
+    set game_id = p_game_id, match_id = p_match_id, game_moves = p_puzzle->'gameMoves',
         position_moves = source_moves, game_initial_fen = source_fen
     where id = queued.id;
   end if;
@@ -603,7 +608,7 @@ begin
     insert into public.puzzles (
       id, fen, solution, event, event_name, event_date, players,
       white_player, black_player, explanation, opa_style, author, tags, game_id, match_id,
-      position_moves, game_initial_fen
+      position_moves, game_initial_fen, game_moves
     )
     values (
       p_puzzle_id,
@@ -622,7 +627,8 @@ begin
       queued.game_id,
       queued.match_id,
       queued.position_moves,
-      queued.game_initial_fen
+      queued.game_initial_fen,
+      queued.game_moves
     );
   exception
     when unique_violation then

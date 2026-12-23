@@ -353,6 +353,19 @@ const PuzzleReviewEditor = () => {
             <>
               <div className="puzzleReviewMeta">
                 <span>{new Date(selected.created_at).toLocaleString()}</span>
+                {selected.game_id && selected.match_id ? (
+                  <Link to="/game/$gameId" params={{ gameId: selected.game_id }} target="_blank">
+                    View source game
+                  </Link>
+                ) : selected.game_id && /^[A-Za-z0-9]{8}$/.test(selected.game_id) ? (
+                  <a
+                    href={`https://lichess.org/${selected.game_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View source game
+                  </a>
+                ) : null}
               </div>
               <PuzzleEditor
                 busy={saving}

@@ -15,6 +15,8 @@ export type QueuedPuzzleSubmission = {
   opaStyle: boolean;
   author: string;
   tags: string[];
+  gameId?: string;
+  gameMoves?: string[];
   positionMoves?: string[];
   gameInitialFen?: string;
 };
@@ -49,26 +51,27 @@ export class PuzzleSubmissionRepository {
 
   async enqueue(username: string, puzzle: QueuedPuzzleSubmission) {
     await this.ensureUser(username);
-    const request = puzzle.positionMoves
-      ? this.supabase.rpc("enqueue_puzzle_with_position_history", {
-          p_puzzle: puzzle,
-          p_submitted_by: username,
-        })
-      : this.supabase.rpc("enqueue_puzzle_submission", {
-          p_fen: puzzle.fen,
-          p_solution: puzzle.solution,
-          p_event: puzzle.event,
-          p_event_name: puzzle.eventName,
-          p_event_date: puzzle.eventDate,
-          p_players: puzzle.players,
-          p_white_player: puzzle.whitePlayer,
-          p_black_player: puzzle.blackPlayer,
-          p_explanation: puzzle.explanation,
-          p_opa_style: puzzle.opaStyle,
-          p_author: puzzle.author,
-          p_tags: puzzle.tags,
-          p_submitted_by: username,
-        });
+    const request =
+      puzzle.positionMoves || puzzle.gameId
+        ? this.supabase.rpc("enqueue_puzzle_with_position_history", {
+            p_puzzle: puzzle,
+            p_submitted_by: username,
+          })
+        : this.supabase.rpc("enqueue_puzzle_submission", {
+            p_fen: puzzle.fen,
+            p_solution: puzzle.solution,
+            p_event: puzzle.event,
+            p_event_name: puzzle.eventName,
+            p_event_date: puzzle.eventDate,
+            p_players: puzzle.players,
+            p_white_player: puzzle.whitePlayer,
+            p_black_player: puzzle.blackPlayer,
+            p_explanation: puzzle.explanation,
+            p_opa_style: puzzle.opaStyle,
+            p_author: puzzle.author,
+            p_tags: puzzle.tags,
+            p_submitted_by: username,
+          });
     const { data, error } = await request.single();
     if (error) throw new Error(`Unable to submit puzzle: ${error.message}`);
     return data;

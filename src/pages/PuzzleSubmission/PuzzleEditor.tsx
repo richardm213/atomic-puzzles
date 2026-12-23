@@ -90,7 +90,7 @@ const editorPgnState = (solution: string, fallbackFen: string) => {
 };
 
 type PuzzleEditorFeedback = {
-  tone: "error" | "success" | "warning";
+  tone: "error" | "success" | "warning" | "progress";
   text: ReactNode;
 };
 

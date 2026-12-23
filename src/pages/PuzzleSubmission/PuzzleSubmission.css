@@ -560,6 +560,11 @@
   color: var(--color-danger);
 }
 
+.queueMessage.progress {
+  background: var(--color-accent-soft-bg);
+  color: var(--color-text);
+}
+
 .queueMessage.warning {
   border: 1px solid var(--color-warning-soft-border);
   background: var(--color-warning-soft-bg);

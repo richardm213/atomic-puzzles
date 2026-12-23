@@ -18,6 +18,7 @@ export type PuzzleSubmissionResult =
 
 type PuzzleSubmissionOptions = {
   author?: string | undefined;
+  lichessGameUrl?: string | undefined;
 };
 
 const submissionPlayers = (input: Pick<PuzzleSubmissionValue, "whitePlayer" | "blackPlayer">) =>
@@ -42,6 +43,7 @@ export const submitPuzzle = async (
       opaStyle: input.opaStyle === true,
       author: options.author?.trim() ?? "",
       tags: input.tags ?? [],
+      ...(options.lichessGameUrl?.trim() ? { lichessGameUrl: options.lichessGameUrl.trim() } : {}),
       ...options.positionHistory,
     },
     {
