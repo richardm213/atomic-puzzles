@@ -13,6 +13,7 @@ type TournamentLink = {
 };
 
 const otherLinks = [
+  { href: "/resources", title: "Atomic chess resources" },
   { href: "/recent", title: "Game search" },
   { href: "/solve/sets", title: "Puzzle sets" },
   { href: "/rankings/puzzles", title: "Puzzle rankings" },

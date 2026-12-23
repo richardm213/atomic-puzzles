@@ -39,6 +39,10 @@ const AtomicChessPage = lazyRouteComponent(
   () => import("./pages/AtomicChess/AtomicChess"),
   "AtomicChessPage",
 );
+const ResourcesPage = lazyRouteComponent(
+  () => import("./pages/Resources/Resources"),
+  "ResourcesPage",
+);
 const AtomicLessonPage = lazyRouteComponent(
   () => import("./pages/AtomicLesson/AtomicLesson"),
   "AtomicLessonPage",
@@ -268,6 +272,12 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: HomePage,
+});
+
+const resourcesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/resources",
+  component: ResourcesPage,
 });
 
 const atomicChessRoute = createRoute({
@@ -1106,6 +1116,7 @@ const lichessAuthCallbackRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  resourcesRoute,
   atomicChessRoute,
   atomicLessonRoute,
   atomicOpeningsRoute,

@@ -1,0 +1,112 @@
+.resourcesPage {
+  width: min(100%, 960px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.resourcesPage h1 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: clamp(26px, 4vw, 36px);
+}
+
+.resourcesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.resourceGroup {
+  padding: var(--space-5);
+  min-width: 0;
+}
+
+.resourceGroup h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--color-heading);
+  font-size: 18px;
+}
+
+.resourceGroup h2 svg {
+  color: var(--color-primary-pale);
+}
+
+.resourceGroup ul {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.resourceGroup li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.resourceGroup li a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  text-decoration: none;
+}
+
+.resourceGroup li a strong {
+  overflow-wrap: anywhere;
+}
+.resourceGroup li a svg {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.resourceGroup li a span {
+  grid-column: 1 / -1;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.resourceGroup li a:hover strong {
+  text-decoration: underline;
+}
+.resourceGroup li a:focus-visible {
+  outline: 2px solid var(--color-primary-ring);
+  outline-offset: 3px;
+}
+
+.resourceGroupWide {
+  grid-column: 1 / -1;
+}
+.resourceGroupWide ul {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--space-5);
+}
+.resourceGroupWide li {
+  border-top: 1px solid var(--color-border);
+}
+
+.resourceBrowseTeams {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  min-height: 44px;
+}
+
+@media (max-width: 680px) {
+  .resourcesGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .resourceGroupWide ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .resourceGroupWide ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
