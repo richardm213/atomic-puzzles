@@ -1,7 +1,7 @@
 import "./PredictionMarketExplainer.css";
 
 import type { CSSProperties } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const explanation =
@@ -17,18 +17,19 @@ type TooltipPosition = {
 export const PredictionMarketExplainer = ({
   label = "How prediction markets work",
   text = explanation,
-}: { label?: string; text?: string } = {}) => {
+  compact = false,
+}: { label?: string; text?: string; compact?: boolean } = {}) => {
   const tooltipId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [position, setPosition] = useState<TooltipPosition | null>(null);
 
-  const updatePosition = () => {
+  const updatePosition = useCallback(() => {
     const button = buttonRef.current;
     if (!button) return;
 
     const rect = button.getBoundingClientRect();
-    const width = Math.min(380, window.innerWidth - 24);
+    const width = Math.min(compact ? 220 : 380, window.innerWidth - 24);
     const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
     const showAbove = rect.bottom + 190 > window.innerHeight && rect.top > 190;
     setPosition(
@@ -36,7 +37,7 @@ export const PredictionMarketExplainer = ({
         ? { left, width, bottom: window.innerHeight - rect.top + 8 }
         : { left, width, top: rect.bottom + 8 },
     );
-  };
+  }, [compact]);
 
   const showTooltip = () => {
     updatePosition();
@@ -52,13 +53,13 @@ export const PredictionMarketExplainer = ({
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
     };
-  }, [isVisible]);
+  }, [isVisible, updatePosition]);
 
   const tooltipStyle = position as CSSProperties | null;
 
   return (
     <span
-      className="predictionMarketExplainer"
+      className={`predictionMarketExplainer${compact ? " predictionMarketExplainer--compact" : ""}`}
       onPointerEnter={showTooltip}
       onPointerLeave={() => setIsVisible(false)}
     >

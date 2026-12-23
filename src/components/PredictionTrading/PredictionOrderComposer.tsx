@@ -15,6 +15,7 @@ import {
   predictionOutcomeLabel,
 } from "../../lib/predictionMarkets/predictionMarkets";
 import { countryCodeToFlagUrl } from "../../utils/countryFlags";
+import { PredictionFeeInfo } from "./PredictionFeeInfo";
 import { PredictionPrice } from "./PredictionPrice";
 
 type PredictionOrderComposerProps = {
@@ -31,6 +32,7 @@ type PredictionOrderComposerProps = {
   priceInput: string;
   primaryLabel: string;
   primaryValue: ReactNode;
+  feeCoins?: number | undefined;
   quantityInput: string;
   secondaryLabel: string;
   secondaryNote?: ReactNode;
@@ -53,6 +55,7 @@ export const PredictionOrderComposer = ({
   priceInput,
   primaryLabel,
   primaryValue,
+  feeCoins,
   quantityInput,
   secondaryLabel,
   secondaryNote,
@@ -150,7 +153,10 @@ export const PredictionOrderComposer = ({
 
     <dl className="predictionSharedSummary">
       <div>
-        <dt>{primaryLabel}</dt>
+        <dt>
+          {primaryLabel}
+          {feeCoins !== undefined ? <PredictionFeeInfo feeCoins={feeCoins} /> : null}
+        </dt>
         <dd>{primaryValue}</dd>
       </div>
       <div>

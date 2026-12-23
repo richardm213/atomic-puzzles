@@ -991,6 +991,9 @@
 }
 
 .predictionSharedSummary dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--color-muted);
   font-size: 11px;
 }

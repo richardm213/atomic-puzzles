@@ -717,16 +717,10 @@
   font-weight: 650;
 }
 
-.betQuote .betQuoteFee {
-  padding-top: 5px;
-  padding-bottom: 6px;
-}
-
-.betQuote .betQuoteFee dt,
-.betQuote .betQuoteFee dd {
-  color: var(--color-subtle);
-  font-size: 0.74rem;
-  font-weight: 550;
+.betQuote .betQuoteTotal dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .betSubmitButton,

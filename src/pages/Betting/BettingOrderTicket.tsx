@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 
 import { InlineState } from "../../components/InlineState/InlineState";
+import { PredictionFeeInfo } from "../../components/PredictionTrading/PredictionFeeInfo";
 import { PredictionOrderComposer } from "../../components/PredictionTrading/PredictionOrderComposer";
 import { usePredictionOrderSide } from "../../hooks/usePredictionOrderSide";
 import { predictionOrderRestrictionMessage } from "../../lib/betting/betting";
@@ -16,7 +17,6 @@ import {
   predictionOrderExceedsNetWorth,
   predictionOutcomeCountryCode,
   predictionSportsbookOutcomeLabel,
-  predictionTakerFee,
   quotePredictionBuy,
   quotePredictionOrder,
   suggestedPredictionPrice,
@@ -91,7 +91,7 @@ export const BettingOrderTicket = ({
     validPrice ? price : 0,
     validPayout ? payout : 0,
   );
-  const fee = predictionTakerFee(quote.fillCostCoins);
+  const fee = quote.feeCoins;
   const cost = quote.fillCostCoins + fee;
   const fills = validPayout && quote.restingQuantity === 0;
   const negativeBalance = isAuthenticated && balance < 0;
@@ -207,7 +207,7 @@ export const BettingOrderTicket = ({
                   <span>coins</span>
                 </div>
                 <small id="prediction-sportsbook-help" className="betSlipHelp">
-                  Your bet fills immediately at the displayed price. A 2% taker fee applies.
+                  Your bet fills immediately at the displayed price. A taker fee applies.
                 </small>
                 <dl className="betQuote">
                   <div>
@@ -223,12 +223,8 @@ export const BettingOrderTicket = ({
                     <dd>{validPayout ? `${payout.toLocaleString()} coins` : "—"}</dd>
                   </div>
                   <div className="betQuoteTotal">
-                    <dt>Total cost</dt>
+                    <dt>Total cost {fills ? <PredictionFeeInfo feeCoins={fee} /> : null}</dt>
                     <dd>{fills ? `${formatCoinValue(cost)} coins` : "—"}</dd>
-                  </div>
-                  <div className="betQuoteFee">
-                    <dt>Includes 2% fee</dt>
-                    <dd>{fills ? `${formatCoinValue(fee)} coins` : "—"}</dd>
                   </div>
                 </dl>
                 {stakeTouched && !validStake ? (
@@ -274,6 +270,7 @@ export const BettingOrderTicket = ({
                 quantityInput={quantityInput}
                 priceInput={priceInput}
                 primaryLabel={side === "sell" ? "Proceeds" : "Cost"}
+                feeCoins={validPrice && validQuantity ? orderQuote.feeCoins : undefined}
                 primaryValue={
                   validPrice && validQuantity ? `${formatCoinValue(orderQuote.total)} coins` : "—"
                 }

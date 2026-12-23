@@ -88,25 +88,42 @@ export const replayPredictionPosition = ({
   const transactions: PredictionPositionEvent[] = [];
   const owner = username.toLowerCase();
   const feesByOrder = new Map<number, number>();
+  const feesByFill = new Map<number, number>();
+  const ownFills = fills.filter(
+    (fill) =>
+      fill.seller_username?.toLowerCase() === owner ||
+      (fill.buyer_username.toLowerCase() === owner && !isPredictionPairRedemption(fill)),
+  );
+  const ownFillIds = new Set(ownFills.map((fill) => fill.id));
+  const fillsByOrderPair = new Map(
+    ownFills.map((fill) => [`${fill.taker_order_id}:${fill.maker_order_id}`, fill.id]),
+  );
   let totalTradeFees = 0;
   for (const receipt of receipts) {
     if (receipt.metadata?.positionCreditId !== undefined) continue; // Credit cost includes its fee.
     const fee = predictionTradingFee(receipt);
     totalTradeFees += fee;
     const orderId = receipt.metadata?.orderId;
+    const fillId = receipt.metadata?.fillId;
+    const makerId = receipt.metadata?.makerOrderId;
+    // Fill-time receipts identify the individual execution. Allocate these exactly,
+    // even if the order crossed price levels with different fee rates.
+    const exactFillId =
+      typeof fillId === "number" && ownFillIds.has(fillId)
+        ? fillId
+        : typeof orderId === "number" && typeof makerId === "number"
+          ? fillsByOrderPair.get(`${orderId}:${makerId}`)
+          : undefined;
+    if (exactFillId !== undefined && fee !== 0) {
+      feesByFill.set(exactFillId, (feesByFill.get(exactFillId) ?? 0) + fee);
+      continue;
+    }
     if (typeof orderId === "number")
       feesByOrder.set(orderId, (feesByOrder.get(orderId) ?? 0) + fee);
   }
   const weights = new Map<number, number>();
-  for (const fill of fills) {
-    if (
-      fill.taker_order_id === undefined ||
-      !(
-        fill.seller_username?.toLowerCase() === owner ||
-        (fill.buyer_username.toLowerCase() === owner && !isPredictionPairRedemption(fill))
-      )
-    )
-      continue;
+  for (const fill of ownFills) {
+    if (fill.taker_order_id === undefined || feesByFill.has(fill.id)) continue;
     weights.set(
       fill.taker_order_id,
       (weights.get(fill.taker_order_id) ?? 0) + fill.quantity * fill.price_cents,
@@ -245,10 +262,11 @@ export const replayPredictionPosition = ({
     } else if (event.kind === "fill") {
       const fill = event.value;
       const fee =
-        fill.taker_order_id === undefined
+        feesByFill.get(fill.id) ??
+        (fill.taker_order_id === undefined
           ? 0
           : ((feesByOrder.get(fill.taker_order_id) ?? 0) * fill.quantity * fill.price_cents) /
-            (weights.get(fill.taker_order_id) || 1);
+            (weights.get(fill.taker_order_id) || 1));
       if (fill.buyer_username.toLowerCase() === owner && !isPredictionPairRedemption(fill)) {
         buy(fill.outcome, fill.quantity, fill.price_cents, fee);
         allocatedFees += fee;

@@ -319,8 +319,11 @@ export const predictionOutcomeCountryCode = (
   outcome: PredictionOutcome,
 ): string => definition?.outcomeCountryCodes?.[outcome] ?? definition?.countryCode ?? "";
 
-export const predictionTakerFee = (executedValueCoins: number) =>
-  Math.round(executedValueCoins * PREDICTION_TAKER_FEE_RATE * 1_000_000) / 1_000_000;
+export const predictionTakerFee = (priceCents: number, quantity: number) => {
+  // Keep the normal fee through 89¢, then taper with the remaining potential payout.
+  const feeRate = PREDICTION_TAKER_FEE_RATE * Math.min(1, (100 - priceCents) / 11);
+  return Math.round(((priceCents * quantity) / 100) * feeRate * 1_000_000) / 1_000_000;
+};
 
 const quotePredictionLevels = (
   levels: readonly PredictionBookLevel[],
@@ -330,12 +333,14 @@ const quotePredictionLevels = (
   let remaining = Math.max(0, quantity);
   let filledQuantity = 0;
   let executedValueCents = 0;
+  let feeCoins = 0;
 
   for (const level of levels) {
     if (!isExecutable(level.priceCents) || remaining === 0) break;
     const levelFill = Math.min(remaining, level.quantity);
     filledQuantity += levelFill;
     executedValueCents += levelFill * level.priceCents;
+    feeCoins += predictionTakerFee(level.priceCents, levelFill);
     remaining -= levelFill;
   }
 
@@ -346,6 +351,7 @@ const quotePredictionLevels = (
     filledQuantity,
     restingQuantity: remaining,
     executedValueCoins: executedValueCents / 100,
+    feeCoins: Math.round(feeCoins * 1_000_000) / 1_000_000,
     averageFillPriceCents: filledQuantity > 0 ? executedValueCents / filledQuantity : undefined,
   };
 };
@@ -365,12 +371,9 @@ export const quotePredictionBuy = (
 };
 
 export const predictionBuyOrderCost = (
-  quote: { fillCostCoins: number; restingQuantity: number },
+  quote: { fillCostCoins: number; restingQuantity: number; feeCoins: number },
   limitPriceCents: number,
-): number =>
-  quote.fillCostCoins +
-  (quote.restingQuantity * limitPriceCents) / 100 +
-  predictionTakerFee(quote.fillCostCoins);
+): number => quote.fillCostCoins + (quote.restingQuantity * limitPriceCents) / 100 + quote.feeCoins;
 
 export const quotePredictionSell = (
   bids: readonly PredictionBookLevel[],
@@ -582,17 +585,19 @@ export const quotePredictionOrder = (
       isPredictionPrice(price) ? price : 100,
       quantity,
     );
-    const total = Math.max(
-      0,
-      sellQuote.proceedsCoins - predictionTakerFee(sellQuote.proceedsCoins),
-    );
-    return { total, profit: 0, action: "Ask", sellQuote };
+    const total = Math.max(0, sellQuote.proceedsCoins - sellQuote.feeCoins);
+    return { total, feeCoins: sellQuote.feeCoins, profit: 0, action: "Ask", sellQuote };
   }
 
   const limit = isPredictionPrice(price) ? price : 0;
   const buyQuote = quotePredictionBuy(book?.asks ?? [], limit, quantity);
   const total = predictionBuyOrderCost(buyQuote, limit);
-  return { total, profit: quantity - total, action: buyQuote.filledQuantity > 0 ? "Buy" : "Bid" };
+  return {
+    total,
+    feeCoins: buyQuote.feeCoins,
+    profit: quantity - total,
+    action: buyQuote.filledQuantity > 0 ? "Buy" : "Bid",
+  };
 };
 
 export const availablePredictionContracts = (positions: readonly PredictionPosition[] = []) => {

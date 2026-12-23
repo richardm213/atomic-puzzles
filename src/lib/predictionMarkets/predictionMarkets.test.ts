@@ -93,6 +93,7 @@ describe("quotePredictionBuy", () => {
       filledQuantity: 30,
       restingQuantity: 10,
       fillCostCoins: 10,
+      feeCoins: 0.2,
       averageFillPriceCents: 1000 / 30,
     });
   });
@@ -124,8 +125,27 @@ describe("quotePredictionBuy", () => {
 
     expect(sellQuote.proceedsCoins).toBe(5.5);
     expect(sellQuote.restingQuantity).toBe(5);
-    expect(predictionTakerFee(sellQuote.proceedsCoins)).toBe(0.11);
-    expect(predictionTakerFee(0)).toBe(0);
+    expect(sellQuote.feeCoins).toBe(0.11);
+    expect(predictionTakerFee(50, 0)).toBe(0);
+  });
+
+  it("tapers fees above 89 cents at each executed price without charging resting shares", () => {
+    const quote = quotePredictionBuy(
+      [
+        { priceCents: 89, quantity: 100 },
+        { priceCents: 90, quantity: 100 },
+        { priceCents: 99, quantity: 100 },
+      ],
+      99,
+      400,
+    );
+    expect(predictionTakerFee(89, 100)).toBe(1.78);
+    expect(predictionTakerFee(90, 100)).toBe(1.636364);
+    expect(predictionTakerFee(99, 100)).toBe(0.18);
+    expect(quote.feeCoins).toBe(3.596364);
+    expect(quote.restingQuantity).toBe(100);
+    expect(predictionBuyOrderCost(quote, 99)).toBeCloseTo(380.596364);
+    expect(quotePredictionSell([{ priceCents: 99, quantity: 100 }], 99, 100).feeCoins).toBe(0.18);
   });
 });
 

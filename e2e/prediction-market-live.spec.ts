@@ -130,6 +130,8 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await expect(page.locator(".betSlipContract em")).toHaveCount(0);
   await page.getByRole("spinbutton", { name: "Bet amount" }).fill("10");
   await expect(page.getByRole("button", { name: "Place bet · 10.2 coins" })).toBeEnabled();
+  await page.getByRole("button", { name: "Estimated trading fee" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("Estimated fee: 0.2 coins");
   await expect(page.getByRole("button", { name: /jude 3\+ pts vs max/ })).toBeVisible();
   await page.getByRole("button", { name: "Order book view", exact: true }).click();
   await expect(page.getByText("jude 3+ pts vs max", { exact: true }).first()).toBeVisible();

@@ -157,6 +157,7 @@ export const PredictionMarketPage = () => {
   });
   const {
     total,
+    feeCoins,
     profit: estimatedBuyProfit,
     action,
     sellQuote,
@@ -344,6 +345,7 @@ export const PredictionMarketPage = () => {
             priceInput={priceInput}
             primaryLabel={side === "buy" ? "Cost" : "Proceeds"}
             primaryValue={`${total.toFixed(2)} coins`}
+            feeCoins={validPrice && validQuantity ? feeCoins : undefined}
             secondaryLabel={side === "buy" ? "Max payout" : "Offered"}
             secondaryValue={
               validQuantity

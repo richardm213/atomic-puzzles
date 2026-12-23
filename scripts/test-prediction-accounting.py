@@ -90,5 +90,22 @@ class PredictionAccountingTest(unittest.TestCase):
         receipts[0]['metadata']['fee'] = 0.1
         self.assertEqual(fee_audit(data), [])
 
+    def test_new_fee_schedule_is_audited_without_repricing_old_orders(self):
+        fee_audit = runpy.run_path(str(Path(__file__).with_name('audit-prediction-accounting.py')))['audit_trade_fees']
+        fills = [{'taker_order_id': order, 'market_id': 'market', 'quantity': 100,
+                  'price_cents': 99, 'buyer_username': 'trader', 'seller_username': None,
+                  'pair_key': 'pair'} for order in (7, 8)]
+        receipts = [
+            {'username': 'trader', 'amount': -100.98, 'reason': 'prediction_order_reserve',
+             'metadata': {'marketId': 'market', 'orderId': 7, 'fee': 1.98}},
+            {'username': 'trader', 'amount': -99.18, 'reason': 'prediction_order_reserve',
+             'metadata': {'marketId': 'market', 'orderId': 8, 'fee': 0.18,
+                          'priceCents': 99, 'quantity': 100, 'feeSchedule': 'tapered-v1'}},
+        ]
+        self.assertEqual(fee_audit({'prediction_fills': fills, 'coin_transactions': receipts}), [])
+        self.assertEqual(fee_audit({'prediction_fills': [], 'coin_transactions': receipts}), [])
+        receipts[1]['metadata']['fee'] = 1.98
+        self.assertEqual(fee_audit({'prediction_fills': fills, 'coin_transactions': receipts})[0]['expected'], Decimal('0.18'))
+
 if __name__ == '__main__':
     unittest.main()

@@ -51,6 +51,14 @@ def load_live():
 
 def audit_trade_fees(data):
     paid = defaultdict(lambda: ZERO)
+    tapered_orders = set()
+    def expected_fee(price, quantity, tapered):
+        price = number(price)
+        rate = Decimal('0.02')
+        if tapered:
+            rate *= min(Decimal(1), (100 - price) / 11)
+        return money(number(quantity) * price / 100 * rate)
+
     for row in data['coin_transactions']:
         metadata = row.get('metadata') or {}
         if row['reason'] == 'prediction_trade_fee':
@@ -59,15 +67,19 @@ def audit_trade_fees(data):
             fee = number(metadata.get('fee', 0))
         else:
             continue
-        if fee and metadata.get('orderId') is not None:
-            paid[metadata.get('marketId'), row['username'], metadata['orderId']] += fee
+        if metadata.get('orderId') is not None:
+            key = metadata.get('marketId'), row['username'], metadata['orderId']
+            if fee:
+                paid[key] += fee
+            if metadata.get('feeSchedule') == 'tapered-v1':
+                tapered_orders.add(key)
     by_order = defaultdict(list)
     for fill in data['prediction_fills']:
         if fill.get('taker_order_id') is not None:
             by_order[fill['taker_order_id']].append(fill)
     # Enumerate executed taker orders too: iterating paid fees alone misses a fee
     # that was never charged. Historical fixtures can supply only their receipts.
-    keys = set(paid)
+    keys = set(paid) | tapered_orders
     for order in data.get('prediction_orders', []):
         if order['id'] in by_order:
             keys.add((order['market_id'], order['username'], order['id']))
@@ -76,8 +88,9 @@ def audit_trade_fees(data):
         actual = paid[market, username, order]
         fills = [fill for fill in by_order[order] if fill['seller_username'] == username or (
             fill['buyer_username'] == username and not (fill['pair_key'] and fill['seller_username']))]
+        tapered = (market, username, order) in tapered_orders
         if fills:
-            expected = sum((money(number(fill['quantity']) * number(fill['price_cents']) / 100 * Decimal('0.02')) for fill in fills), ZERO)
+            expected = sum((expected_fee(fill['price_cents'], fill['quantity'], tapered) for fill in fills), ZERO)
         else:
             # Resets deleted some old fills/orders but retained their cash receipts.
             # Principal after price-improvement/unfilled-order refunds still proves
@@ -89,8 +102,12 @@ def audit_trade_fees(data):
                         row['reason'] in ('prediction_order_reserve', 'prediction_trade_credit', 'prediction_order_refund')]
             if not receipts:
                 continue
-            principal = sum((number(row['amount']) + number((row.get('metadata') or {}).get('fee', 0)) for row in receipts), ZERO)
-            expected = money(abs(principal) * Decimal('0.02'))
+            if tapered:
+                expected = sum((expected_fee(row['metadata']['priceCents'], row['metadata']['quantity'], True)
+                                for row in receipts if row['metadata'].get('feeSchedule') == 'tapered-v1'), ZERO)
+            else:
+                principal = sum((number(row['amount']) + number((row.get('metadata') or {}).get('fee', 0)) for row in receipts), ZERO)
+                expected = money(abs(principal) * Decimal('0.02'))
         if abs(expected - actual) > SCALE:
             errors.append({'marketId': market, 'username': username, 'orderId': order,
                            'expected': expected, 'actual': actual})

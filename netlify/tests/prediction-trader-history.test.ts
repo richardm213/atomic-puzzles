@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { PredictionPositionFill } from "../../shared/domain/predictionAccounting";
+import {
+  type PredictionPositionFill,
+  replayPredictionPosition,
+} from "../../shared/domain/predictionAccounting";
 import {
   buildPredictionTraderHistory,
   type PredictionHistoryReceipt,
@@ -46,6 +49,28 @@ const market = {
 };
 
 describe("prediction trader transactions", () => {
+  it("assigns different execution fees on the same order to their actual fills", () => {
+    const transactions: number[] = [];
+    const replay = replayPredictionPosition({
+      username: "trader",
+      fills: [
+        fill(1, 100, 89, { taker_order_id: 10, maker_order_id: 1 }),
+        fill(2, 100, 99, { taker_order_id: 10, maker_order_id: 2 }),
+      ],
+      receipts: [
+        receipt(1, -90.78, "prediction_order_reserve", {
+          metadata: { orderId: 10, makerOrderId: 1, fee: 1.78 },
+        }),
+        receipt(2, -99.18, "prediction_order_reserve", {
+          metadata: { orderId: 10, makerOrderId: 2, fee: 0.18 },
+        }),
+      ],
+      onTransaction: (transaction) => transactions.push(transaction.averagePriceCents),
+    });
+    expect(transactions).toEqual([90.78, 99.18]);
+    expect(replay.positions.yes.costCents).toBeCloseTo(18_996);
+    expect(replay.unallocatedFees).toBe(0);
+  });
   it("averages same-transaction fills and carries realized gains and fees through a partial sale and settlement", () => {
     const rows = buildPredictionTraderHistory({
       username: "trader",
