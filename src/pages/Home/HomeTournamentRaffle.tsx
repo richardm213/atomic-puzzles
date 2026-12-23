@@ -73,15 +73,15 @@ export const HomeTournamentRaffle = () => {
       </div>
       <div className="homeRaffleCopy">
         <h2 id="home-raffle-title">{raffle.title}</h2>
-        <p>
-          {open
-            ? "Like the tournament post to enter. Register for a second chance to win."
-            : winners.length
+        {!open ? (
+          <p>
+            {winners.length
               ? `Congratulations to ${winners.join(" and ")}!`
               : entry?.drawn
                 ? "The raffle ended without any entries."
                 : "Entries are closed. Winners will be announced here."}
-        </p>
+          </p>
+        ) : null}
         <span className="homeRaffleDate">
           {raffle.winnerCount} winners &middot; December 27 (UTC)
         </span>

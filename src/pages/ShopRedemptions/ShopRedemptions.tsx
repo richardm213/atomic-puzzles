@@ -20,6 +20,7 @@ import {
 import { getErrorMessage } from "../../utils/errors";
 import { formatLocalDateTime } from "../../utils/formatters";
 import { normalizeUsername } from "../../utils/playerNames";
+import { ReferralReview } from "./ReferralReview";
 
 const SHOP_ADMIN = "seaside_tiramisu";
 type RedemptionFilter = "all" | ShopRedemptionStatus;
@@ -222,6 +223,7 @@ export const ShopRedemptionsPage = () => {
   return (
     <div className="page shopRedemptionsPage">
       <Seo title="Shop redemptions" description="Review and fulfill Atomic Coin purchases." />
+      {isAdmin ? <ReferralReview /> : null}
       <section className="panel shopRedemptionsPanel">
         <header className="shopRedemptionsHeader">
           <h1>Shop redemptions</h1>

@@ -138,6 +138,7 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
     ["/api/puzzle-sets", "/netlify/functions/puzzle-sets.ts"],
     ["/api/notifications", "/netlify/functions/notifications.ts"],
     ["/api/tournament-raffle", "/netlify/functions/tournament-raffle.ts"],
+    ["/api/referrals", "/netlify/functions/referrals.ts"],
     ["/api/coins", "/netlify/functions/coins.ts"],
     ["/api/discord-coins", "/netlify/functions/discord-coins.ts"],
     ["/api/openings", "/netlify/functions/openings.ts"],
