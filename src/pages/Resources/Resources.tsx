@@ -5,6 +5,7 @@ import { faDiscord, faYoutube } from "@fortawesome/free-brands-svg-icons";
 import {
   faArrowUpRightFromSquare,
   faChessKnight,
+  faMicrochip,
   faPeopleGroup,
   faPuzzlePiece,
 } from "@fortawesome/free-solid-svg-icons";
@@ -31,6 +32,11 @@ const discordServers: Resource[] = [
     href: HOUSE_DISCORD_INVITE,
     description:
       "After joining, open #role-assignment and select the Atomic role to access the atomic channels.",
+  },
+  {
+    name: "Belzedar Labs",
+    href: "https://discord.gg/YK4wZ3Xtpv",
+    description: "AtomicDB, engine development and distributed analysis.",
   },
 ];
 
@@ -106,62 +112,39 @@ const puzzles: Resource[] = [
     href: "https://illion-atomic.netlify.app/resources/",
     description: "Advanced atomic theory and learning resources.",
   },
+];
+
+const analysisTools: Resource[] = [
   {
     name: "AtomicDB",
     href: "https://belzedar.duckdns.org/atomicdb/",
     description: "Atomic opening analysis and evaluations.",
   },
+  {
+    name: "Provari",
+    href: "https://solvedchess.com/provari",
+    description: "Open-source proof engine for forced wins in atomic chess and other variants.",
+  },
 ];
 
-const teams = [
+const teamEntries = [
   ["lichess-atomic", "Lichess Atomic"],
-  ["atomic-wc", "Atomic WC"],
+  ["atomic-wc", "Atomic World Championship"],
   ["atomic-chess-tour", "Atomic Chess Tour"],
   ["the-atomic-chess-league", "Atomic Chess League"],
+  ["atomic-rapid-championship", "Atomic Rapid Championship"],
+  ["atomic960-tournament", "Atomic960 Tournament"],
+  ["atomic960-swiss", "Atomic960 Swiss"],
+  ["hyper-atomic-wc", "Hyper Atomic WC"],
   ["atomic-theory", "Atomic Theory"],
   ["wolfrandom-atomic-game", "WolfRandom Atomic"],
   ["the-house-discord-server", "The House Discord Server"],
   ["atomic-chess-theoreticians", "Atomic Chess Theoreticians"],
-  ["239pu-explosion-team", "[239Pu] Explosion Team"],
-  ["atomic-titans", "Atomic Titans"],
-  ["atomic-for-fun", "Atomic for Fun"],
-  ["-atomic-world-championship-awc-", "Atomic World Championship AWC"],
-  ["atomic-addiction", "Atomic Addiction"],
-  ["atomic-academy", "Atomic Academy"],
-  ["elite-atomic", "Elite Atomic"],
-  ["atomic-chess-academy", "Atomic Chess Academy"],
-  ["atomic-super-dragons", "Atomic Super Dragons"],
-  ["artist-atomic", "Artist Atomic"],
-  ["atomic-dinosaurs", "Atomic Dinosaurs"],
-  ["atomic-swiss-lichess", "Atomic Swiss Lichess"],
-  ["blossom-atomic", "Blossom Atomic"],
-  ["world-atomic-front", "World Atomic Front"],
-  ["team-atomic-no-requirements-to-join", "Team Atomic"],
-  ["team-atomic-ta", "Team Atomic (TA)"],
-  ["atomicindo", "Atomicindo"],
-  ["atomic-hyper-players", "Atomic Hyper Players"],
-  ["the-atomic-titled-players-team", "Atomic Titled Players’ Team"],
-  ["top-atomic", "Top Atomic"],
-  ["world-atomic-league", "World Atomic League"],
-  ["the-atomic-squad-", "The Atomic Squad"],
-  ["atomic-battle", "Atomic Battle"],
-  ["atomic-boomers", "Atomic Boomers"],
-  ["atomic-chess", "Atomic Chess"],
-  ["chess-atomic-champion", "Chess Atomic Champion"],
-  ["team-atomicindonesia", "Team Atomic Indonesia"],
-  ["15-second-atomic-wc", "15-second Atomic WC"],
-  ["venusaurbeedrill-atomic-team", "VenusaurBeedrill Atomic Team"],
-  ["nuclear-atomic-team", "Nuclear Atomic Team"],
-  ["fruit-salad-atomic", "Fruit Salad Atomic"],
-  ["atomic-farmers", "Atomic Farmers"],
-  ["atomic-challenger", "Atomic Challenger"],
-  ["atomic-2100", "Atomic 2100+"],
-  ["turkiye-atomic-hayranlar", "Türkiye Atomic Hayranları"],
-  ["-elite-atomic-forces-", "Elite Atomic Forces"],
-  ["the-atomic-revolution", "The Atomic Revolution"],
-  ["hyper-atomic-wc", "Hyper Atomic WC"],
-  ["watb-official-team", "WATB Official Team"],
-].map(([id, name]) => ({ name: name ?? "", href: `https://lichess.org/team/${id}` }));
+] as const;
+const teams: Resource[] = teamEntries.map(([id, name]) => ({
+  name,
+  href: `https://lichess.org/team/${id}`,
+}));
 
 const ResourceGroup = ({
   title,
@@ -189,17 +172,6 @@ const ResourceGroup = ({
         </li>
       ))}
     </ul>
-    {wide ? (
-      <a
-        className="resourceBrowseTeams"
-        href="https://lichess.org/team/search?text=atomic"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Browse all atomic teams on Lichess
-        <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
-      </a>
-    ) : null}
   </section>
 );
 
@@ -214,6 +186,12 @@ export const ResourcesPage = () => (
     <div className="resourcesGrid">
       <ResourceGroup title="Play atomic chess" icon={faChessKnight} resources={play} />
       <ResourceGroup title="Puzzles and theory" icon={faPuzzlePiece} resources={puzzles} />
+      <ResourceGroup
+        title="Analysis and engines"
+        icon={faMicrochip}
+        resources={analysisTools}
+        wide
+      />
       <ResourceGroup title="Discord servers" icon={faDiscord} resources={discordServers} />
       <ResourceGroup title="YouTube channels" icon={faYoutube} resources={videos} />
       <ResourceGroup title="Lichess teams" icon={faPeopleGroup} resources={teams} wide />
