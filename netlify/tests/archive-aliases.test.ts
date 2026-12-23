@@ -24,6 +24,18 @@ describe("canonical archive usernames", () => {
     );
   });
 
+  it("uses the main player for an uncounted Lichess account in game metadata", async () => {
+    mocks.execute.mockResolvedValue({ rows: [{ username: "main_player", count_games: "n" }] });
+    await expect(resolveCanonicalArchiveUsername("Separate_Account", true)).resolves.toBe(
+      "main_player",
+    );
+    expect(mocks.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sql: expect.stringContaining("and a.count_games not in ('c', 'p')"),
+      }),
+    );
+  });
+
   it.each(["n", "c", "p"])("keeps a %s account separate", async (countGames) => {
     mocks.execute.mockResolvedValue({
       rows: [{ username: "main_player", count_games: countGames }],

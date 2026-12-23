@@ -48,7 +48,7 @@ const canonicalPlayer = async (name?: string): Promise<string> => {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      resolveCanonicalArchiveUsername(name),
+      resolveCanonicalArchiveUsername(name, true),
       new Promise<string>((resolve) => {
         timeout = setTimeout(() => resolve(fallback), 2_000);
       }),
