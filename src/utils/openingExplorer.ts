@@ -12,6 +12,7 @@ export type ExplorerApiMove = {
 export type ExplorerApiGame = {
   uci: string;
   gameId: string;
+  archived?: boolean;
   playedAt: number;
   playedOn: number;
   white: string | null;
@@ -37,6 +38,7 @@ export type OpeningExplorerUrlOptions = {
   color?: "white" | "black";
   minRating?: number;
   opponent?: string;
+  includeDrunkAccounts?: boolean;
 };
 
 export const buildOpeningExplorerUrl = ({
@@ -48,10 +50,12 @@ export const buildOpeningExplorerUrl = ({
   color,
   minRating,
   opponent = "",
+  includeDrunkAccounts = false,
 }: OpeningExplorerUrlOptions): string => {
   const params = new URLSearchParams({ fen, speeds: speeds.join(",") });
   if (/^\d{4}-\d{2}$/.test(startDate)) params.set("startDate", startDate);
   if (/^\d{4}-\d{2}$/.test(endDate)) params.set("endDate", endDate);
+  if (includeDrunkAccounts) params.set("includeDrunkAccounts", "1");
 
   const player = username.trim();
   if (player) {

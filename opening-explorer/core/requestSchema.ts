@@ -14,6 +14,7 @@ const ALLOWED_QUERY_PARAMS = new Set([
   "endDate",
   "username",
   "opponent",
+  "includeDrunkAccounts",
   "players",
   "randomPlayer",
 ]);
@@ -32,6 +33,7 @@ export type ParsedExplorerRequest =
       requestedOpponent: string;
       playerMinRating: number | null;
       speeds: number[];
+      includeDrunkAccounts?: true;
       startDate: number | null;
       endDate: number | null;
     };
@@ -124,6 +126,10 @@ export const parseExplorerRequest = (path: string, params: URLSearchParams): Par
   if (requestedColor === null) return invalid("Invalid color query parameter");
   const speeds = parseSpeeds(params.get("speeds"));
   if (speeds === null) return invalid("Invalid speeds query parameter");
+  const includeDrunkAccounts = params.get("includeDrunkAccounts");
+  if (includeDrunkAccounts !== null && !["0", "1"].includes(includeDrunkAccounts)) {
+    return invalid("Invalid includeDrunkAccounts query parameter");
+  }
 
   const startDate = sqlMonthBounds(params.get("startDate")?.trim() ?? "")?.start ?? null;
   const endDate = sqlMonthBounds(params.get("endDate")?.trim() ?? "")?.end ?? null;
@@ -144,6 +150,7 @@ export const parseExplorerRequest = (path: string, params: URLSearchParams): Par
       requestedOpponent,
       playerMinRating: requestedUsername ? parseMinRating(params.get("minRating")) : null,
       speeds,
+      ...(includeDrunkAccounts === "1" ? { includeDrunkAccounts: true } : {}),
       startDate,
       endDate,
     },

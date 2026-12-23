@@ -103,6 +103,7 @@ export const OpeningExplorerControls = ({
     username,
     opponent,
     showPerformance,
+    includeDrunkAccounts,
   } = settings;
   const activeStartDate = explorerScope === "player" ? playerStartDate : generalStartDate;
   const toggleSpeed = (speed: ExplorerSpeed) => {
@@ -226,6 +227,16 @@ export const OpeningExplorerControls = ({
               ))}
             </div>
           </div>
+          <label className="analysisFilterCheckbox">
+            <span>Include drunk accounts</span>
+            <input
+              type="checkbox"
+              checked={includeDrunkAccounts}
+              onChange={(event) =>
+                updateExplorerSettings({ includeDrunkAccounts: event.target.checked })
+              }
+            />
+          </label>
           {explorerScope === "player" ? (
             <label className="analysisRatingSlider">
               <span>Min opponent rating</span>

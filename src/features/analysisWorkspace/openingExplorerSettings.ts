@@ -26,6 +26,7 @@ export const DEFAULT_EXPLORER_FILTERS = {
   username: "",
   opponent: "",
   showPerformance: false,
+  includeDrunkAccounts: false,
 };
 
 export type ExplorerFilters = typeof DEFAULT_EXPLORER_FILTERS;
@@ -107,5 +108,6 @@ export const explorerSettingsSchema = z
       username: String(rawSettings.username ?? "").trim(),
       opponent: String(rawSettings.opponent ?? "").trim(),
       showPerformance: rawSettings.showPerformance === true,
+      includeDrunkAccounts: rawSettings.includeDrunkAccounts === true,
     };
   });

@@ -42,6 +42,7 @@ export const toOpeningDatabaseGame = (row: ExplorerApiGame, fen: string): Openin
   uci: row.uci,
   move: sanFromUci(fen, row.uci),
   gameId: row.gameId,
+  archived: row.archived ?? false,
   playedOn: formatEncodedDate(row.playedOn),
   whiteName: row.white ?? "?",
   blackName: row.black ?? "?",

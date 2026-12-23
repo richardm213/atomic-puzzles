@@ -8,6 +8,7 @@ const game = (overrides: Partial<OpeningDatabaseGame>): OpeningDatabaseGame => (
   uci: "e2e4",
   move: "e4",
   gameId: "abcdefgh",
+  archived: false,
   playedOn: "2026-09-18",
   whiteName: "White",
   blackName: "Black",
@@ -68,7 +69,8 @@ describe("OpeningDatabaseDisplay recent-game links", () => {
         <OpeningDatabaseDisplay
           moves={[]}
           recentGames={[
-            game({ gameId: "chesscom:108184353", whiteName: "ChessCom White" }),
+            game({ gameId: "chesscom:108184353", whiteName: "ChessCom White", archived: true }),
+            game({ gameId: "chesscom:108184354", whiteName: "Unarchived ChessCom White" }),
             game({ gameId: "ab12CD34", whiteName: "Lichess White" }),
           ]}
           status="ready"
@@ -88,6 +90,10 @@ describe("OpeningDatabaseDisplay recent-game links", () => {
 
     expect(chessComLink).toHaveAttribute("href", "/game/108184353/black#5");
     expect(chessComLink).toHaveAttribute("target", "_blank");
+    expect(screen.getByTitle("Unarchived ChessCom White vs Black")).toHaveAttribute(
+      "href",
+      "https://www.chess.com/variants/atomic/game/108184354",
+    );
     expect(lichessLink).toHaveAttribute("href", "https://lichess.org/game/ab12CD34/black#5");
     expect(lichessLink).toHaveAttribute("target", "_blank");
   });

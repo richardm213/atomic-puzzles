@@ -4,6 +4,8 @@ export const OPENING_EXPLORER_RESPONSE_SCHEMA = "packed-month-v1";
 export const PACKED_INDEX_SCHEMA = "lichess-packed-month-v1";
 export const PACKED_INDEX_SCHEMA_WITH_TOTALS = "lichess-packed-v2";
 export const PACKED_INDEX_SCHEMA_WITH_FILTERS = "lichess-packed-v3";
+export const PACKED_INDEX_SCHEMA_WITH_DRUNK_ACCOUNTS = "lichess-packed-v4";
+export const DRUNK_SPEED_OFFSET = 3;
 
 export const sqlString = (value) => `'${value.replaceAll("'", "''")}'`;
 
@@ -53,16 +55,9 @@ const openingNameMatchSql = (column, username) =>
     : `${column} = ${openingNameIdSql(username)}`;
 
 export const buildOpeningPlayersSql = () => `
-  select username from (
-    select n.name as username
-    from opening_players p
-    join opening_names n on n.name_id = p.player_id
-    union
-    select value as username from json_each(${sqlString(JSON.stringify(GOLDENBUZZER_NAMES))})
-    where exists (
-      select 1 from opening_players where player_id in (${goldenbuzzerIdsSql()})
-    )
-  )
+  select n.name as username
+  from opening_players p
+  join opening_names n on n.name_id = p.player_id
   order by lower(username), username;
 `;
 
@@ -147,17 +142,21 @@ export const buildPackedPayloadSql = ({
     order by played_month, speed;`;
 };
 
-export const buildOpeningGamesSql = (gameKeys) => {
+export const buildOpeningGamesSql = (gameKeys, hasArchiveGames = false) => {
   const keys = [...new Set(gameKeys)]
     .filter((key) => Number.isSafeInteger(key) && key >= 0)
     .slice(0, 512);
   if (!keys.length) return null;
+  const gameMetadata = hasArchiveGames
+    ? `a.white_rating_tenths / 10.0 as whiteRating, a.black_rating_tenths / 10.0 as blackRating,
+      coalesce(a.white_name, w.name) as white, coalesce(a.black_name, b.name) as black,
+      a.game_key is not null as archived`
+    : `g.white_rating as whiteRating, g.black_rating as blackRating, w.name as white, b.name as black`;
   return `select g.game_key as gameKey, g.game_id as gameId,
-      g.played_on as playedOn, g.white_rating as whiteRating,
-      g.black_rating as blackRating, g.winner,
-      w.name as white, b.name as black
+      g.played_on as playedOn, g.winner, ${gameMetadata}
     from opening_games g
     left join opening_names w on w.name_id = g.white_id
     left join opening_names b on b.name_id = g.black_id
+    ${hasArchiveGames ? "left join opening_archive_games a on a.game_key = g.game_key" : ""}
     where g.game_key in (${keys.join(",")});`;
 };

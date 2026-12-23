@@ -360,6 +360,7 @@ export const AnalysisPage = ({
     username,
     opponent,
     showPerformance,
+    includeDrunkAccounts,
   } = explorerSettings;
   const updateExplorerSettings = useCallback(
     (patch: Partial<StoredExplorerSettings>): void => {
@@ -965,6 +966,7 @@ export const AnalysisPage = ({
       speeds,
       startDate: activeStartDate,
       endDate,
+      includeDrunkAccounts,
       ...(explorerScope === "player"
         ? {
             username,
@@ -979,6 +981,7 @@ export const AnalysisPage = ({
     currentFen,
     endDate,
     explorerScope,
+    includeDrunkAccounts,
     opponent,
     playerColor,
     playerRatingValue,

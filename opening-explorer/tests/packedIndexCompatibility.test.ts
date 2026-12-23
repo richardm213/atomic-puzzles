@@ -105,6 +105,22 @@ const request = (extra: Record<string, string> = {}) => ({
 });
 
 describe("packed opening index compatibility", () => {
+  it("includes the drunk-account bucket only when requested and keeps speed and date filters", async () => {
+    const { db, service } = setup("lichess-packed-v4");
+    const key = positionKeyHex(FEN);
+    db.exec(`insert into general_month values (X'${key}',4,202602,X'${GENERAL_FEB}')`);
+    try {
+      const filter = { speeds: "1", startDate: "2026-02", endDate: "2026-02" };
+      const normal = await service.handle(request(filter));
+      const including = await service.handle(request({ ...filter, includeDrunkAccounts: "1" }));
+      expect(JSON.parse(normal.body).moves).toEqual([]);
+      expect(JSON.parse(including.body).summary.games).toBe(2);
+      expect(JSON.parse(including.body).recentGames).toMatchObject([{ gameId: "g4" }]);
+    } finally {
+      db.close();
+    }
+  });
+
   it("returns position totals that include moves beyond the visible rows", async () => {
     const { db, service } = setup();
     try {
@@ -177,6 +193,41 @@ describe("packed opening index compatibility", () => {
       expect(second.body).toBe(first.body);
       expect(queries.filter((sql) => sql.includes("from opening_games g"))).toHaveLength(1);
       expect(queries.filter((sql) => sql.includes("from player_total"))).toHaveLength(2);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("uses site ratings and verified archive links for games with archive metadata", async () => {
+    const { db, service } = setup("lichess-packed-v4");
+    try {
+      db.exec(`
+        create table opening_archive_games (
+          game_key integer primary key, white_rating_tenths integer, black_rating_tenths integer,
+          white_name text, black_name text
+        );
+        insert into opening_archive_games values (1, 18124, 19357, 'renamed-alice', null);
+      `);
+      const response = await service.handle(request());
+      const { recentGames } = JSON.parse(response.body);
+      expect(recentGames).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            gameId: "g1",
+            white: "renamed-alice",
+            black: "bob",
+            whiteRating: 1812.4,
+            blackRating: 1935.7,
+            archived: true,
+          }),
+          expect.objectContaining({
+            gameId: "g2",
+            whiteRating: null,
+            blackRating: null,
+            archived: false,
+          }),
+        ]),
+      );
     } finally {
       db.close();
     }
@@ -273,6 +324,12 @@ describe("packed opening index compatibility", () => {
           (2,1,0,1,X'${key}',202601,X'${PLAYER_EXACT_RATINGS}'),
           (2,3,0,1,X'${key}',202601,X'${PLAYER_EXACT_RATINGS}');
       `);
+      const players = await service.handle({
+        path: "/api/opening-players",
+        params: new URLSearchParams(),
+      });
+      expect(JSON.parse(players.body)).toEqual({ players: ["bijiy"] });
+
       for (const username of ["goldenbuzzer", "bijiy", "goldenbuzzer1", "thebiggb123"]) {
         const response = await service.handle(request({ username, color: "white", speeds: "1" }));
         expect(JSON.parse(response.body).moves).toMatchObject([{ uci: "e2e4", games: 4 }]);

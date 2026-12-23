@@ -25,6 +25,7 @@ export type OpeningDatabaseGame = {
   uci: string;
   move: string;
   gameId: string;
+  archived: boolean;
   playedOn: string;
   whiteName: string;
   blackName: string;
@@ -235,6 +236,7 @@ export const OpeningDatabaseDisplay = ({
                 <LichessGameLink
                   gameId={game.gameId}
                   source={inferExternalGameSource(game.gameId)}
+                  openInAtomicPuzzles={game.archived ? undefined : false}
                   orientation={orientation}
                   ply={currentPly + (game.uci ? 1 : 0)}
                   className=""

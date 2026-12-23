@@ -173,6 +173,7 @@ export const hydratePackedRecentGames = (
       {
         uci: reference.uci,
         gameId: String(game.gameId ?? ""),
+        ...(game.archived == null ? {} : { archived: Number(game.archived) === 1 }),
         playedAt: reference.playedAt,
         playedOn: Number(game.playedOn),
         white: game.white === null || game.white === undefined ? null : String(game.white),

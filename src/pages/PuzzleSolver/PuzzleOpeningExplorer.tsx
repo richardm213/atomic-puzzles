@@ -66,6 +66,7 @@ export const PuzzleOpeningExplorer = ({
         ),
         startDate: playerScope ? settings.playerStartDate : settings.generalStartDate,
         endDate: settings.endDate,
+        includeDrunkAccounts: settings.includeDrunkAccounts,
         ...(playerScope
           ? {
               username,
