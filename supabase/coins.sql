@@ -183,7 +183,7 @@ begin
     complexity_bonus := case when review_complexity_setting::boolean then 3 else 0 end;
     explanation_bonus := case when review_explanation_setting::boolean then 2 else 0 end;
     reward := 5 + complexity_bonus + explanation_bonus;
-  elsif normalized_author in ('wolfram_ep', 'randoomplayer', 'seaside_tiramisu') then
+  elsif normalized_author in ('wolfram_ep', 'randoomplayer', 'seaside_tiramisu', 'maracker') then
     complexity_bonus := 3;
     explanation_bonus := case when explanation_word_count >= 12 then 2 else 0 end;
     reward := 5 + complexity_bonus + explanation_bonus;
@@ -197,7 +197,7 @@ begin
         'reward', reward,
         'baseReward', case
           when has_review_override
-            or normalized_author in ('wolfram_ep', 'randoomplayer', 'seaside_tiramisu') then 5
+            or normalized_author in ('wolfram_ep', 'randoomplayer', 'seaside_tiramisu', 'maracker') then 5
           else 10
         end,
         'complexityBonus', complexity_bonus,

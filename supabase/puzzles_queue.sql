@@ -272,7 +272,7 @@ declare
   next_puzzle_id bigint;
   puzzle_id_sequence text;
 begin
-  if normalized_username not in ('seaside_tiramisu', 'wolfram_ep', 'randoomplayer') then
+  if normalized_username not in ('seaside_tiramisu', 'wolfram_ep', 'randoomplayer', 'maracker') then
     raise exception 'Only approved puzzle creators can publish directly';
   end if;
 
@@ -345,7 +345,7 @@ declare
   puzzle_ids bigint[] := array[]::bigint[];
   puzzle_id_sequence text;
 begin
-  if normalized_username not in ('seaside_tiramisu', 'wolfram_ep', 'randoomplayer') then
+  if normalized_username not in ('seaside_tiramisu', 'wolfram_ep', 'randoomplayer', 'maracker') then
     raise exception 'Only approved puzzle creators can publish directly';
   end if;
 

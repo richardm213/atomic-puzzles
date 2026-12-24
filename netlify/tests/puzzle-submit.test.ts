@@ -588,7 +588,7 @@ describe("puzzle-submit function", () => {
     });
   });
 
-  it.each(["seaside_tiramisu", "wolfram_ep", "randoomplayer"])(
+  it.each(["seaside_tiramisu", "wolfram_ep", "randoomplayer", "maracker"])(
     "publishes approved creator %s directly and returns the new puzzle id",
     async (username) => {
       vi.stubGlobal(
