@@ -65,16 +65,18 @@ describe("puzzle-review function", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([{ action: "list" }, { action: "reject", id: 4 }])(
+  it.each([{ action: "list" }, { action: "reject", id: 4, comment: "Incomplete" }])(
     "restricts $action to the reviewer",
     async (input) => {
+      const rpc = vi.fn(async () => ({ data: false, error: null }));
+      mocks.createClient.mockReturnValue({ rpc });
       const response = await handler({
         httpMethod: "POST",
         headers: authHeaders("someone_else"),
         body: JSON.stringify(input),
       });
       expect(response.statusCode).toBe(403);
-      expect(mocks.createClient).not.toHaveBeenCalled();
+      expect(rpc).toHaveBeenCalledWith("can_review_puzzles", { p_username: "someone_else" });
     },
   );
 
@@ -161,12 +163,8 @@ describe("puzzle-review function", () => {
 
   it("validates and updates a pending puzzle through the service role", async () => {
     const saved = { id: 4, fen: "saved", solution: "1. e4", explanation: "idea" };
-    const single = vi.fn(async () => ({ data: saved, error: null }));
-    const select = vi.fn(() => ({ single }));
-    const firstEq = vi.fn(() => ({ select }));
-    const update = vi.fn(() => ({ eq: firstEq }));
-    const from = vi.fn(() => ({ update }));
-    mocks.createClient.mockReturnValue({ from });
+    const rpc = vi.fn(async () => ({ data: { puzzle: saved }, error: null }));
+    mocks.createClient.mockReturnValue({ rpc });
 
     const response = await handler({
       httpMethod: "POST",
@@ -185,21 +183,23 @@ describe("puzzle-review function", () => {
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual({ puzzle: saved });
-    expect(update).toHaveBeenCalledWith(
+    expect(rpc).toHaveBeenCalledWith(
+      "review_queued_puzzle",
       expect.objectContaining({
-        solution: "1. e4",
-        players: ["black", "white"],
-        white_player: "White",
-        black_player: "Black",
-        explanation: "idea",
-        author: "edited_author",
+        p_patch: expect.objectContaining({
+          solution: "1. e4",
+          players: ["black", "white"],
+          white_player: "White",
+          black_player: "Black",
+          explanation: "idea",
+          author: "edited_author",
+        }),
       }),
     );
-    expect(firstEq).toHaveBeenCalledWith("id", 4);
   });
 
   it("approves through the protected database function", async () => {
-    const rpc = vi.fn(async () => ({ data: 42, error: null }));
+    const rpc = vi.fn(async () => ({ data: { puzzleId: 42 }, error: null }));
     mocks.createClient.mockReturnValue({ rpc });
 
     const response = await handler({
@@ -217,13 +217,15 @@ describe("puzzle-review function", () => {
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual({ puzzleId: 42 });
-    expect(rpc).toHaveBeenCalledWith("approve_queued_puzzle", {
+    expect(rpc).toHaveBeenCalledWith("review_queued_puzzle", {
       p_queue_id: 4,
       p_reviewer: "seaside_tiramisu",
       p_puzzle_id: 42,
-      p_complexity_bonus: false,
-      p_explanation_bonus: true,
-      p_great_explanation_bonus: true,
+      p_action: "approve",
+      p_revision: null,
+      p_patch: null,
+      p_comment: null,
+      p_bonuses: { complexity: false, explanation: true, greatExplanation: true },
     });
   });
 
@@ -251,6 +253,7 @@ describe("puzzle-review function", () => {
     const rpc = vi.fn(async () => ({
       data: null,
       error: {
+        code: "PGRST202",
         message:
           "Could not find the function public.approve_queued_puzzle(p_queue_id, p_reviewer) in the schema cache",
       },
@@ -265,7 +268,7 @@ describe("puzzle-review function", () => {
 
     expect(response.statusCode).toBe(503);
     expect(JSON.parse(response.body)).toEqual({
-      error: "Puzzle approval is not configured yet. Apply the latest puzzle approval migration.",
+      error: "Puzzle review is not configured. Apply the latest review migration.",
       code: "service_unavailable",
     });
   });
@@ -289,28 +292,46 @@ describe("puzzle-review function", () => {
 
     expect(response.statusCode).toBe(503);
     expect(JSON.parse(response.body)).toEqual({
-      error:
-        "Puzzle approval has a conflicting database function. Run the latest puzzles_queue.sql in Supabase.",
+      error: "Puzzle review is not configured. Apply the latest review migration.",
       code: "service_unavailable",
     });
   });
 
-  it("rejects by deleting the puzzle from the queue", async () => {
-    const eq = vi.fn(async () => ({ error: null }));
-    const deleteRow = vi.fn(() => ({ eq }));
-    const from = vi.fn(() => ({ delete: deleteRow }));
-    mocks.createClient.mockReturnValue({ from });
-
+  it("rejects with a comment using the authenticated delegated reviewer", async () => {
+    const rpc = vi.fn(async (name: string) => ({
+      data: name === "can_review_puzzles" ? true : { rejected: true },
+      error: null,
+    }));
+    mocks.createClient.mockReturnValue({ rpc });
     const response = await handler({
       httpMethod: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify({ action: "reject", id: 4 }),
+      headers: authHeaders("another_reviewer"),
+      body: JSON.stringify({
+        action: "reject",
+        id: 4,
+        revision: 1,
+        comment: "Incomplete solution",
+      }),
     });
-
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body)).toEqual({ rejected: true });
-    expect(from).toHaveBeenCalledWith("puzzles_queue");
-    expect(deleteRow).toHaveBeenCalledOnce();
-    expect(eq).toHaveBeenCalledWith("id", 4);
+    expect(rpc).toHaveBeenCalledWith(
+      "review_queued_puzzle",
+      expect.objectContaining({
+        p_reviewer: "another_reviewer",
+        p_action: "reject",
+        p_revision: 1,
+        p_comment: "Incomplete solution",
+      }),
+    );
+  });
+
+  it.each(["history", "reviewers", "set-reviewer"])("keeps %s owner-only", async (action) => {
+    const response = await handler({
+      httpMethod: "POST",
+      headers: authHeaders("another_reviewer"),
+      body: JSON.stringify({ action, username: "someone_else", enabled: true }),
+    });
+    expect(response.statusCode).toBe(403);
+    expect(mocks.createClient).not.toHaveBeenCalled();
   });
 });

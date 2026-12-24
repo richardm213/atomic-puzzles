@@ -44,6 +44,18 @@ describe("notificationCopy", () => {
     expect(notificationCategory(makeNotification("puzzle_approved"))).toBe("Puzzle approved");
   });
 
+  it("displays the reviewer's full rejection comment", () => {
+    const comment = "Please explain the other defenses. ".repeat(10).trim();
+    const notification = {
+      ...makeNotification("feature"),
+      feature_key: "puzzle-rejected:4",
+      feature_message: comment,
+    };
+    expect(notificationCategory(notification)).toBe("Puzzle rejected");
+    expect(notificationCopy(notification)).toBe("Your puzzle submission was rejected.");
+    expect(notificationMessage(notification)).toBe(comment);
+  });
+
   it("shows a fine notice as a fine rather than a feature announcement", () => {
     const notification = {
       ...makeNotification("feature"),

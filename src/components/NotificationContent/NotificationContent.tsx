@@ -9,6 +9,7 @@ import {
   faGift,
   faHandHoldingDollar,
   faReply,
+  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
@@ -17,6 +18,7 @@ import {
   isGameAnalysisReadyNotification,
   isPredictionOrderFillNotification,
   isPredictionPayoutNotification,
+  isPuzzleRejectionNotification,
   notificationCategory,
   notificationCopy,
   notificationMessage,
@@ -32,6 +34,7 @@ const notificationIcon = (notification: UserNotification) => {
   if (isPredictionOrderFillNotification(notification)) return faCheck;
   if (isPredictionPayoutNotification(notification)) return faCoins;
   if (isGameAnalysisReadyNotification(notification)) return faChartLine;
+  if (isPuzzleRejectionNotification(notification)) return faXmark;
   if (notification.notification_type === "feature") return faBullhorn;
   if (notification.notification_type === "coin_policy_update") return faGaugeHigh;
   if (notification.notification_type === "coin_gift") return faCoins;

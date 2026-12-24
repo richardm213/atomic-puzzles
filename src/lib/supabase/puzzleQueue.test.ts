@@ -51,9 +51,6 @@ describe("puzzle queue review client", () => {
       fen: "fen",
       solution: "1. e4 e5 2. Nf3",
       event: "match",
-      eventName: "",
-      eventDate: "",
-      players: ["black", "white"],
       whitePlayer: "White",
       blackPlayer: "Black",
       explanation: "idea",
@@ -120,8 +117,13 @@ describe("puzzle queue review client", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(rejectQueuedPuzzle(4)).resolves.toBeUndefined();
+    await expect(rejectQueuedPuzzle(4, "Needs a complete solution", 2)).resolves.toBeUndefined();
     const [, request] = fetchMock.mock.calls[0] ?? [];
-    expect(JSON.parse(String(request?.body))).toEqual({ action: "reject", id: 4 });
+    expect(JSON.parse(String(request?.body))).toEqual({
+      action: "reject",
+      id: 4,
+      comment: "Needs a complete solution",
+      revision: 2,
+    });
   });
 });

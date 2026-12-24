@@ -87,35 +87,30 @@ export const fetchPuzzleQueuePreviews = async (): Promise<PuzzleQueuePreview[]> 
   return result.puzzles;
 };
 
+export type PuzzleReviewChanges = PuzzleSubmissionValue & { author: string; tags?: string[] };
+
+const reviewFields = (input: PuzzleReviewChanges) => ({
+  fen: input.fen.trim(),
+  solution: compactPuzzleSolution(input.solution),
+  event: input.event.trim(),
+  whitePlayer: input.whitePlayer?.trim() ?? "",
+  blackPlayer: input.blackPlayer?.trim() ?? "",
+  explanation: input.explanation.trim(),
+  opaStyle: input.opaStyle === true,
+  author: input.author.trim(),
+  tags: input.tags ?? [],
+});
+
 export const updateQueuedPuzzle = async (
   id: number,
-  input: {
-    fen: string;
-    solution: string;
-    event: string;
-    whitePlayer?: string;
-    blackPlayer?: string;
-    explanation: string;
-    opaStyle?: boolean;
-    author: string;
-    tags?: string[];
-  },
+  input: PuzzleReviewChanges,
+  revision?: number,
 ): Promise<PuzzleQueueRow> => {
   const result = await reviewRequest<{ puzzle: PuzzleQueueRow }>({
     action: "update",
     id,
-    fen: input.fen.trim(),
-    solution: compactPuzzleSolution(input.solution),
-    event: input.event.trim(),
-    eventName: "",
-    eventDate: "",
-    players: submissionPlayers(input),
-    whitePlayer: input.whitePlayer?.trim() ?? "",
-    blackPlayer: input.blackPlayer?.trim() ?? "",
-    explanation: input.explanation.trim(),
-    opaStyle: input.opaStyle === true,
-    author: input.author.trim(),
-    tags: input.tags ?? [],
+    revision,
+    ...reviewFields(input),
   });
   if (!result.puzzle) {
     throw new Error("Unable to save queued puzzle: no queue row was returned.");
@@ -127,6 +122,7 @@ export const approveQueuedPuzzle = async (
   id: number,
   puzzleId: number,
   bonuses: { complexity: boolean; explanation: boolean; greatExplanation: boolean },
+  options?: { revision: number; changes: PuzzleReviewChanges },
 ): Promise<number> => {
   const result = await reviewRequest<{ puzzleId: number }>({
     action: "approve",
@@ -135,6 +131,7 @@ export const approveQueuedPuzzle = async (
     complexityBonus: bonuses.complexity,
     explanationBonus: bonuses.explanation,
     greatExplanationBonus: bonuses.greatExplanation,
+    ...(options ? { revision: options.revision, changes: reviewFields(options.changes) } : {}),
   });
   if (!Number.isFinite(result.puzzleId)) {
     throw new Error("Unable to approve puzzle: no puzzle id was returned.");
@@ -142,12 +139,50 @@ export const approveQueuedPuzzle = async (
   return result.puzzleId;
 };
 
-export const rejectQueuedPuzzle = async (id: number): Promise<void> => {
+export const rejectQueuedPuzzle = async (
+  id: number,
+  comment: string,
+  revision?: number,
+): Promise<void> => {
   const result = await reviewRequest<{ rejected: boolean }>({
     action: "reject",
     id,
+    comment,
+    revision,
   });
   if (result.rejected !== true) {
     throw new Error("Unable to reject puzzle: the queue row was not removed.");
   }
 };
+
+export type PuzzleReviewEvent = {
+  id: number;
+  queue_id: number;
+  reviewer: string;
+  action: "edit" | "approve" | "reject";
+  before_data: Record<string, unknown>;
+  after_data: Record<string, unknown> | null;
+  puzzle_id: number | null;
+  comment: string | null;
+  bonuses: Record<string, boolean> | null;
+  created_at: string;
+  original: {
+    original: Record<string, unknown>;
+    existing_submission: boolean;
+    captured_at: string;
+  };
+};
+
+export type PuzzleReviewer = { username: string; granted_at: string };
+
+export const fetchPuzzleReviewAccess = () =>
+  reviewRequest<{ canReview: boolean }>({ action: "access" });
+export const fetchPuzzleReviewHistory = (beforeId?: number) =>
+  reviewRequest<{ events: PuzzleReviewEvent[]; nextCursor: number | null }>({
+    action: "history",
+    beforeId,
+  });
+export const fetchPuzzleReviewers = () =>
+  reviewRequest<{ reviewers: PuzzleReviewer[] }>({ action: "reviewers" });
+export const setPuzzleReviewer = (username: string, enabled: boolean) =>
+  reviewRequest<{ reviewers: PuzzleReviewer[] }>({ action: "set-reviewer", username, enabled });

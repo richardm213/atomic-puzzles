@@ -169,7 +169,7 @@ $$;
 create table if not exists public.puzzle_rating_exclusions (
   username text not null,
   puzzle_id text not null,
-  category text not null check (category in ('creator','retry','abuse')),
+  category text not null check (category in ('creator','reviewer','retry','abuse')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   reason text not null,

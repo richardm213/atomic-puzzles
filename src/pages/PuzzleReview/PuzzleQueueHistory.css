@@ -1,0 +1,111 @@
+.puzzleReviewHeaderActions,
+.reviewerGrant,
+.reviewerRow,
+.reviewEventHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.puzzleQueueAudit {
+  display: grid;
+  gap: 1rem;
+}
+.reviewHistoryPanel {
+  background: var(--color-panel-strong);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 1rem;
+  min-width: 0;
+}
+.reviewHistoryPanel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+.reviewHistoryPanel p {
+  color: var(--color-muted);
+  margin: 0.5rem 0;
+}
+.reviewerRow,
+.reviewHistoryEvent {
+  border-top: 1px solid var(--color-border);
+  padding: 0.85rem 0;
+}
+.reviewerRow,
+.reviewEventHeading {
+  justify-content: space-between;
+}
+.reviewEventHeading time {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+.reviewHistoryEvent details + details {
+  margin-top: 0.5rem;
+}
+.reviewOriginalFields {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.75rem;
+}
+.reviewHistoryEvent summary {
+  cursor: pointer;
+  color: var(--color-primary-pale);
+}
+.reviewDiff {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.75rem;
+}
+.reviewDiffValues {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.reviewDiffValues pre,
+.reviewOriginalFields pre {
+  margin: 0.3rem 0 0;
+  padding: 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-panel-deep);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+.reviewDiffValues > div:first-child pre {
+  border-left: 3px solid var(--color-danger);
+}
+.reviewDiffValues > div:last-child pre {
+  border-left: 3px solid var(--color-primary);
+}
+.reviewComment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.puzzleReviewRejection {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.puzzleReviewRejection textarea,
+.reviewerGrant input {
+  background: var(--color-panel-deep);
+  border: 1px solid var(--color-input-border);
+  color: var(--color-heading);
+  padding: 0.65rem;
+  border-radius: 6px;
+  font: inherit;
+}
+.puzzleReviewRejection textarea {
+  width: 100%;
+  resize: vertical;
+}
+@media (max-width: 600px) {
+  .reviewDiffValues {
+    grid-template-columns: 1fr;
+  }
+}
+
+.reviewDiffValues small {
+  color: var(--color-muted);
+}

@@ -19,6 +19,8 @@ const queuePuzzle = {
 test("players can browse queued positions on a static board", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/puzzles/review", (route) => {
+    if (route.request().postDataJSON().action === "access")
+      return route.fulfill({ json: { canReview: false } });
     expect(route.request().postDataJSON()).toEqual({ action: "preview" });
     return route.fulfill({
       json: {
@@ -40,6 +42,82 @@ test("players can browse queued positions on a static board", async ({ page }) =
   await expect(queue.locator("cg-board piece")).toHaveCount(32);
   await expect(queue.getByRole("button")).toHaveCount(2);
   await expect(queue.getByText(/solution|explanation|engine/i)).toHaveCount(0);
+});
+
+test("delegated reviewer can reject with a comment but cannot access owner pages", async ({
+  page,
+}) => {
+  let rejected = false;
+  await page.route("**/api/puzzles/review", (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action === "access") return route.fulfill({ json: { canReview: true } });
+    if (body.action === "list") return route.fulfill({ json: { puzzles: [queuePuzzle] } });
+    expect(body).toEqual({
+      action: "reject",
+      id: queuePuzzle.id,
+      comment: "Missing defense",
+      revision: 0,
+    });
+    rejected = true;
+    return route.fulfill({ json: { rejected: true } });
+  });
+  await page.goto("/puzzles/review");
+  await expect(page.getByRole("heading", { name: "Puzzle review queue" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review history" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Recent puzzles" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Confirm rejection" })).toBeDisabled();
+  await page.getByLabel("Rejection comment (sent to submitter)").fill("Missing defense");
+  await page.getByRole("button", { name: "Confirm rejection" }).click();
+  await expect(
+    page.getByText("Puzzle rejected. The submitter has been notified.", { exact: false }),
+  ).toBeVisible();
+  expect(rejected).toBe(true);
+  for (const path of ["/admin/puzzle-test/101", "/puzzles/recent", "/puzzles/issues"]) {
+    await page.goto(path);
+    await expect(page.getByText("This page is restricted.")).toBeVisible();
+  }
+});
+
+test("owner can inspect review edits and manage access", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { user: { username: "seaside_tiramisu" } } }),
+  );
+  await page.route("**/api/puzzles/review", (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action === "list") return route.fulfill({ json: { puzzles: [queuePuzzle] } });
+    if (body.action === "history")
+      return route.fulfill({
+        json: {
+          events: [
+            {
+              id: 1,
+              queue_id: queuePuzzle.id,
+              reviewer: "reviewer",
+              action: "approve",
+              puzzle_id: 2621,
+              before_data: queuePuzzle,
+              after_data: { ...queuePuzzle, explanation: "Reviewed explanation" },
+              original: { original: queuePuzzle, existing_submission: false },
+              created_at: queuePuzzle.created_at,
+            },
+          ],
+          nextCursor: null,
+        },
+      });
+    if (body.action === "reviewers") return route.fulfill({ json: { reviewers: [] } });
+    expect(body).toEqual({ action: "set-reviewer", username: "reviewer", enabled: true });
+    return route.fulfill({
+      json: { reviewers: [{ username: "reviewer", granted_at: queuePuzzle.created_at }] },
+    });
+  });
+  await page.goto("/puzzles/review");
+  await page.getByRole("button", { name: "Review history" }).click();
+  await page.getByText("Changes from submission").click();
+  await expect(page.getByText("Reviewed explanation")).toBeVisible();
+  await page.getByLabel("Reviewer username").fill("reviewer");
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await expect(page.getByRole("button", { name: "Revoke access" })).toBeVisible();
 });
 
 test("deleting a puzzle variation removes it from backward and forward navigation", async ({

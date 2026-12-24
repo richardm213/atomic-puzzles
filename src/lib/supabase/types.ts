@@ -86,6 +86,7 @@ export type PuzzleRatingEventRow = {
 };
 
 export type PuzzleQueueRow = {
+  review_revision?: number;
   id: number;
   game_id?: string | null;
   match_id?: string | null;

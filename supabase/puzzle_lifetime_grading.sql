@@ -103,10 +103,10 @@ as $$
     'graded', intro.opening_intro_set_id is not null or (coalesce(s.graded_solve_count,0)<2 and not coalesce(e.permanent,false)
       and coalesce(r.graded,
       coalesce(greatest(s.grading_available_at,
-        case when e.category in ('creator','abuse') then e.expires_at end),
+        case when e.category in ('creator','reviewer','abuse') then e.expires_at end),
         '-infinity'::timestamptz) <= now())),
     'availableAt', case when intro.opening_intro_set_id is not null or coalesce(s.graded_solve_count,0)>=2 then null else greatest(s.grading_available_at,
-      case when e.expires_at > now() and e.category in ('creator', 'abuse') then e.expires_at end) end,
+      case when e.expires_at > now() and e.category in ('creator', 'reviewer', 'abuse') then e.expires_at end) end,
     'permanent', intro.opening_intro_set_id is null and (coalesce(e.permanent, false) or coalesce(s.graded_solve_count,0)>=2),
     'hasAttempted', p.username is not null,
     'hasSolved', coalesce(p.has_solved, false),
@@ -214,7 +214,7 @@ begin
     run.graded := false;
     -- After a first solve, practice cannot extend its fixed cooldown.
     update public.puzzle_solver_states
-    set grading_available_at=case when state.graded_solve_count=0
+    set grading_available_at=case when state.graded_solve_count=0 and exclusion.category is distinct from 'reviewer'
           then at_time + interval '2 months' else state.grading_available_at end,
       practice_resolution_id=p_attempt_id,last_attempted_at=at_time
     where username=solver and puzzle_id=puzzle_key

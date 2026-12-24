@@ -28,12 +28,14 @@ import {
   approveQueuedPuzzle,
   fetchPendingPuzzleQueue,
   rejectQueuedPuzzle,
+  fetchPuzzleReviewAccess,
   updateQueuedPuzzle,
 } from "../../lib/supabase/puzzleQueue";
 import type { PuzzleQueueRow, PuzzleReviewQueueRow } from "../../lib/supabase/types";
 import { getErrorMessage } from "../../utils/errors";
 import { normalizeUsername } from "../../utils/playerNames";
 import { PuzzleEditor } from "../PuzzleSubmission/PuzzleEditor";
+import { PuzzleQueueHistory } from "./PuzzleQueueHistory";
 import { PuzzleQueuePreviewPage } from "./PuzzleQueuePreview";
 
 const REVIEWER = "seaside_tiramisu";
@@ -53,14 +55,33 @@ const queueRowValue = (row: PuzzleQueueRow): PuzzleSubmissionValue => ({
 export const PuzzleReviewPage = () => {
   const { isLoading, user } = useAuth();
   if (isLoading) return <RouteLoadingFallback />;
-  return normalizeUsername(user?.username) === REVIEWER ? (
-    <PuzzleReviewEditor />
-  ) : (
-    <PuzzleQueuePreviewPage key={user?.username} />
-  );
+  const username = normalizeUsername(user?.username);
+  if (username === REVIEWER) return <PuzzleReviewEditor key={username} owner />;
+  return username ? <DelegatedReview key={username} /> : <PuzzleQueuePreviewPage />;
 };
 
-const PuzzleReviewEditor = () => {
+const DelegatedReview = () => {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPuzzleReviewAccess()
+      .then(({ canReview }) => {
+        if (!cancelled) setAllowed(canReview);
+      })
+      .catch(() => {
+        if (!cancelled) setAllowed(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (allowed === null) return <RouteLoadingFallback />;
+  return allowed ? <PuzzleReviewEditor owner={false} /> : <PuzzleQueuePreviewPage />;
+};
+
+const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
+  const [showHistory, setShowHistory] = useState(false);
+  const [rejection, setRejection] = useState<string | null>(null);
   const [queue, setQueue] = useState<PuzzleReviewQueueRow[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [value, setValue] = useState<PuzzleSubmissionValue>(createEmptyPuzzleSubmission);
@@ -223,31 +244,44 @@ const PuzzleReviewEditor = () => {
     setExplanationBonus(false);
     setGreatExplanationBonus(false);
     setSelectedId(row.id);
+    setRejection(null);
     setMessage("");
     setError("");
   };
 
-  const saveBeforeApproval = async (queueId: number): Promise<void> => {
+  const reviewChanges = () => {
     const author = authorInput.trim();
     if (!author) throw new Error("Enter an author.");
-    const normalized = validatePuzzleSubmission(value);
-    const saved = await updateQueuedPuzzle(queueId, { ...normalized, author, tags });
-    setQueue((rows) =>
-      rows.map((row) =>
-        row.id === saved.id ? { ...saved, next_puzzle_id: row.next_puzzle_id } : row,
-      ),
-    );
-    replaceValue(queueRowValue(saved));
-    const savedAuthor = saved.author || saved.submitted_by;
-    originalAuthorRef.current = savedAuthor;
-    setAuthorInput(savedAuthor);
-    const savedTags = normalizePuzzleMotifTags(saved.tags);
-    originalTagsRef.current = savedTags;
-    setTags(savedTags);
+    return { ...validatePuzzleSubmission(value), author, tags };
+  };
+
+  const saveEdits = async () => {
+    if (!selected) return;
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await updateQueuedPuzzle(
+        selected.id,
+        reviewChanges(),
+        selected.review_revision ?? 0,
+      );
+      const row = { ...saved, next_puzzle_id: selected.next_puzzle_id };
+      setQueue((rows) => rows.map((item) => (item.id === row.id ? row : item)));
+      resetValueHistory(queueRowValue(row));
+      originalAuthorRef.current = row.author || row.submitted_by;
+      setAuthorInput(originalAuthorRef.current);
+      originalTagsRef.current = normalizePuzzleMotifTags(row.tags);
+      setTags(originalTagsRef.current);
+      setMessage("Review edits saved.");
+    } catch (saveError) {
+      setError(getErrorMessage(saveError, "Unable to save edits."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const approve = async (): Promise<void> => {
-    if (selectedId === null) return;
+    if (!selected) return;
     const requestedPuzzleId = Number(puzzleIdInput);
     if (!Number.isSafeInteger(requestedPuzzleId) || requestedPuzzleId < 1) {
       setError("Puzzle ID must be a positive integer.");
@@ -257,12 +291,16 @@ const PuzzleReviewEditor = () => {
     setMessage("");
     setError("");
     try {
-      await saveBeforeApproval(selectedId);
-      const puzzleId = await approveQueuedPuzzle(selectedId, requestedPuzzleId, {
-        complexity: complexityBonus,
-        explanation: explanationBonus,
-        greatExplanation: awardGreatExplanation,
-      });
+      const puzzleId = await approveQueuedPuzzle(
+        selected.id,
+        requestedPuzzleId,
+        {
+          complexity: complexityBonus,
+          explanation: explanationBonus,
+          greatExplanation: awardGreatExplanation,
+        },
+        { revision: selected.review_revision ?? 0, changes: reviewChanges() },
+      );
       const nextPuzzleId = puzzleId + 1;
       const nextQueue = queue
         .filter((row) => row.id !== selectedId)
@@ -287,16 +325,14 @@ const PuzzleReviewEditor = () => {
   };
 
   const reject = async (): Promise<void> => {
-    if (selectedId === null) return;
-    if (!window.confirm("Reject this puzzle and permanently remove it from the review queue?")) {
-      return;
-    }
+    if (!selected || !rejection?.trim()) return;
 
     setSaving(true);
     setMessage("");
     setError("");
     try {
-      await rejectQueuedPuzzle(selectedId);
+      await rejectQueuedPuzzle(selected.id, rejection, selected.review_revision ?? 0);
+      setRejection(null);
       const nextQueue = queue.filter((row) => row.id !== selectedId);
       setQueue(nextQueue);
       const next = nextQueue[0];
@@ -308,7 +344,7 @@ const PuzzleReviewEditor = () => {
         setAuthorInput("");
         setTags([]);
       }
-      setMessage("Puzzle rejected and removed from the queue.");
+      setMessage("Puzzle rejected. The submitter has been notified.");
     } catch (rejectError) {
       setError(getErrorMessage(rejectError, "Unable to reject puzzle."));
     } finally {
@@ -326,206 +362,267 @@ const PuzzleReviewEditor = () => {
       <Seo title="Puzzle review queue" description="Review submitted atomic chess puzzles." />
       <header className="puzzleQueueHeader puzzleAdminHeader">
         <h1>Puzzle review queue</h1>
-        <Link className="queueSecondaryButton" to="/puzzles/recent">
-          Recent puzzles
-        </Link>
-      </header>
-      <div className="puzzleReviewLayout">
-        <aside className="puzzleQueueList" aria-label="Pending submissions">
-          {queue.map((row) => (
+        {owner && (
+          <div className="puzzleReviewHeaderActions">
             <button
-              key={row.id}
               type="button"
-              className={row.id === selectedId ? "active" : ""}
-              onClick={() => selectQueuedPuzzle(row)}
+              className="queueSecondaryButton"
               disabled={saving}
+              onClick={() => setShowHistory(!showHistory)}
             >
-              <strong>
-                Puzzle {row.id === selectedId && puzzleIdInput ? puzzleIdInput : row.next_puzzle_id}
-              </strong>
-              <small>{new Date(row.created_at).toLocaleDateString()}</small>
+              {showHistory ? "Review queue" : "Review history"}
             </button>
-          ))}
-        </aside>
+            <Link className="queueSecondaryButton" to="/puzzles/recent">
+              Recent puzzles
+            </Link>
+          </div>
+        )}
+      </header>
+      {showHistory ? (
+        <PuzzleQueueHistory />
+      ) : (
+        <div className="puzzleReviewLayout">
+          <aside className="puzzleQueueList" aria-label="Pending submissions">
+            {queue.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                className={row.id === selectedId ? "active" : ""}
+                onClick={() => selectQueuedPuzzle(row)}
+                disabled={saving}
+              >
+                <strong>
+                  Puzzle{" "}
+                  {row.id === selectedId && puzzleIdInput ? puzzleIdInput : row.next_puzzle_id}
+                </strong>
+                <small>{new Date(row.created_at).toLocaleDateString()}</small>
+              </button>
+            ))}
+          </aside>
 
-        <div className="puzzleReviewEditor">
-          {selected ? (
-            <>
-              <div className="puzzleReviewMeta">
-                <span>{new Date(selected.created_at).toLocaleString()}</span>
-                {selected.game_id && selected.match_id ? (
-                  <Link to="/game/$gameId" params={{ gameId: selected.game_id }} target="_blank">
-                    View source game
-                  </Link>
-                ) : selected.game_id && /^[A-Za-z0-9]{8}$/.test(selected.game_id) ? (
-                  <a
-                    href={`https://lichess.org/${selected.game_id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View source game
-                  </a>
-                ) : null}
-              </div>
-              <PuzzleEditor
-                busy={saving}
-                beforeActions={<PuzzleStartingFenWarning fen={value.fen} />}
-                value={value}
-                onChange={changeValue}
-                resetKey={`${selected.id}-${editorRevision}`}
-                allowSolutionEditing
-                showAnalysisEngine
-                showExplanation={false}
-                showSolutionPgnField={false}
-                boardFooter={
-                  <>
-                    <div className="puzzleReviewBoardExplanation">
-                      <span>Explanation</span>
-                      <CommentEditor
-                        aria-label="Explanation"
-                        maxLength={5000}
-                        value={value.explanation}
-                        onValueChange={(explanation) => changeValue({ ...value, explanation })}
-                      />
-                    </div>
-                    <div className="puzzleReviewHistory" aria-label="Edit history">
-                      <button
-                        type="button"
-                        aria-label="Undo"
-                        title="Undo"
-                        disabled={valueHistory.past.length === 0}
-                        onClick={undoValue}
-                      >
-                        <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Redo"
-                        title="Redo"
-                        disabled={valueHistory.future.length === 0}
-                        onClick={redoValue}
-                      >
-                        <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="reset"
-                        disabled={
-                          JSON.stringify(value) === JSON.stringify(originalValueRef.current) &&
-                          authorInput === originalAuthorRef.current &&
-                          JSON.stringify(tags) === JSON.stringify(originalTagsRef.current)
-                        }
-                        onClick={resetValue}
-                      >
-                        <FontAwesomeIcon icon={faClockRotateLeft} aria-hidden="true" />
-                        Reset
-                      </button>
-                    </div>
-                  </>
-                }
-                additionalMetadata={
-                  <>
-                    <div className="puzzleReviewFields">
-                      <label className="puzzleReviewField">
-                        <span>Author</span>
-                        <input
-                          type="text"
-                          value={authorInput}
-                          onChange={(event) => setAuthorInput(event.target.value)}
-                        />
-                      </label>
-                      <label className="puzzleReviewField">
-                        <span>Puzzle ID</span>
-                        <input
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={puzzleIdInput}
-                          onChange={(event) => setPuzzleIdInput(event.target.value)}
-                        />
-                      </label>
-                    </div>
-                    <PuzzleMotifsPanel
-                      key={`${selected.id}-${editorRevision}-tags`}
-                      visible
-                      tags={tags}
-                      canManage={!saving}
-                      onUpdate={setTags}
-                    />
-                  </>
-                }
-              />
-              {error ? <p className="queueMessage error">{error}</p> : null}
-              <div className="puzzleReviewDecisionRow">
-                <fieldset className="puzzleReviewBonuses">
-                  <legend>Bonuses beyond the +{PUZZLE_CREATION_REWARDS.base} base reward</legend>
-                  <div className="puzzleReviewBonusOptions">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={complexityBonus}
-                        onChange={(event) => setComplexityBonus(event.target.checked)}
-                      />
-                      <span>+{PUZZLE_CREATION_REWARDS.complexity} Not overly simplistic</span>
-                    </label>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={explanationBonus}
-                        onChange={(event) => setExplanationBonus(event.target.checked)}
-                      />
-                      <span>+{PUZZLE_CREATION_REWARDS.explanation} Explanation</span>
-                    </label>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={awardGreatExplanation}
-                        disabled={!hasExplanation}
-                        onChange={(event) => setGreatExplanationBonus(event.target.checked)}
-                      />
-                      <span>+{PUZZLE_CREATION_REWARDS.greatExplanation} Great explanation</span>
-                    </label>
-                  </div>
-                  <output>
-                    Total +
-                    {PUZZLE_CREATION_REWARDS.base +
-                      (complexityBonus ? PUZZLE_CREATION_REWARDS.complexity : 0) +
-                      (explanationBonus ? PUZZLE_CREATION_REWARDS.explanation : 0) +
-                      (awardGreatExplanation ? PUZZLE_CREATION_REWARDS.greatExplanation : 0)}
-                  </output>
-                </fieldset>
-                <div className="puzzleReviewActions">
-                  <button
-                    type="button"
-                    className="queueDangerButton puzzleReviewRejectButton"
-                    onClick={() => void reject()}
-                  >
-                    <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    className="queuePrimaryButton puzzleReviewApproveButton"
-                    onClick={() => void approve()}
-                  >
-                    <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
-                    {saving ? "Working…" : "Approve"}
-                  </button>
+          <div className="puzzleReviewEditor">
+            {selected ? (
+              <>
+                <div className="puzzleReviewMeta">
+                  <span>{new Date(selected.created_at).toLocaleString()}</span>
+                  {selected.game_id && selected.match_id ? (
+                    <Link to="/game/$gameId" params={{ gameId: selected.game_id }} target="_blank">
+                      View source game
+                    </Link>
+                  ) : selected.game_id && /^[A-Za-z0-9]{8}$/.test(selected.game_id) ? (
+                    <a
+                      href={`https://lichess.org/${selected.game_id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View source game
+                    </a>
+                  ) : null}
                 </div>
-              </div>
-            </>
-          ) : null}
-          {!selected && error ? <p className="queueMessage error">{error}</p> : null}
-          {message || (!loadingQueue && queue.length === 0) ? (
-            <p className="queueMessage success">
-              {message}
-              {!loadingQueue && queue.length === 0 ? (
-                <>{message ? " " : ""}The queue is clear.</>
-              ) : null}
-            </p>
-          ) : null}
+                <PuzzleEditor
+                  busy={saving}
+                  beforeActions={<PuzzleStartingFenWarning fen={value.fen} />}
+                  value={value}
+                  onChange={changeValue}
+                  resetKey={`${selected.id}-${editorRevision}`}
+                  allowSolutionEditing
+                  showAnalysisEngine
+                  showExplanation={false}
+                  showSolutionPgnField={false}
+                  boardFooter={
+                    <>
+                      <div className="puzzleReviewBoardExplanation">
+                        <span>Explanation</span>
+                        <CommentEditor
+                          aria-label="Explanation"
+                          maxLength={5000}
+                          value={value.explanation}
+                          onValueChange={(explanation) => changeValue({ ...value, explanation })}
+                        />
+                      </div>
+                      <div className="puzzleReviewHistory" aria-label="Edit history">
+                        <button
+                          type="button"
+                          aria-label="Undo"
+                          title="Undo"
+                          disabled={valueHistory.past.length === 0}
+                          onClick={undoValue}
+                        >
+                          <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Redo"
+                          title="Redo"
+                          disabled={valueHistory.future.length === 0}
+                          onClick={redoValue}
+                        >
+                          <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="reset"
+                          disabled={
+                            JSON.stringify(value) === JSON.stringify(originalValueRef.current) &&
+                            authorInput === originalAuthorRef.current &&
+                            JSON.stringify(tags) === JSON.stringify(originalTagsRef.current)
+                          }
+                          onClick={resetValue}
+                        >
+                          <FontAwesomeIcon icon={faClockRotateLeft} aria-hidden="true" />
+                          Reset
+                        </button>
+                      </div>
+                    </>
+                  }
+                  additionalMetadata={
+                    <>
+                      <div className="puzzleReviewFields">
+                        <label className="puzzleReviewField">
+                          <span>Author</span>
+                          <input
+                            type="text"
+                            value={authorInput}
+                            onChange={(event) => setAuthorInput(event.target.value)}
+                          />
+                        </label>
+                        <label className="puzzleReviewField">
+                          <span>Puzzle ID</span>
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={puzzleIdInput}
+                            readOnly={!owner}
+                            onChange={(event) => setPuzzleIdInput(event.target.value)}
+                          />
+                        </label>
+                      </div>
+                      <PuzzleMotifsPanel
+                        key={`${selected.id}-${editorRevision}-tags`}
+                        visible
+                        tags={tags}
+                        canManage={!saving}
+                        onUpdate={setTags}
+                      />
+                    </>
+                  }
+                />
+                {error ? <p className="queueMessage error">{error}</p> : null}
+                <div className="puzzleReviewDecisionRow">
+                  <fieldset className="puzzleReviewBonuses">
+                    <legend>Bonuses beyond the +{PUZZLE_CREATION_REWARDS.base} base reward</legend>
+                    <div className="puzzleReviewBonusOptions">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={complexityBonus}
+                          onChange={(event) => setComplexityBonus(event.target.checked)}
+                        />
+                        <span>+{PUZZLE_CREATION_REWARDS.complexity} Not overly simplistic</span>
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={explanationBonus}
+                          onChange={(event) => setExplanationBonus(event.target.checked)}
+                        />
+                        <span>+{PUZZLE_CREATION_REWARDS.explanation} Explanation</span>
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={awardGreatExplanation}
+                          disabled={!hasExplanation}
+                          onChange={(event) => setGreatExplanationBonus(event.target.checked)}
+                        />
+                        <span>+{PUZZLE_CREATION_REWARDS.greatExplanation} Great explanation</span>
+                      </label>
+                    </div>
+                    <output>
+                      Total +
+                      {PUZZLE_CREATION_REWARDS.base +
+                        (complexityBonus ? PUZZLE_CREATION_REWARDS.complexity : 0) +
+                        (explanationBonus ? PUZZLE_CREATION_REWARDS.explanation : 0) +
+                        (awardGreatExplanation ? PUZZLE_CREATION_REWARDS.greatExplanation : 0)}
+                    </output>
+                  </fieldset>
+                  <div className="puzzleReviewActions">
+                    <button
+                      type="button"
+                      className="queueDangerButton puzzleReviewRejectButton"
+                      disabled={saving}
+                      onClick={() => setRejection("")}
+                    >
+                      <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      className="queueSecondaryButton"
+                      disabled={saving || rejection !== null}
+                      onClick={() => void saveEdits()}
+                    >
+                      Save edits
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving || rejection !== null}
+                      className="queuePrimaryButton puzzleReviewApproveButton"
+                      onClick={() => void approve()}
+                    >
+                      <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
+                      {saving ? "Working…" : "Approve"}
+                    </button>
+                  </div>
+                  {rejection !== null && (
+                    <div className="puzzleReviewRejection">
+                      <label htmlFor="review-rejection">
+                        Rejection comment (sent to submitter)
+                      </label>
+                      <textarea
+                        id="review-rejection"
+                        rows={4}
+                        maxLength={2000}
+                        value={rejection}
+                        onChange={(event) => setRejection(event.target.value)}
+                        disabled={saving}
+                      />
+                      <div className="puzzleReviewActions">
+                        <button
+                          type="button"
+                          className="queueSecondaryButton"
+                          disabled={saving}
+                          onClick={() => setRejection(null)}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="queueDangerButton"
+                          disabled={saving || !rejection.trim()}
+                          onClick={() => void reject()}
+                        >
+                          Confirm rejection
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : null}
+            {!selected && error ? <p className="queueMessage error">{error}</p> : null}
+            {message || (!loadingQueue && queue.length === 0) ? (
+              <p className="queueMessage success">
+                {message}
+                {!loadingQueue && queue.length === 0 ? (
+                  <>{message ? " " : ""}The queue is clear.</>
+                ) : null}
+              </p>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 };

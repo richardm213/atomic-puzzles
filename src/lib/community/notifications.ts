@@ -124,6 +124,7 @@ export const notificationCategory = (notification: UserNotification): string => 
   }
   if (notification.notification_type === "coin_policy_update") return "Coin rules";
   if (notification.notification_type === "monthly_ranking") return "Monthly rankings";
+  if (isPuzzleRejectionNotification(notification)) return "Puzzle rejected";
   if (notification.notification_type === "feature") return "New feature";
   if (notification.notification_type === "shop_redemption") return "Shop purchase";
   if (notification.notification_type === "puzzle_rating_added") return "Puzzle rating";
@@ -135,7 +136,12 @@ export const notificationCategory = (notification: UserNotification): string => 
   return `Puzzle #${notification.puzzle_id}`;
 };
 
+export const isPuzzleRejectionNotification = (notification: UserNotification) =>
+  notification.notification_type === "feature" &&
+  notification.feature_key?.startsWith("puzzle-rejected:") === true;
+
 export const notificationCopy = (notification: UserNotification): string => {
+  if (isPuzzleRejectionNotification(notification)) return "Your puzzle submission was rejected.";
   if (notification.notification_type === "feature") {
     return notification.feature_message?.trim() || "Check out a new Atomic Puzzles feature.";
   }
@@ -221,12 +227,14 @@ export const notificationCopy = (notification: UserNotification): string => {
 };
 
 export const notificationMessage = (notification: UserNotification): string =>
-  notification.notification_type === "coin_policy_update" ||
-  notification.notification_type === "feature"
-    ? ""
-    : truncateNotificationComment(
-        notification.comment_body?.trim() || notification.coin_message?.trim() || "",
-      );
+  isPuzzleRejectionNotification(notification)
+    ? (notification.feature_message?.trim() ?? "")
+    : notification.notification_type === "coin_policy_update" ||
+        notification.notification_type === "feature"
+      ? ""
+      : truncateNotificationComment(
+          notification.comment_body?.trim() || notification.coin_message?.trim() || "",
+        );
 
 const truncateNotificationComment = (comment: string): string =>
   comment.length > 180 ? `${comment.slice(0, 177).trimEnd()}…` : comment;
