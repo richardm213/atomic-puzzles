@@ -860,7 +860,7 @@ a.tournamentGroupHistoryChip:focus-visible {
   background: var(--color-panel-strong);
 }
 
-.tournamentDateSetting,
+.tournamentBracketSetting,
 .tournamentCommentsLink {
   display: inline-flex;
   flex-shrink: 0;
@@ -910,7 +910,7 @@ a.tournamentGroupHistoryChip:focus-visible {
     box-shadow 160ms ease;
 }
 
-:is(.tournamentStageToggleButton, .tournamentDateSetting, .tournamentCommentsLink):is(
+:is(.tournamentStageToggleButton, .tournamentBracketSetting, .tournamentCommentsLink):is(
   :hover,
   :focus-visible
 ) {
@@ -918,15 +918,36 @@ a.tournamentGroupHistoryChip:focus-visible {
   color: var(--color-heading);
 }
 
-:is(.tournamentStageToggleButton, .tournamentDateSetting, .tournamentCommentsLink):focus-visible {
+:is(
+  .tournamentStageToggleButton,
+  .tournamentBracketSetting,
+  .tournamentCommentsLink
+):focus-visible {
   outline: 2px solid var(--color-primary-ring);
   outline-offset: 1px;
 }
 
 .tournamentStageToggleButton.isActive,
-.tournamentDateSetting[aria-pressed="true"] {
+.tournamentBracketSetting[aria-pressed="true"] {
   background: color-mix(in srgb, var(--color-primary) 14%, var(--color-panel));
+}
+
+.tournamentStageToggleButton.isActive {
   color: var(--color-heading);
+}
+
+.tournamentBracketSetting {
+  min-width: 44px;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.tournamentBracketSetting[aria-pressed="true"] {
+  color: var(--color-primary-text);
+}
+
+.tournamentBracketSetting.tournamentRecordingSetting[aria-pressed="true"] {
+  color: var(--color-youtube);
 }
 
 .tournamentStageSection {
@@ -1477,15 +1498,18 @@ a.tournamentGroupHistoryChip:focus-visible {
     margin-inline-start: 0;
   }
 
-  .tournamentBracketOptions:has(.tournamentDateSetting) {
+  .tournamentBracketOptions:has(.tournamentBracketSetting) {
     width: 100%;
   }
 
-  .tournamentDateSetting,
+  .tournamentBracketSetting,
   .tournamentCommentsLink {
-    flex-grow: 1;
     justify-content: center;
     min-height: var(--control-height-touch);
+  }
+
+  .tournamentCommentsLink {
+    flex-grow: 1;
   }
 
   .tournamentStageSection {

@@ -1,5 +1,6 @@
 import "./TournamentPage.css";
 
+import { faYoutube } from "@fortawesome/free-brands-svg-icons";
 import { faCalendarDays, faCheck } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
@@ -458,6 +459,7 @@ const TournamentSeeds = ({
 const TournamentMatchCard = ({
   match,
   showMatchDates,
+  showRecordings,
   topSeedMap,
   entryMarkers,
   seedCount,
@@ -470,6 +472,7 @@ const TournamentMatchCard = ({
 }: {
   match: PositionedMatch;
   showMatchDates: boolean;
+  showRecordings: boolean;
   topSeedMap: Map<string, number>;
   entryMarkers: Map<string, TournamentEntryMarker>;
   seedCount: number;
@@ -489,7 +492,9 @@ const TournamentMatchCard = ({
   const byeAdvancePlayer = byeAdvancePlayerName(match);
   const { hasSchedule, startTime } = useMatchSchedule(match);
   const matchDate = startTime || (showMatchDates ? formatCalendarDate(match.played_on) : "");
-  const recordings = matchRecordings(match.match_id, match.tournament, match.id);
+  const recordings = showRecordings
+    ? matchRecordings(match.match_id, match.tournament, match.id)
+    : [];
   const representedLosers = new Set(
     [match.p1, match.p2]
       .filter((playerName) => !isEmptyPlayer(playerName))
@@ -794,6 +799,7 @@ const GroupHistoryChip = ({ entry }: { entry: GroupStageHistoryEntry }) => {
 const TournamentStageSection = ({
   stage,
   showMatchDates,
+  showRecordings,
   layout,
   zoomLevel,
   zoomControls,
@@ -814,6 +820,7 @@ const TournamentStageSection = ({
 }: {
   stage: TournamentBracketStage;
   showMatchDates: boolean;
+  showRecordings: boolean;
   layout: StageLayout;
   zoomLevel: number;
   zoomControls: ReactNode;
@@ -960,6 +967,7 @@ const TournamentStageSection = ({
                               <TournamentMatchCard
                                 match={{ ...match, x: 0, y: 0 }}
                                 showMatchDates={showMatchDates}
+                                showRecordings={showRecordings}
                                 topSeedMap={topSeedMap}
                                 entryMarkers={entryMarkers}
                                 seedCount={seedCount}
@@ -998,6 +1006,7 @@ const TournamentStageSection = ({
               key={match.id}
               match={match}
               showMatchDates={showMatchDates}
+              showRecordings={showRecordings}
               topSeedMap={topSeedMap}
               entryMarkers={entryMarkers}
               seedCount={seedCount}
@@ -1029,6 +1038,11 @@ const BracketTournamentPage = ({
     "atomic-puzzles.tournaments.show-match-dates",
     z.boolean(),
     false,
+  );
+  const [showRecordings, setShowRecordings] = usePersistedState(
+    "atomic-puzzles.tournaments.show-recordings",
+    z.boolean(),
+    true,
   );
   const catalogQuery = useQuery(tournamentCatalogQueryOptions());
   const bracketQuery = useQuery({
@@ -1462,12 +1476,28 @@ const BracketTournamentPage = ({
           {activeStage ? (
             <button
               type="button"
-              className="tournamentDateSetting"
+              className="tournamentBracketSetting"
+              aria-label="Show dates"
+              title={showMatchDates ? "Hide dates" : "Show dates"}
               aria-pressed={showMatchDates}
               onClick={() => setShowMatchDates((current) => !current)}
             >
               <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" />
-              Show dates
+            </button>
+          ) : null}
+          {activeStage &&
+          bracket.matches.some(
+            (match) => matchRecordings(match.match_id, match.tournament, match.id).length > 0,
+          ) ? (
+            <button
+              type="button"
+              className="tournamentBracketSetting tournamentRecordingSetting"
+              aria-label="Show YouTube recordings"
+              title={showRecordings ? "Hide YouTube recordings" : "Show YouTube recordings"}
+              aria-pressed={showRecordings}
+              onClick={() => setShowRecordings((current) => !current)}
+            >
+              <FontAwesomeIcon icon={faYoutube} aria-hidden="true" />
             </button>
           ) : null}
           <CommunityCommentsLink
@@ -1489,6 +1519,7 @@ const BracketTournamentPage = ({
               key={stage.key}
               stage={stage}
               showMatchDates={showMatchDates}
+              showRecordings={showRecordings}
               layout={stageLayouts.get(stage.key)}
               zoomLevel={zoomLevel}
               zoomControls={

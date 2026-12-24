@@ -36,18 +36,18 @@ test("bracket dates default off, persist when enabled, and never hide upcoming s
     }),
   );
   await page.goto("/tournaments/awc2026");
-  const setting = page.getByRole("checkbox", { name: "Show dates" });
+  const setting = page.getByRole("button", { name: "Show dates" });
   const playedDate = page.locator('time[datetime="2026-10-15"]');
   const schedule = page.locator('time[datetime="2099-11-08T19:00:00Z"]');
-  await expect(setting).not.toBeChecked();
+  await expect(setting).toHaveAttribute("aria-pressed", "false");
   await expect(playedDate).toHaveCount(0);
   await expect(schedule).toBeVisible();
-  await setting.check();
+  await setting.click();
   await expect(playedDate).toBeVisible();
   await page.reload();
-  await expect(setting).toBeChecked();
+  await expect(setting).toHaveAttribute("aria-pressed", "true");
   await expect(playedDate).toBeVisible();
-  await setting.uncheck();
+  await setting.click();
   await expect(playedDate).toHaveCount(0);
   await expect(schedule).toBeVisible();
 });

@@ -57,6 +57,7 @@ const recordings: Record<string, readonly MatchRecording[]> = {
   Yz2hEL8O: [recording("9UhW94vMnlE", "JSF — quarterfinal vs sutcunuri")],
   "8WZ0vcGV": [recording("QAhreInnkXU", "JSF — round of 16 vs DanDan2016")],
   PCTuPDio: [recording("0G5yV52_sjQ", "Puredication — Natso vs sutcunuri")],
+  "awc2026:lb-final": [recording("JX0_EuqrwKE", "Puredication — Maxwell vs Natso, losers final")],
   h8V7aN95: [recording("hqzQAsXNLaI", "Puredication — Natso vs ReChesster")],
   "2lkc6iAM": [recording("CMe1bqZuFkQ", "Puredication — sutcunuri vs RabbieR recap")],
   KcWXUDDW: [recording("LSHoFfJaAwo", "Puredication — ReChesster vs Quasabianth recap")],
