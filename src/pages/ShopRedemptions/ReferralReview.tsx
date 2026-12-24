@@ -30,7 +30,7 @@ export const ReferralReview = () => {
     onSuccess: (data) => client.setQueryData(queryKey, data),
   });
   const claims = query.data?.claims ?? [];
-  const pending = claims.filter((claim) => claim.status === "pending");
+  const pending = claims.filter((claim) => claim.status === "pending" && !claim.via_link);
   const visible = showReviewed ? claims : pending;
   const process = (claim: ReferralClaim, approved: boolean) => {
     if (
@@ -85,7 +85,9 @@ export const ReferralReview = () => {
                   <strong>{referralKindLabel(claim.kind)} referral</strong>
                   <PlayerLink username={claim.referrer}>{claim.referrer}</PlayerLink>
                 </div>
-                <span className="shopRedemptionStatus">{claim.status}</span>
+                <span className="shopRedemptionStatus">
+                  {claim.status === "pending" && claim.via_link ? "In progress" : claim.status}
+                </span>
               </div>
               <dl className="shopRedemptionDetails">
                 <div>
@@ -123,7 +125,7 @@ export const ReferralReview = () => {
                 <span>{REFERRAL_REWARD} coins</span>
                 <time dateTime={claim.created_at}>{formatLocalDateTime(claim.created_at)}</time>
               </div>
-              {claim.status === "pending" ? (
+              {claim.status === "pending" && !claim.via_link ? (
                 <div className="shopRedemptionActions">
                   <button
                     type="button"

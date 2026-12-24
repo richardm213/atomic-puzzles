@@ -163,6 +163,21 @@
   font-size: 14px;
 }
 
+.homeReferralLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+.homeReferralLink .homePrimaryCta {
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .homeReferralLink {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .homeReferralDialog textarea {
   padding-block: var(--space-2);
   resize: vertical;

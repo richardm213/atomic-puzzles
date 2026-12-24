@@ -208,6 +208,39 @@ describe("auth-session function", () => {
     );
   });
 
+  it("attributes a referred signup to the authenticated canonical account", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith("/api/token") && init?.method === "POST")
+          return new Response(JSON.stringify({ access_token: "new_user_token" }), { status: 200 });
+        if (String(input).endsWith("/api/account"))
+          return new Response(JSON.stringify({ username: "New_Alias" }), { status: 200 });
+        return new Response(null, { status: 204 });
+      }),
+    );
+    const rpc = vi.fn(async (name: string) => ({
+      data: name === "canonical_user_username" ? "main_player" : null,
+      error: null,
+    }));
+    const from = vi.fn();
+    mocks.createClient.mockReturnValue({ rpc, from });
+    const response = await handler({
+      ...loginEvent,
+      body: JSON.stringify({
+        ...JSON.parse(loginEvent.body),
+        referrer: "Referrer",
+        username: "someone_else",
+      }),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("register_referred_user", {
+      p_username: "main_player",
+      p_referrer: "referrer",
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it("accepts the bearer-token callback used by the deployed browser bundle", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       expect(String(input)).toBe("https://lichess.org/api/account");

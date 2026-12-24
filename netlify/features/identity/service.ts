@@ -10,6 +10,7 @@ export type OauthExchange = {
   codeVerifier: string;
   clientId: string;
   redirectUri: string;
+  referrer?: string;
 };
 
 const OAUTH_VALUE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -35,7 +36,16 @@ export const parseOauthExchange = (body: string | null | undefined): OauthExchan
     ) {
       return null;
     }
-    return { code, codeVerifier, clientId, redirectUri: redirect.toString() };
+    const referrer = String(input.referrer ?? "")
+      .trim()
+      .toLowerCase();
+    return {
+      code,
+      codeVerifier,
+      clientId,
+      redirectUri: redirect.toString(),
+      ...(/^[a-z0-9_-]{1,100}$/.test(referrer) ? { referrer } : {}),
+    };
   } catch {
     return null;
   }
@@ -113,12 +123,19 @@ export class IdentityService {
       }
 
       try {
-        const { error } = await supabase
-          .from("users")
-          .upsert({ username }, { onConflict: "username", ignoreDuplicates: true });
+        const { error } = oauthExchange?.referrer
+          ? await supabase.rpc("register_referred_user", {
+              p_username: username,
+              p_referrer: oauthExchange.referrer,
+            })
+          : await supabase
+              .from("users")
+              .upsert({ username }, { onConflict: "username", ignoreDuplicates: true });
         if (error) throw new Error(`Unable to register authenticated user: ${error.message}`);
       } catch (error) {
         globalThis.console?.error(error);
+        if (oauthExchange?.referrer)
+          throw new HttpError(503, "Unable to register your account. Please try logging in again.");
       }
       return {
         username,

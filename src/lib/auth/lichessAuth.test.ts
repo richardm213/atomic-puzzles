@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { captureReferralLink, storedReferrer } from "./referralLink";
 
 import {
   completeLichessLogin,
@@ -10,7 +11,7 @@ import {
 
 const pendingAuthStorageKey = "atomic-puzzles.lichess-pending-auth";
 
-const storePendingAuth = (): void => {
+const storePendingAuth = (referrer?: string): void => {
   window.sessionStorage.setItem(
     pendingAuthStorageKey,
     JSON.stringify({
@@ -18,6 +19,7 @@ const storePendingAuth = (): void => {
       codeVerifier: "verifier",
       returnTo: "/comments",
       createdAt: Date.now(),
+      referrer,
     }),
   );
 };
@@ -74,6 +76,27 @@ describe("server-owned Lichess sessions", () => {
       codeVerifier: "verifier",
     });
     expect(request?.headers).not.toHaveProperty("Authorization");
+  });
+
+  it("retains the clicked referral through OAuth and clears it after successful login", async () => {
+    window.history.replaceState(null, "", "/?ref=Referrer");
+    captureReferralLink();
+    expect(window.location.search).toBe("");
+    expect(storedReferrer()).toBe("referrer");
+    storePendingAuth(storedReferrer());
+    const fetchMock = vi
+      .spyOn(window, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ user: { username: "NewPlayer" } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    await completeLichessLogin("?code=fresh_code&state=expected-state");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      referrer: "referrer",
+    });
+    expect(storedReferrer()).toBeUndefined();
   });
 
   it("hydrates identity from the signed first-party cookie and deletes legacy storage", async () => {

@@ -12,11 +12,13 @@ import "./pages/Rankings/Rankings.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
+import { captureReferralLink } from "./lib/auth/referralLink";
 import { AppRouterProvider } from "./router";
 import { installDialogLightDismiss } from "./utils/dialogDismiss";
 import { installPreloadErrorRecovery } from "./utils/preloadRecovery";
 import { installPointerSelectFocusRelease } from "./utils/selectFocus";
 
+captureReferralLink();
 installPreloadErrorRecovery();
 installDialogLightDismiss();
 installPointerSelectFocusRelease();

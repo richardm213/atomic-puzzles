@@ -1,5 +1,4 @@
 import { referralRequest } from "../../../shared/domain/referrals";
-import { resolveCanonicalArchiveUsername } from "../../archive/aliases";
 import {
   authenticateRequest,
   identityResponse,
@@ -20,6 +19,9 @@ export const referralsRoute = async (event: FunctionEvent) => {
     throw new HttpError(403, "Referral review is restricted.");
   const supabase = createServerSupabase("Referral service");
 
+  if (input.action === "submit" && input.kind === "site") {
+    throw new HttpError(400, "Share your referral link to refer a new Atomic Puzzles player.");
+  }
   if (input.action === "submit" || input.action === "review") {
     requireSameOrigin(event.headers, "Cross-site referral requests are not allowed.");
     const result =
@@ -27,10 +29,7 @@ export const referralsRoute = async (event: FunctionEvent) => {
         ? await supabase.rpc("submit_referral", {
             p_referrer: username,
             p_kind: input.kind,
-            p_referred:
-              input.kind === "site"
-                ? await resolveCanonicalArchiveUsername(input.referred)
-                : input.referred.replace(/^@/, ""),
+            p_referred: input.referred.replace(/^@/, ""),
             p_details: input.details,
           })
         : await supabase.rpc("review_referral", { p_id: input.id, p_approved: input.approved });
@@ -38,6 +37,11 @@ export const referralsRoute = async (event: FunctionEvent) => {
       if (result.error.code === "22023") throw new HttpError(409, result.error.message);
       throw new Error(result.error.message);
     }
+  }
+  if (!admin) {
+    requireSameOrigin(event.headers, "Cross-site referral requests are not allowed.");
+    const { error } = await supabase.rpc("retry_site_referral_rewards", { p_referrer: username });
+    if (error) throw new Error(error.message);
   }
   const { data, error } = await supabase.rpc("list_referrals", {
     p_referrer: admin ? null : username,

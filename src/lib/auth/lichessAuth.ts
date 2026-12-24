@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { appAssetPath } from "../../utils/appAssetPath";
+import { captureReferralLink, clearStoredReferrer, storedReferrer } from "./referralLink";
 import { getErrorMessage } from "../../utils/errors";
 
 const LICHESS_HOST = "https://lichess.org";
@@ -27,6 +28,7 @@ type PendingAuthState = {
   codeVerifier: string;
   returnTo: string;
   createdAt?: number;
+  referrer?: string;
 };
 
 export type LichessAuthErrorCode =
@@ -193,6 +195,8 @@ export const startLichessLogin = async (returnTo?: string): Promise<void> => {
   const nextReturnTo = getSafeReturnTo(
     returnTo || `${window.location.pathname}${window.location.search}${window.location.hash}`,
   );
+  captureReferralLink();
+  const referrer = storedReferrer();
   const state = randomString(24);
   const codeVerifier = randomString(64);
   const codeChallenge = await createCodeChallenge(codeVerifier);
@@ -206,7 +210,13 @@ export const startLichessLogin = async (returnTo?: string): Promise<void> => {
   });
   window.sessionStorage.setItem(
     STORAGE_KEYS.pendingAuth,
-    JSON.stringify({ state, codeVerifier, returnTo: nextReturnTo, createdAt: Date.now() }),
+    JSON.stringify({
+      state,
+      codeVerifier,
+      returnTo: nextReturnTo,
+      createdAt: Date.now(),
+      referrer,
+    }),
   );
   setStoredPostLoginRedirect(nextReturnTo);
   window.location.assign(`${LICHESS_HOST}/oauth?${params.toString()}`);
@@ -234,6 +244,7 @@ export const restoreLichessSession = async (): Promise<LichessSession | null> =>
 const establishSiteSession = async (
   code: string,
   codeVerifier: string,
+  referrer?: string,
 ): Promise<LichessAccount> => {
   const { response, body: rawBody } = await fetchJson(
     appAssetPath("/api/auth/session"),
@@ -246,6 +257,7 @@ const establishSiteSession = async (
         codeVerifier,
         clientId: getClientId(),
         redirectUri: getRedirectUri(),
+        referrer,
       }),
     },
     "Timed out while establishing your site session.",
@@ -314,7 +326,8 @@ export const completeLichessLogin = async (
   }
 
   try {
-    const me = await establishSiteSession(code, pendingAuth.codeVerifier);
+    const me = await establishSiteSession(code, pendingAuth.codeVerifier, pendingAuth.referrer);
+    clearStoredReferrer();
     clearPendingAuthState();
     clearStoredLichessSession();
     return { session: { me }, returnTo };

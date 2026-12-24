@@ -1,4 +1,4 @@
-import { faArrowUpRightFromSquare, faUserPlus } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faCopy, faUserPlus } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
@@ -23,6 +23,18 @@ export const HomeReferral = () => {
   const [kind, setKind] = useState<ReferralKind>("site");
   const [referred, setReferred] = useState("");
   const [details, setDetails] = useState("");
+  const [copied, setCopied] = useState(false);
+  const referralUrl = new URL(appAssetPath("/"), window.location.origin);
+  if (user?.username) referralUrl.searchParams.set("ref", user.username);
+  const copyReferralLink = async () => {
+    try {
+      await navigator.clipboard.writeText(referralUrl.toString());
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      dialog.current?.querySelector<HTMLInputElement>("#personal-referral-link")?.select();
+    }
+  };
   const queryKey = ["referrals", user?.username];
   const claims = useQuery({
     queryKey,
@@ -41,11 +53,13 @@ export const HomeReferral = () => {
   const showDialog = () => {
     setVisible(true);
     submit.reset();
+    setCopied(false);
     dialog.current?.showModal();
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isAuthenticated && referred.trim() && !submit.isPending) submit.mutate();
+    if (kind === "discord" && isAuthenticated && referred.trim() && !submit.isPending)
+      submit.mutate();
   };
 
   return (
@@ -63,9 +77,9 @@ export const HomeReferral = () => {
       </div>
       <div className="homeRaffleAction">
         <button className="homePrimaryCta" type="button" disabled={isLoading} onClick={showDialog}>
-          <FontAwesomeIcon icon={faUserPlus} aria-hidden="true" /> Claim referral
+          <FontAwesomeIcon icon={faUserPlus} aria-hidden="true" /> Refer a player
         </button>
-        <span>Manual approval</span>
+        <span>Share your referral link</span>
       </div>
       <dialog
         ref={dialog}
@@ -78,8 +92,8 @@ export const HomeReferral = () => {
       >
         <form onSubmit={onSubmit}>
           <div>
-            <h2 id="referral-dialog-title">Claim referral rewards</h2>
-            <p>{REFERRAL_REWARD} coins for each approved referral</p>
+            <h2 id="referral-dialog-title">Referral rewards</h2>
+            <p>{REFERRAL_REWARD} coins for each completed referral</p>
           </div>
           <div className="homeRaffleSteps">
             <label className="gameAnalysisSelectionField">
@@ -92,6 +106,7 @@ export const HomeReferral = () => {
                   setKind(referralKind.parse(event.target.value));
                   setReferred("");
                   submit.reset();
+                  setCopied(false);
                 }}
               >
                 <option value="site">Atomic Puzzles</option>
@@ -101,8 +116,8 @@ export const HomeReferral = () => {
             <div className="homeReferralRequirement">
               {kind === "site" ? (
                 <span>
-                  Refer a new player who attempts at least 10 different puzzles and submits at least
-                  one puzzle.
+                  Share your link with a new player. You'll automatically receive 100 coins when
+                  they sign in, attempt 10 different puzzles and submit one puzzle.
                 </span>
               ) : (
                 <>
@@ -113,32 +128,57 @@ export const HomeReferral = () => {
                 </>
               )}
             </div>
-            <label className="gameAnalysisSelectionField">
-              {kind === "site"
-                ? "Referred player's Lichess username"
-                : "Referred member's Discord username or ID"}
-              <input
-                className="gameAnalysisSelectionInput"
-                value={referred}
-                required
-                maxLength={100}
-                disabled={submit.isPending}
-                autoCapitalize="off"
-                spellCheck={false}
-                onChange={(event) => setReferred(event.target.value)}
-              />
-            </label>
-            <label className="gameAnalysisSelectionField">
-              Additional details (optional)
-              <textarea
-                rows={2}
-                className="gameAnalysisSelectionInput"
-                value={details}
-                maxLength={1000}
-                disabled={submit.isPending}
-                onChange={(event) => setDetails(event.target.value)}
-              />
-            </label>
+            {kind === "site" ? (
+              isAuthenticated ? (
+                <div className="homeReferralLink">
+                  <label className="gameAnalysisSelectionField" htmlFor="personal-referral-link">
+                    Your referral link
+                    <input
+                      id="personal-referral-link"
+                      className="gameAnalysisSelectionInput"
+                      value={referralUrl.toString()}
+                      readOnly
+                      onFocus={(event) => event.target.select()}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="homePrimaryCta"
+                    onClick={() => void copyReferralLink()}
+                  >
+                    <FontAwesomeIcon icon={faCopy} aria-hidden="true" />{" "}
+                    {copied ? "Copied" : "Copy link"}
+                  </button>
+                </div>
+              ) : null
+            ) : (
+              <>
+                <label className="gameAnalysisSelectionField">
+                  Referred member's Discord username or ID
+                  <input
+                    className="gameAnalysisSelectionInput"
+                    value={referred}
+                    required
+                    maxLength={100}
+                    disabled={submit.isPending}
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    onChange={(event) => setReferred(event.target.value)}
+                  />
+                </label>
+                <label className="gameAnalysisSelectionField">
+                  Additional details (optional)
+                  <textarea
+                    rows={2}
+                    className="gameAnalysisSelectionInput"
+                    value={details}
+                    maxLength={1000}
+                    disabled={submit.isPending}
+                    onChange={(event) => setDetails(event.target.value)}
+                  />
+                </label>
+              </>
+            )}
           </div>
           {submit.isSuccess ? (
             <div className="homeRaffleConfirmation" role="status">
@@ -158,15 +198,15 @@ export const HomeReferral = () => {
             >
               Close
             </button>
-            {isAuthenticated ? (
+            {isAuthenticated && kind === "discord" ? (
               <button type="submit" disabled={!referred.trim() || submit.isPending}>
                 {submit.isPending ? "Submitting…" : "Submit referral"}
               </button>
-            ) : (
+            ) : !isAuthenticated ? (
               <button type="button" onClick={() => void login("/")}>
-                Log in to claim
+                Log in
               </button>
-            )}
+            ) : null}
           </div>
           {claims.data?.claims.length ? (
             <div className="homeReferralHistory">
@@ -177,8 +217,20 @@ export const HomeReferral = () => {
                     <span>
                       <strong>{claim.referred}</strong>
                       <small>{referralKindLabel(claim.kind)}</small>
+                      {claim.kind === "site" && (
+                        <small>
+                          {Math.min(10, claim.attempted_puzzles ?? 0)}/10 puzzles ·{" "}
+                          {claim.submitted_puzzle ? "Puzzle submitted" : "Submission pending"}
+                        </small>
+                      )}
                     </span>
-                    <span className={`homeReferralStatus ${claim.status}`}>{claim.status}</span>
+                    <span className={`homeReferralStatus ${claim.status}`}>
+                      {claim.status === "approved"
+                        ? "100 coins earned"
+                        : claim.status === "pending" && claim.via_link
+                          ? "In progress"
+                          : claim.status}
+                    </span>
                   </li>
                 ))}
               </ul>

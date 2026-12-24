@@ -31,6 +31,7 @@ const referralClaim = z.object({
   created_at: z.string(),
   attempted_puzzles: z.number().int().nullable(),
   submitted_puzzle: z.boolean().nullable(),
+  via_link: z.boolean().default(false),
 });
 
 export type ReferralClaim = z.infer<typeof referralClaim>;
