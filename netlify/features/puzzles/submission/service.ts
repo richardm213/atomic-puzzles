@@ -1,7 +1,7 @@
 import { INITIAL_FEN } from "chessops/fen";
 
 import { archivedGameInitialFen } from "../../../../shared/domain/chess/initialFen";
-import { startingPlyFromFen } from "../../../../shared/domain/chess/pgn";
+import { renumberPgnMoves, startingPlyFromFen } from "../../../../shared/domain/chess/pgn";
 import { isApprovedPuzzleCreator } from "../../../../shared/domain/puzzles/approvedPuzzleCreators";
 import { matchPuzzleGameHistory } from "../../../../shared/domain/puzzles/gameHistory";
 import { PUZZLE_ADMIN_USERNAME } from "../../../../shared/domain/puzzles/puzzleAdmin";
@@ -106,19 +106,26 @@ export class PuzzleSubmissionService {
       let puzzle: QueuedPuzzleSubmission = this.normalize(username, input);
       if (input.lichessGameUrl) {
         const game = await loadLichessPuzzleGame(input.lichessGameUrl, puzzle.fen);
+        const needsRenumbering =
+          startingPlyFromFen(game.positionFen) !== startingPlyFromFen(puzzle.fen);
         puzzle = {
-          ...this.normalize(username, {
-            ...input,
-            fen: puzzle.fen,
-            solution: puzzle.solution,
-            whitePlayer: game.whitePlayer,
-            blackPlayer: game.blackPlayer,
-            positionInitialFen: game.gameInitialFen,
-            positionMoves: game.positionMoves,
-          }),
+          ...puzzle,
+          ...(needsRenumbering
+            ? {
+                fen: game.positionFen,
+                solution: compactPuzzleSolution(
+                  renumberPgnMoves(game.positionFen, puzzle.solution),
+                ),
+              }
+            : {}),
+          whitePlayer: game.whitePlayer,
+          blackPlayer: game.blackPlayer,
+          players: normalizePuzzlePlayers([game.whitePlayer, game.blackPlayer]),
           eventDate: game.eventDate,
           gameId: game.gameId,
+          gameInitialFen: game.gameInitialFen,
           gameMoves: game.gameMoves,
+          positionMoves: game.positionMoves,
         };
       }
       if (isApprovedPuzzleCreator(username)) {

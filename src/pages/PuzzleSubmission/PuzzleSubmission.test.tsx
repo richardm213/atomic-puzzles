@@ -256,7 +256,7 @@ describe("PuzzleSubmissionPage fields", () => {
     const pgn = screen.getByRole("textbox", { name: "PGN" });
     fireEvent.change(pgn, { target: { value: "1. e4" } });
     await user.type(pgn, "{Enter}");
-    const gameUrl = screen.getByRole("textbox", { name: "Lichess game URL (optional)" });
+    const gameUrl = screen.getByRole("textbox", { name: "Lichess game URL" });
     await user.type(gameUrl, "https://lichess.org/AbCd1234");
     await user.click(screen.getByRole("button", { name: "Submit for review" }));
     expect(await screen.findByText(/Loading the Lichess game/)).toBeVisible();
@@ -274,7 +274,44 @@ describe("PuzzleSubmissionPage fields", () => {
     await waitFor(() => expect(attempts).toBe(2));
     finish(Response.json({ destination: "review", puzzle: { id: 12 } }, { status: 201 }));
     expect(await screen.findByText(/Puzzle submitted for review/)).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Lichess game URL (optional)" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Lichess game URL" })).toHaveValue("");
+  });
+
+  it("defaults to a game URL and only sends manual players when selected", async () => {
+    const user = userEvent.setup();
+    const requests: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).includes("/api/puzzles/submit"))
+          return new Response(null, { status: 503 });
+        const body = JSON.parse(String(init?.body));
+        if (body.action === "starting-fen-match") return Response.json({ puzzleId: null });
+        requests.push(body);
+        return Response.json({ destination: "review", puzzle: { id: 12 } }, { status: 201 });
+      }),
+    );
+    render(<PuzzleSubmissionPage />);
+    const pgn = screen.getByRole("textbox", { name: "PGN" });
+    fireEvent.change(pgn, { target: { value: "1. e4" } });
+    await user.type(pgn, "{Enter}");
+    expect(screen.getByRole("button", { name: "Game URL" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("textbox", { name: "White player" })).toBeNull();
+    await user.type(
+      screen.getByRole("textbox", { name: "Lichess game URL" }),
+      "https://lichess.org/AbCd1234",
+    );
+    await user.click(screen.getByRole("button", { name: "Enter players" }));
+    expect(screen.queryByRole("textbox", { name: "Lichess game URL" })).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: "White player" }), "alice");
+    await user.type(screen.getByRole("textbox", { name: "Black player" }), "bob");
+    await user.click(screen.getByRole("button", { name: "Submit for review" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0]).toMatchObject({ whitePlayer: "alice", blackPlayer: "bob" });
+    expect(requests[0]).not.toHaveProperty("lichessGameUrl");
   });
 
   it("shows seaside_tiramisu's selected puzzle author as the creation target", async () => {

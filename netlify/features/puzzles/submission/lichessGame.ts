@@ -132,6 +132,7 @@ export const loadLichessPuzzleGame = async (url: string, fen: string) => {
     gameId,
     gameMoves,
     gameInitialFen: initialFen,
+    positionFen: history.fen,
     positionMoves: history.moves,
     whitePlayer,
     blackPlayer,

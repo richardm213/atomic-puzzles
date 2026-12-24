@@ -111,6 +111,7 @@ type PuzzleEditorProps = {
   busy?: boolean;
   showExplanation?: boolean;
   showMetadataFields?: boolean;
+  showPlayerFields?: boolean;
   showAnalysisEngine?: boolean;
   submissionWorkspace?: boolean;
 };
@@ -142,6 +143,7 @@ const PuzzleEditorDraft = ({
   busy = false,
   showExplanation = true,
   showMetadataFields = true,
+  showPlayerFields = true,
   showAnalysisEngine = false,
   submissionWorkspace = false,
 }: PuzzleEditorProps) => {
@@ -680,26 +682,26 @@ const PuzzleEditorDraft = ({
   const atomicDbKey =
     engine.analysis.result?.fen === currentFen ? engine.analysis.result.position?.key : null;
 
-  const playerFields = showMetadataFields ? (
-    <div className="boardPuzzleComposerPlayers">
-      {(["White", "Black"] as const).map((color) => {
-        const field = color === "White" ? "whitePlayer" : "blackPlayer";
-        return (
-          <PuzzleDraftField key={field} label={`${color} player`}>
-            <input
-              type="text"
-              aria-label={`${color} player (optional)`}
-              value={value[field] ?? ""}
-              placeholder="Lichess username"
-              readOnly={readOnly}
-              spellCheck={false}
-              onChange={(event) => onChange({ ...value, [field]: event.target.value })}
-            />
-          </PuzzleDraftField>
-        );
-      })}
-    </div>
-  ) : null;
+  const playerFields =
+    showMetadataFields && showPlayerFields ? (
+      <div className="boardPuzzleComposerPlayers">
+        {(["White", "Black"] as const).map((color) => {
+          const field = color === "White" ? "whitePlayer" : "blackPlayer";
+          return (
+            <PuzzleDraftField key={field} label={`${color} player`}>
+              <input
+                type="text"
+                value={value[field] ?? ""}
+                placeholder="Lichess username"
+                readOnly={readOnly}
+                spellCheck={false}
+                onChange={(event) => onChange({ ...value, [field]: event.target.value })}
+              />
+            </PuzzleDraftField>
+          );
+        })}
+      </div>
+    ) : null;
 
   const fieldError = fenInput.field.error || pgnInput.field.error;
   const displayedError = editorError || (!submissionWorkspace && fieldError);

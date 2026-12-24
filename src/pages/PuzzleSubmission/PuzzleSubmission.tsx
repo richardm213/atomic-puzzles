@@ -25,7 +25,9 @@ import { PuzzleEditor } from "./PuzzleEditor";
 export const PuzzleSubmissionPage = () => {
   const { isAuthenticated, isLoading, user, login } = useAuth();
   const [value, setValue] = useState<PuzzleSubmissionValue>(createEmptyPuzzleSubmission);
+  const [playerSource, setPlayerSource] = useState<"game" | "manual">("game");
   const [lichessGameUrl, setLichessGameUrl] = useState("");
+  const useGameUrl = playerSource === "game";
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [editorVersion, setEditorVersion] = useState(0);
@@ -44,8 +46,11 @@ export const PuzzleSubmissionPage = () => {
     setSubmitting(true);
     setFeedback(undefined);
     try {
-      const submission = validatePuzzleSubmission(value);
-      if (lichessGameUrl.trim()) {
+      const submission = validatePuzzleSubmission(
+        useGameUrl ? { ...value, whitePlayer: "", blackPlayer: "" } : value,
+      );
+      const gameUrl = useGameUrl ? lichessGameUrl.trim() : "";
+      if (gameUrl) {
         setFeedback({
           tone: "progress",
           text: "Loading the Lichess game and verifying the puzzle position…",
@@ -53,7 +58,7 @@ export const PuzzleSubmissionPage = () => {
       }
       const result = await submitPuzzle(submission, {
         author: canSetAuthor ? author : undefined,
-        lichessGameUrl,
+        lichessGameUrl: gameUrl,
       });
       setLichessGameUrl("");
       setValue(createEmptyPuzzleSubmission());
@@ -112,18 +117,9 @@ export const PuzzleSubmissionPage = () => {
           submissionWorkspace
           showAnalysisEngine
           allowSolutionEditing
+          showPlayerFields={!useGameUrl}
           additionalMetadata={
             <>
-              <PuzzleDraftField label="Lichess game URL (optional)">
-                <input
-                  type="text"
-                  inputMode="url"
-                  value={lichessGameUrl}
-                  placeholder="https://lichess.org/..."
-                  spellCheck={false}
-                  onChange={(event) => setLichessGameUrl(event.target.value)}
-                />
-              </PuzzleDraftField>
               {canSetAuthor ? (
                 <div className="puzzleAuthorField">
                   <PuzzleDraftField label="Puzzle author">
@@ -145,6 +141,41 @@ export const PuzzleSubmissionPage = () => {
                   </label>
                 </div>
               ) : null}
+              <div
+                className="puzzleSolutionInputMode puzzlePlayerSource"
+                role="group"
+                aria-label="Player source"
+              >
+                {(
+                  [
+                    ["game", "Game URL"],
+                    ["manual", "Enter players"],
+                  ] as const
+                ).map(([source, label]) => (
+                  <button
+                    key={source}
+                    type="button"
+                    aria-pressed={playerSource === source}
+                    className={playerSource === source ? "active" : ""}
+                    disabled={submitting}
+                    onClick={() => setPlayerSource(source)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {useGameUrl && (
+                <PuzzleDraftField label="Lichess game URL">
+                  <input
+                    type="text"
+                    inputMode="url"
+                    value={lichessGameUrl}
+                    placeholder="https://lichess.org/…"
+                    spellCheck={false}
+                    onChange={(event) => setLichessGameUrl(event.target.value)}
+                  />
+                </PuzzleDraftField>
+              )}
             </>
           }
           feedback={feedback}

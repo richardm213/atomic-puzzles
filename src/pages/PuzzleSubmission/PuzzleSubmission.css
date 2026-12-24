@@ -371,6 +371,21 @@
   color: var(--color-on-primary);
 }
 
+.puzzlePlayerSource {
+  justify-self: start;
+}
+
+.puzzlePlayerSource button {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .puzzlePlayerSource button {
+    min-height: 44px;
+  }
+}
+
 .puzzleEditorFenField {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
