@@ -9,9 +9,31 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 import { handler } from "../functions/puzzle-progress";
+import { countPuzzleMoves } from "../features/puzzles/progress/moveStats";
 import { createSiteSessionCookie } from "../lib/siteSession";
 
 describe("puzzle-progress function", () => {
+  it("counts distinct solvers per move at the position they played it", () => {
+    const fen = "rnq1kr2/pp5p/2p5/3p4/1b1Pp1bP/2N2P1B/PPP1Q3/2K2R1R w q - 2 15";
+    const stats = countPuzzleMoves(fen, [
+      { username: "a", pgn: "15. Qe3 Qc7 16. Qh6 *" },
+      { username: "a", pgn: "15. Qe3 Qc7 16. Qh6 *" },
+      { username: "a", pgn: "15. Qe3 Qc7 16. Qf4 *" },
+      { username: "b", pgn: "15. Qe3 Qc7 16. Qh6 *" },
+      { username: "c", pgn: "15. fxe4+ *" },
+    ]);
+    expect(Object.values(stats)).toEqual([
+      [
+        { move: "Qe3", count: 2 },
+        { move: "fxe4+", count: 1 },
+      ],
+      [
+        { move: "Qh6", count: 2 },
+        { move: "Qf4", count: 1 },
+      ],
+    ]);
+  });
+
   const savedAttempt = {
     coinDelta: 0,
     rated: true,

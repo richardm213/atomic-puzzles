@@ -38,6 +38,19 @@ export const fetchPuzzleGradingState = (puzzleId: string) =>
     },
   );
 
+export const fetchPuzzleMoveStats = (puzzleId: string) =>
+  postApi(
+    "/api/puzzles/progress",
+    { action: "moveStats", puzzleId },
+    {
+      schema: z.record(
+        z.string(),
+        z.array(z.object({ move: z.string(), count: z.number().int().positive() })),
+      ),
+      errorMessage: "Unable to load move statistics.",
+    },
+  );
+
 export const refreshOwnPuzzleCooldown = (puzzleId: string) =>
   postApi(
     "/api/puzzles/progress",

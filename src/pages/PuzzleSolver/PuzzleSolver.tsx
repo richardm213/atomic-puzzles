@@ -4,7 +4,7 @@ import {
   faChevronLeft,
   faChevronRight,
   faClockRotateLeft,
-  faListOl,
+  faChessBoard,
   faRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -39,7 +39,6 @@ import {
 import {
   formatPuzzleSetDate,
   puzzleSetMetadataFromRow,
-  puzzleSetRelationsFromRow,
   puzzleSidePlayers,
 } from "../../../shared/domain/puzzles/puzzleSetMetadata";
 import { Chessboard } from "../../components/Chessboard/Chessboard";
@@ -102,6 +101,7 @@ import {
 } from "../../lib/puzzles/puzzleSets";
 import {
   fetchPuzzleAttemptsForPuzzle,
+  fetchPuzzleMoveStats,
   fetchPuzzleGradingState,
   setOwnPuzzlePermanentlyUnrated,
 } from "../../lib/supabase/puzzleProgress";
@@ -132,6 +132,7 @@ import {
   getPuzzleSessionAccess,
   isPuzzleSessionInAnalysis,
   puzzleSessionReducer,
+  solvedWithinDay,
 } from "./puzzleSession";
 import {
   addValueToSet,
@@ -751,6 +752,11 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     activePuzzleKey,
   ]);
   const blindEntryReady = attemptedPuzzleIdsReady && blindEntry?.key === puzzleVisitKey;
+  const [entry, setEntry] = useState<{ key: string; recentSolve: boolean } | null>(null);
+  if (gradingReady && entry?.key !== puzzleVisitKey) {
+    setEntry({ key: puzzleVisitKey, recentSolve: solvedWithinDay(gradingState?.lastSolvedAt) });
+  }
+  const recentSolve = entry?.key === puzzleVisitKey && entry.recentSolve;
   const blindPlies = blindPuzzles?.enabled ? blindPuzzles.plies : 0;
   useLayoutEffect(() => {
     if (!blindPlies) {
@@ -804,9 +810,13 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       blindEntryReady,
     ],
   );
-  const blindMode = Boolean(blindLeadIn);
+  const blindMode = Boolean(blindLeadIn && !recentSolve);
   const autoplayIntro = Boolean(
-    activePuzzle?.intro && !blindMode && !dailyLimitBlocksActivePuzzle && !resumeAnalysis,
+    activePuzzle?.intro &&
+    !blindMode &&
+    !dailyLimitBlocksActivePuzzle &&
+    !resumeAnalysis &&
+    !recentSolve,
   );
   const introPending = autoplayIntro && finishedIntroKey !== activePuzzleKey;
   const handleIntroEnd = useCallback(
@@ -847,12 +857,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     analysisDocument?.visit === puzzleVisitKey ? analysisDocument : null;
   const puzzleAnalysisPgn =
     (isAnalysisMode ? puzzleAnalysisDocument?.pgn : undefined) ?? activePuzzle?.solution ?? "";
-  const isSetPuzzle = Boolean(
-    routeSetKey ||
-    routeCustomSetId ||
-    routeDashboardSetId ||
-    (activePuzzle && puzzleSetRelationsFromRow(activePuzzle).length),
-  );
+  const isSetPuzzle = Boolean(routeSetKey || routeCustomSetId || routeDashboardSetId);
   const hasReviewableGameHistory = !isSetPuzzle && Boolean(leadIn?.moves.length);
   const completionInfoTab =
     hasExplanation && !(isMobileLayout && hasReviewableGameHistory) ? "explanation" : "solution";
@@ -864,7 +869,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const analysisInitialFen = activeGameReview?.fen ?? fen;
   const sourceGameId = String(activePuzzle?.game_id ?? "").trim();
   const canUseOpeningExplorer = Boolean(sourceGameId && activeGameReview);
-  const blindPosition = isAnalysisMode ? null : blindLeadIn;
+  const blindPosition = isAnalysisMode || !blindMode ? null : blindLeadIn;
   const hasAttemptedActivePuzzle = sessionAccess.hasAttempted;
   const sourceMatchId = activePuzzle
     ? getPuzzleSetSourceId(activePuzzle, Number.parseInt(routeSetKey, 10))
@@ -882,6 +887,18 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const showSolution = activePuzzleInfoTab === "solution";
   const showExplanation = activePuzzleInfoTab === "explanation";
   const otherPuzzleAttemptsOpen = activePuzzleInfoTab === "attempts";
+  const statsOpen = activePuzzleInfoTab === "stats";
+  const moveStats = useQuery({
+    queryKey: ["puzzle-move-stats", normalizedUsername, activePuzzleKey],
+    queryFn: async () => {
+      await progressWriteQueueRef.current;
+      return fetchPuzzleMoveStats(activePuzzleKey);
+    },
+    enabled: isAnalysisMode && statsOpen,
+    staleTime: 30_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
   const otherAttemptsQuery = useQuery({
     queryKey: ["puzzle-attempts", activePuzzleKey, correctAttemptsOnly],
     queryFn: () =>
@@ -1121,6 +1138,12 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   }
 
   useLayoutEffect(() => {
+    if (!fen || !recentSolve || resumeAnalysis) return;
+    dispatchPuzzleSession({ type: "reveal-solution" });
+    openPuzzleAnalysis();
+  }, [fen, openPuzzleAnalysis, recentSolve, resumeAnalysis, uiVisit]);
+
+  useLayoutEffect(() => {
     if (!resumeAnalysis || !puzzleAnalysisReturn) return;
     dispatchPuzzleSession({ type: "reveal-solution" });
     setActivePuzzleInfoTab("solution");
@@ -1137,6 +1160,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       attemptedPuzzleIdsReady &&
       gradingReady &&
       !hasSolvedPuzzle &&
+      !recentSolve &&
       !resumeAnalysis &&
       !introPending,
     );
@@ -1161,6 +1185,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     hasSolvedPuzzle,
     introPending,
     puzzleVisitKey,
+    recentSolve,
     resumeAnalysis,
     testMode,
   ]);
@@ -1311,10 +1336,9 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       dispatchPuzzleSession({ type: "reveal-solution" });
       openPuzzleAnalysis();
     };
-    if (testMode) {
-      reveal();
-      return;
-    }
+    const revealImmediately = testMode || gradingState?.graded === false;
+    if (revealImmediately) reveal();
+    if (testMode) return;
     enqueuePuzzleProgressWrite({
       puzzleId: activePuzzleKey,
       puzzleCorrect: false,
@@ -1323,7 +1347,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       correctMove: null,
       ...(boardState.attemptPgn ? { attemptPgn: boardState.attemptPgn } : {}),
       resigned: true,
-      onSaved: reveal,
+      ...(revealImmediately ? {} : { onSaved: reveal }),
     });
   };
 
@@ -1646,7 +1670,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       title={gameReviewLabel}
       onClick={toggleGameReview}
     >
-      <FontAwesomeIcon icon={activeGameReview ? faRotateLeft : faListOl} aria-hidden="true" />
+      <FontAwesomeIcon icon={activeGameReview ? faRotateLeft : faChessBoard} aria-hidden="true" />
     </button>
   ) : null;
   const startPuzzleDraft = () => {
@@ -1792,6 +1816,17 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         puzzleId: activePuzzleId,
         onSelect: handleSelectCommentsTab,
       }}
+      stats={
+        isAnalysisMode
+          ? {
+              rows: moveStats.data?.[currentFen.split(" ").slice(0, 4).join(" ")] ?? [],
+              loading: moveStats.isPending,
+              error: moveStats.isError,
+              onRetry: () => void moveStats.refetch(),
+              onToggle: () => selectPuzzleInfoTab(statsOpen ? null : "stats"),
+            }
+          : null
+      }
     />
   );
 

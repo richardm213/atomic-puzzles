@@ -255,7 +255,12 @@ export const usePuzzleProgress = ({
             setAttemptedPuzzleIds((current) => addValueToSet(current, normalizedPuzzleId));
             setUnratedPuzzleIds((current) => removeValueFromSet(current, normalizedPuzzleId));
           }
-          if (recorded) void queryClient.invalidateQueries({ queryKey: puzzleQueryKeys.progress });
+          if (recorded) {
+            void queryClient.invalidateQueries({ queryKey: puzzleQueryKeys.progress });
+            void queryClient.invalidateQueries({
+              queryKey: ["puzzle-move-stats", normalizedUsername, normalizedPuzzleId],
+            });
+          }
           if (result?.rated) {
             void queryClient.invalidateQueries({ queryKey: puzzleQueryKeys.userRating });
             void queryClient.invalidateQueries({ queryKey: puzzleQueryKeys.ratingEvents });

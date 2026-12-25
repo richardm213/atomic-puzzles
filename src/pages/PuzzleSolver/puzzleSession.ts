@@ -26,6 +26,11 @@ export const createInitialPuzzleSession = (): PuzzleSessionState => ({
 export const isPuzzleSessionInAnalysis = (state: PuzzleSessionState): boolean =>
   state.attempt === "solved" || state.attempt === "revealed";
 
+export const solvedWithinDay = (lastSolvedAt?: string | null, now = Date.now()) => {
+  const age = now - Date.parse(lastSolvedAt ?? "");
+  return age >= 0 && age < 24 * 60 * 60 * 1000;
+};
+
 export const getPuzzleSessionAccess = (
   state: PuzzleSessionState,
   resumedMisses: number,

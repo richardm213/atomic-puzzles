@@ -16,6 +16,7 @@ import type { FunctionEvent } from "../../../platform/defineFunction";
 import { createServerSupabase } from "../../../platform/environment";
 import { HttpError } from "../../../platform/errors";
 import { parseJsonBody } from "../../../platform/validation";
+import { loadPuzzleMoveStats } from "./moveStats";
 
 const attemptBodySchema = z.object({
   puzzleId: z
@@ -38,6 +39,7 @@ const attemptBodySchema = z.object({
 });
 
 const progressBodySchema = z.union([
+  z.object({ action: z.literal("moveStats"), puzzleId: attemptBodySchema.shape.puzzleId }),
   z.object({ action: z.literal("gradingState"), puzzleId: attemptBodySchema.shape.puzzleId }),
   z.object({
     action: z.literal("markUnrated"),
@@ -67,6 +69,10 @@ export const puzzleProgressRoute = async (event: FunctionEvent) => {
   const identity = await authenticateRequest(event.headers);
   const username = requireUsername(identity, "Your Lichess login is no longer valid.");
   const supabase = createServerSupabase("Puzzle progress service");
+  if ("action" in input && input.action === "moveStats") {
+    const stats = await loadPuzzleMoveStats(supabase, username, input.puzzleId);
+    return identityResponse(identity, 200, stats);
+  }
   if ("action" in input && input.action === "gradingState") {
     const { data, error } = await supabase.rpc("get_puzzle_grading_state", {
       p_username: username,

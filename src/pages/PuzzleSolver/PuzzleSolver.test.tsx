@@ -1426,6 +1426,24 @@ describe("PuzzleSolverPage solution options", () => {
     ]);
   });
 
+  it.each([23, 24])("opens a solve from %i hours ago in the appropriate mode", async (hours) => {
+    mocks.fetchPuzzleGradingState.mockResolvedValue({
+      runId: null,
+      graded: false,
+      availableAt: null,
+      permanent: false,
+      hasAttempted: true,
+      hasSolved: true,
+      lastSolvedAt: new Date(Date.now() - hours * 3600000).toISOString(),
+      misses: 0,
+      color: "yellow",
+    });
+    render(<PuzzleSolverPage />);
+    await screen.findByTestId("mock-board");
+    expect(mocks.chessboardProps.at(-1)?.analysisMode).toBe(hours < 24);
+    expect(mocks.recordPuzzleProgress).not.toHaveBeenCalled();
+  });
+
   it("only restores analysis when the return snapshot matches the current puzzle", async () => {
     mocks.locationState = { resumePuzzleAnalysis: "1369" };
     const view = render(<PuzzleSolverPage />);
@@ -1683,7 +1701,9 @@ See ${studyUrl}.`;
         await user.click(
           await screen.findByRole("button", { name: "Resign and reveal the solution" }),
         );
+        mocks.recordPuzzleProgress.mockReturnValueOnce(new Promise(() => {}));
         await user.click(await screen.findByRole("button", { name: "Confirm resignation" }));
+        expect(mocks.chessboardProps.at(-1)?.analysisMode).toBe(true);
       }
       await waitFor(() => expect(tab).toBeEnabled());
       expect(screen.getByRole("checkbox", { name: "Permanently unrated" })).toBeEnabled();

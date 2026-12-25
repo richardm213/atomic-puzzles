@@ -203,14 +203,10 @@ export const PuzzleAnalysisPanel = ({
                 <AtomicDbAnalysisBlock
                   {...panelProps}
                   beforeSettings={
-                    engineSettings.enabled || !gameMovesAction ? (
-                      analysisActions
-                    ) : (
-                      <>
-                        {gameMovesAction}
-                        {analysisActions}
-                      </>
-                    )
+                    <>
+                      {gameMovesAction}
+                      {analysisActions}
+                    </>
                   }
                   settings={engineSettings}
                   setSettings={setEngineSettings}

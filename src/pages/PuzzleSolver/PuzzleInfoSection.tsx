@@ -1,5 +1,6 @@
 import {
   faCircleInfo,
+  faChartColumn,
   faClockRotateLeft,
   faFlag,
   faHourglassHalf,
@@ -18,7 +19,7 @@ import type { PuzzleProgressWithUsernameRow } from "../../lib/supabase/puzzlePro
 import type { AsyncActionStatus } from "../../types/async";
 import { formatElapsedDuration, formatLocalDateTime } from "../../utils/formatters";
 
-export type PuzzleInfoTab = "solution" | "explanation" | "attempts" | "comments";
+export type PuzzleInfoTab = "solution" | "explanation" | "attempts" | "comments" | "stats";
 type SaveStatus = AsyncActionStatus;
 
 type PuzzleInfoSectionProps = {
@@ -62,6 +63,44 @@ type PuzzleInfoSectionProps = {
     onToggle: () => void;
   };
   comments: { canView: boolean; puzzleId: number | undefined; onSelect: () => void } | null;
+  stats: {
+    rows: { move: string; count: number }[];
+    loading: boolean;
+    error: boolean;
+    onRetry: () => void;
+    onToggle: () => void;
+  } | null;
+};
+
+const MoveStats = ({
+  rows,
+  loading,
+  error,
+  onRetry,
+}: NonNullable<PuzzleInfoSectionProps["stats"]>) => {
+  if (loading) return <div className="puzzleOtherAttemptsState">Loading move stats…</div>;
+  if (error)
+    return (
+      <div className="puzzleOtherAttemptsState">
+        <span>Could not load move stats.</span>
+        <button type="button" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    );
+  if (!rows.length) return <div className="puzzleOtherAttemptsState">No moves recorded here.</div>;
+  return (
+    <ul className="puzzleOtherAttemptsList" aria-label="Moves played in this position">
+      {rows.map(({ move, count }) => (
+        <li key={move} className="puzzleOtherAttemptRow">
+          <span className="puzzleOtherAttemptUser">{move}</span>
+          <span className="puzzleOtherAttemptDuration">
+            {count} {count === 1 ? "player" : "players"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 };
 
 const AttemptsPanel = ({
@@ -134,8 +173,8 @@ const AttemptsPanel = ({
                       (attempt.puzzle_correct ? attempt.correct_move : null) ??
                       singleLineMove)
                     : attempt.puzzle_correct
-                      ? attempt.correct_move
-                      : attempt.incorrect_move
+                      ? (attempt.correct_move ?? null)
+                      : (attempt.incorrect_move ?? null)
                 }
                 hideAnswers={hideAnswers}
               />
@@ -171,11 +210,13 @@ export const PuzzleInfoSection = ({
   explanation,
   attempts,
   comments,
+  stats,
 }: PuzzleInfoSectionProps) => {
   const showSolution = mobile && activeTab === "solution";
   const showExplanation = activeTab === "explanation" && explanation.canView;
   const showAttempts = activeTab === "attempts";
   const showComments = activeTab === "comments";
+  const showStats = activeTab === "stats";
   let panel = null;
 
   if (showSolution && solution.canReveal) {
@@ -191,6 +232,12 @@ export const PuzzleInfoSection = ({
           onCorrectOnlyChange={attempts.onCorrectOnlyChange}
           singleLineMove={attempts.singleLineMove}
         />
+      </div>
+    );
+  } else if (showStats && stats) {
+    panel = (
+      <div className="puzzleInfoPanel">
+        <MoveStats {...stats} />
       </div>
     );
   } else if (showExplanation) {
@@ -364,6 +411,20 @@ export const PuzzleInfoSection = ({
                 : "Solve the puzzle or confirm resignation before viewing comments."
             }
           />
+        ) : null}
+        {stats ? (
+          <button
+            type="button"
+            role="tab"
+            aria-label="Stats"
+            title="Moves played in this position"
+            aria-selected={showStats}
+            className={`puzzleInfoTab ${showStats ? "active" : ""}`}
+            onClick={stats.onToggle}
+          >
+            <FontAwesomeIcon icon={faChartColumn} aria-hidden="true" />
+            <span className="puzzleInfoTabLabel">Stats</span>
+          </button>
         ) : null}
       </div>
       {panel}

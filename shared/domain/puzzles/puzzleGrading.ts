@@ -17,6 +17,7 @@ export const puzzleGradingStateSchema = z.object({
   permanent: z.boolean(),
   hasAttempted: z.boolean(),
   hasSolved: z.boolean(),
+  lastSolvedAt: z.string().nullish(),
   misses: z.number().int().nonnegative(),
   color: puzzleAttemptColorSchema.nullable(),
 });

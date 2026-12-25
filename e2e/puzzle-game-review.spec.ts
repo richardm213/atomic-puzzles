@@ -60,6 +60,7 @@ const playMove = async (page: Page, uci: string) => {
 
 test("game review connects the recorded moves to the puzzle and its branches", async ({ page }) => {
   await mockPuzzle(page);
+  let statsRequests = 0;
   const grading = {
     runId: null,
     graded: false,
@@ -70,14 +71,23 @@ test("game review connects the recorded moves to the puzzle and its branches", a
     misses: 0,
     color: "green",
   };
-  await page.route("**/api/puzzles/progress", (route) =>
-    route.fulfill({
+  await page.route("**/api/puzzles/progress", (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === "moveStats") {
+      statsRequests++;
+      return route.fulfill({
+        json: {
+          [puzzleFen.split(" ").slice(0, 4).join(" ")]: [{ move: "Nf3", count: 7 }],
+        },
+      });
+    }
+    return route.fulfill({
       json:
-        route.request().postDataJSON().action === "gradingState"
+        action === "gradingState"
           ? grading
           : { grading, coinDelta: 0, rated: false, graded: false, ratingEvent: null },
-    }),
-  );
+    });
+  });
 
   await page.goto("/solve/102");
   await expect(page.locator("cg-board")).toBeVisible();
@@ -93,6 +103,7 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   await expect(back).toHaveCount(0);
   await expect(tree).toHaveCount(0);
   await expect(attempts).toBeDisabled();
+  await expect(page.getByRole("tab", { name: "Stats" })).toHaveCount(0);
   await expect(attempts).toHaveAttribute("aria-selected", "false");
   await expect(page.getByText("No other attempts yet.")).toHaveCount(0);
   await page.getByRole("button", { name: "Resign and reveal the solution" }).click();
@@ -104,6 +115,15 @@ test("game review connects the recorded moves to the puzzle and its branches", a
   const firstPuzzleMove = tree.getByRole("button", { name: "2. Nf3", exact: true });
   const lastPuzzleMove = tree.getByRole("button", { name: "2... Nc6", exact: true });
   const goToStart = played.getByRole("button", { name: "Go to start" });
+  expect(statsRequests).toBe(0);
+  await page.getByRole("tab", { name: "Stats" }).click();
+  const stats = page.getByRole("list", { name: "Moves played in this position" });
+  await page.keyboard.press("ArrowUp");
+  await expect(stats).toContainText("7 players");
+  await lastPuzzleMove.click();
+  await expect(page.getByText("No moves recorded here.")).toBeVisible();
+  expect(statsRequests).toBe(1);
+  await page.getByRole("tab", { name: "Stats" }).click();
   await expect(attempts).toHaveAttribute("aria-keyshortcuts", "o");
   await page.keyboard.press("o");
   await expect(attempts).toHaveAttribute("aria-selected", "true");
@@ -325,7 +345,7 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   await expect(lineCount).toHaveValue("1");
   await engineSettings.click();
   await page.getByRole("button", { name: "Toggle position analysis" }).click();
-  await expect(page.getByRole("button", { name: "Game moves", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Game moves", exact: true })).toBeVisible();
   const evaluation = page
     .getByRole("region", { name: "Position analysis lines" })
     .getByLabel(/Evaluation \+2\.7.*Nf3/);
@@ -334,7 +354,7 @@ test("puzzle analysis uses saved evaluations and shares the resizable explorer i
   expect(explorerRequests).toEqual([]);
 
   await page.keyboard.press("g");
-  await expect(page.getByRole("button", { name: "Back to puzzle moves" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back to puzzle moves" })).toBeVisible();
   await expect(open).toHaveAttribute("aria-pressed", "false");
   const analysisPane = page.getByRole("region", { name: "Puzzle analysis", exact: true });
   const toolbar = analysisPane.getByLabel("Move navigation");
@@ -458,11 +478,36 @@ test("mobile Puzzle Test offers game review after solving standalone puzzles", a
   await mockPuzzle(page, { puzzleSetId: 1 });
   await page.reload();
   await solve();
-  await expect(page.getByRole("tab", { name: "Explain" })).toHaveAttribute("aria-selected", "true");
-  await expect(review).toHaveCount(0);
-  await page.getByRole("tab", { name: /Solution/ }).click();
+  await expect(page.getByRole("tab", { name: /Solution/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(
     page.getByRole("list", { name: "Analysis variations" }).getByRole("button", { name: /Nf3/ }),
   ).toBeVisible();
+  await expect(review).toBeVisible();
+
+  await page.route("**/api/public-data?resource=puzzle-*", (route) =>
+    route.fulfill({ json: { rows: [{ id: 102, puzzle_set_id: 1, puzzle_set: { id: 1 } }] } }),
+  );
+  await page.route("**/api/puzzles/progress", (route) =>
+    route.fulfill({
+      json: {
+        runId: null,
+        graded: false,
+        availableAt: null,
+        permanent: false,
+        hasAttempted: true,
+        hasSolved: true,
+        lastSolvedAt: new Date().toISOString(),
+        misses: 0,
+        color: "green",
+      },
+    }),
+  );
+  await page.goto("/solve/set/1/102");
+  await expect(page.getByRole("tab", { name: "Stats" })).toBeVisible();
   await expect(review).toHaveCount(0);
+  await page.keyboard.press("g");
+  await expect(page.getByRole("button", { name: "Back to puzzle moves" })).toHaveCount(0);
 });
