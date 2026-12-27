@@ -52,7 +52,19 @@ import { normalizedGamesFromMatch, normalizedPlayersFromMatch } from "../../lib/
 import { resolveUsernameInputs } from "../../lib/users/usernameSearch";
 import { toggleArrayValue } from "../../utils/arrays";
 import { getBrowserStorageJson, setBrowserStorageJson } from "../../utils/browserStorage";
-import { formatLocalDateTime, formatScore } from "../../utils/formatters";
+import {
+  formatCalendarDate,
+  formatCalendarDateRange,
+  formatLocalDateTime,
+  formatScore,
+} from "../../utils/formatters";
+
+const formatMatchupDates = (start: string, end: string) => {
+  if (start === end) return formatCalendarDate(start);
+  if (!start) return `Through ${formatCalendarDate(end)}`;
+  if (!end) return `From ${formatCalendarDate(start)}`;
+  return formatCalendarDateRange(start, end);
+};
 
 const normalizeH2HMatches = (
   matches: RawMatchLike[] | null | undefined,
@@ -483,6 +495,8 @@ export const H2HPage = () => {
     </>
   );
 
+  const dateLabel = formatMatchupDates(filters.startDate, filters.endDate);
+
   const seoPath =
     loadedPlayer1 && loadedPlayer2 ? `/h2h/${matchupToSlug(loadedPlayer1, loadedPlayer2)}` : "/h2h";
   const seoTitle =
@@ -591,22 +605,27 @@ export const H2HPage = () => {
           </>
         ) : (
           <>
-            <div className="h2hTitleRow">
-              <div>
-                <h1>
-                  {loadedPlayer1 && loadedPlayer2
-                    ? `${loadedPlayer1} vs ${loadedPlayer2}`
-                    : "Head-to-Head Record"}
-                </h1>
-              </div>
-              <button
-                className="analyzeButton h2hChangePlayersButton"
-                type="button"
-                onClick={handleChangePlayers}
+            <h1 className="h2hPlayerPanelTop">
+              <PlayerLink className="rankingLink h2hPlayerNameLink" username={loadedPlayer1}>
+                {loadedPlayer1}
+                <BannedPlayerMark username={loadedPlayer1} />
+              </PlayerLink>
+              <span className="visuallyHidden"> vs </span>
+              <span className="h2hScoreBlock h2hScoreBlockHero">
+                <span className="h2hModeScoreLabel">Overall</span>
+                <strong className="h2hModeCardScore h2hScoreLine">
+                  {formatScorePair(combinedScore.playerA, combinedScore.playerB)}
+                </strong>
+              </span>
+              <PlayerLink
+                className="rankingLink h2hPlayerNameLink h2hPlayerIdentityRight"
+                username={loadedPlayer2}
               >
-                Change players
-              </button>
-            </div>
+                {loadedPlayer2}
+                <BannedPlayerMark username={loadedPlayer2} />
+              </PlayerLink>
+              {dateLabel ? <span className="h2hDateRange">{dateLabel}</span> : null}
+            </h1>
 
             {error ? <div className="errorText">{error}</div> : null}
 
@@ -614,68 +633,40 @@ export const H2HPage = () => {
 
             {hasSearched && loadedPlayer1 && loadedPlayer2 ? (
               <>
-                <section className="h2hPlayerPanel">
-                  <div className="h2hPlayerPanelTop">
-                    <div className="h2hPlayerIdentity h2hPlayerIdentityLeft">
-                      <span className="h2hPlayerLabel">Player 1</span>
-                      <h2>
-                        <PlayerLink
-                          className="rankingLink h2hPlayerNameLink"
-                          username={loadedPlayer1}
-                        >
-                          {loadedPlayer1}
-                          <BannedPlayerMark username={loadedPlayer1} />
-                        </PlayerLink>
-                      </h2>
-                    </div>
-                    <div className="h2hScoreBlock h2hScoreBlockHero" aria-label="Overall score">
-                      <span className="h2hModeScoreLabel">Overall</span>
-                      <strong className="h2hModeCardScore h2hScoreLine">
-                        {formatScorePair(combinedScore.playerA, combinedScore.playerB)}
-                      </strong>
-                    </div>
-                    <div className="h2hPlayerIdentity h2hPlayerIdentityRight">
-                      <span className="h2hPlayerLabel">Player 2</span>
-                      <h2>
-                        <PlayerLink
-                          className="rankingLink h2hPlayerNameLink"
-                          username={loadedPlayer2}
-                        >
-                          {loadedPlayer2}
-                          <BannedPlayerMark username={loadedPlayer2} />
-                        </PlayerLink>
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div className="h2hModeGrid">
-                    {visibleModeOptions.map((mode) => (
-                      <div key={mode} className="h2hModeCard">
-                        <div className="h2hModeCardBody">
-                          <div className="h2hModeStatsGroup">
-                            {renderModeStats(player1Snapshot[mode] || {})}
-                          </div>
-                          <div className="h2hScoreBlock h2hModeVersus">
-                            <span className="h2hModeScoreLabel">{modeLabels[mode] ?? mode}</span>
-                            <strong className="h2hModeCardScore h2hScoreLine">
-                              {formatScorePair(
-                                scoresByMode[mode]?.playerA ?? 0,
-                                scoresByMode[mode]?.playerB ?? 0,
-                              )}
-                            </strong>
-                          </div>
-                          <div className="h2hModeStatsGroup h2hModeCardRightStats">
-                            {renderModeStats(player2Snapshot[mode] || {})}
-                          </div>
+                <div className="h2hModeGrid">
+                  {visibleModeOptions.map((mode) => (
+                    <div key={mode} className="h2hModeCard">
+                      <div className="h2hModeCardBody">
+                        <div className="h2hModeStatsGroup">
+                          {renderModeStats(player1Snapshot[mode] || {})}
+                        </div>
+                        <div className="h2hScoreBlock h2hModeVersus">
+                          <span className="h2hModeScoreLabel">{modeLabels[mode] ?? mode}</span>
+                          <strong className="h2hModeCardScore h2hScoreLine">
+                            {formatScorePair(
+                              scoresByMode[mode]?.playerA ?? 0,
+                              scoresByMode[mode]?.playerB ?? 0,
+                            )}
+                          </strong>
+                        </div>
+                        <div className="h2hModeStatsGroup h2hModeCardRightStats">
+                          {renderModeStats(player2Snapshot[mode] || {})}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </section>
+                    </div>
+                  ))}
+                </div>
 
                 <form className="matchFilterPanel h2hFilterPanel">
-                  <div className="h2hSectionHeading">
+                  <div className="h2hSectionHeading h2hFilterHeading">
                     <h2>Filter Matchup</h2>
+                    <button
+                      className="analyzeButton h2hChangePlayersButton"
+                      type="button"
+                      onClick={handleChangePlayers}
+                    >
+                      Change players
+                    </button>
                   </div>
 
                   <div className="h2hFilterGrid">
