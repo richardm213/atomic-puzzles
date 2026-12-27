@@ -209,6 +209,7 @@ export const atomicTourEventPoints: Readonly<Record<string, AtomicTourEventTier>
   ccac: 2000,
   ahc: 1000,
   aoc: 1000,
+  aso: 1000,
   a960e: 1000,
   a960wc: 1000,
   a960wc2021: 2000,

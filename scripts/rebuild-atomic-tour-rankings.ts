@@ -230,7 +230,8 @@ const run = async () => {
   const participants = new Map<string, Set<string>>();
   for (const event of catalog as CatalogRow[]) {
     if (requestedEventId && event.id !== requestedEventId) continue;
-    if (!["awc", "ccac", "ahc", "aoc", "a960e", "a960wc"].includes(event.series_key)) continue;
+    if (!["awc", "ccac", "ahc", "aoc", "aso", "a960e", "a960wc"].includes(event.series_key))
+      continue;
     const eventMatches = matches.filter((match) => match.tournament === event.id);
     eventMatches.forEach((match) => {
       addParticipant(participants, event.id, match.p1);

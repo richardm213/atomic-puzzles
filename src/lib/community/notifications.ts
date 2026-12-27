@@ -88,6 +88,11 @@ export const isCommentMentionNotification = (notification: UserNotification): bo
 export const notificationCategory = (notification: UserNotification): string => {
   if (
     notification.notification_type === "feature" &&
+    notification.feature_key === "anti-spam-open-2026-raffle-results"
+  )
+    return "Raffle";
+  if (
+    notification.notification_type === "feature" &&
     notification.feature_key?.startsWith("alt-check-fulfilled:")
   )
     return "Alt check";

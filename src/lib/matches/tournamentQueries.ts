@@ -7,6 +7,7 @@ import {
   fetchTournamentCatalog,
   fetchTournamentPlayerAppearances,
   getTournamentBracket,
+  isLiveBracket,
 } from "./tournaments";
 
 export const tournamentQueryKeys = {
@@ -25,13 +26,14 @@ export const tournamentCatalogQueryOptions = () =>
     staleTime: 10 * 60 * 1_000,
   });
 
-export const AWC_BRACKET_REFRESH_MS = 60_000;
+const LIVE_BRACKET_REFRESH_MS = 60_000;
 
 export const tournamentBracketQueryOptions = (tournamentId: string) =>
   queryOptions({
     queryKey: tournamentQueryKeys.bracket(tournamentId),
     queryFn: () => getTournamentBracket(tournamentId),
-    staleTime: tournamentId === "awc2026" ? AWC_BRACKET_REFRESH_MS : 5 * 60 * 1_000,
+    staleTime: isLiveBracket(tournamentId) ? LIVE_BRACKET_REFRESH_MS : 5 * 60 * 1_000,
+    refetchInterval: isLiveBracket(tournamentId) ? LIVE_BRACKET_REFRESH_MS : false,
   });
 
 export const tournamentPlayerQueryOptions = (usernames: string[]) =>

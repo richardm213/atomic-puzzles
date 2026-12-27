@@ -1359,6 +1359,15 @@ a.tournamentGroupHistoryChip:focus-visible {
   border-top: 1px solid color-mix(in srgb, var(--color-border) 62%, transparent);
 }
 
+.tournamentByeAdvanceCard .tournamentPlayerRow,
+.tournamentPlayerRow:has(> strong:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tournamentPlayerRow > strong:empty {
+  display: none;
+}
+
 .tournamentPlayerRow.isWinner {
   background: color-mix(in srgb, var(--color-primary) 10%, transparent);
   color: var(--color-heading);

@@ -4,9 +4,11 @@ import "../../components/GameAnalysisBatchControl/GameAnalysisBatchControl.css";
 import { faArrowUpRightFromSquare, faCheck, faTicket } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 
 import {
+  antiSpamOpen,
   tournamentRaffle as raffle,
   tournamentRaffleStatus,
 } from "../../../shared/domain/tournamentRaffle";
@@ -71,20 +73,29 @@ export const HomeTournamentRaffle = () => {
           <span>coins per winner</span>
         </div>
       </div>
-      <div className="homeRaffleCopy">
+      <div className="homeRaffleCopy" aria-live="polite">
         <h2 id="home-raffle-title">{raffle.title}</h2>
-        {!open ? (
+        {winners.length ? (
+          <p className="homeRaffleWinners">
+            <span>Winners</span>
+            {winners.map((username) => (
+              <Link key={username} to="/@/$username" params={{ username }}>
+                {username}
+              </Link>
+            ))}
+          </p>
+        ) : !open ? (
           <p>
-            {winners.length
-              ? `Congratulations to ${winners.join(" and ")}!`
-              : entry?.drawn
-                ? "The raffle ended without any entries."
-                : "Entries are closed. Winners will be announced here."}
+            {entry?.drawn
+              ? "The raffle ended without any entries."
+              : "Entries are closed. Winners will be announced here."}
           </p>
         ) : null}
-        <span className="homeRaffleDate">
-          {raffle.winnerCount} winners &middot; December 27 (UTC)
-        </span>
+        {open ? (
+          <span className="homeRaffleDate">
+            {raffle.winnerCount} winners &middot; December 27 (UTC)
+          </span>
+        ) : null}
       </div>
       {open ? (
         <div className="homeRaffleAction">
@@ -99,7 +110,15 @@ export const HomeTournamentRaffle = () => {
           </button>
           {entries ? <span>View or update entry</span> : <span>Free to enter</span>}
         </div>
-      ) : null}
+      ) : (
+        <Link
+          className="homePrimaryCta homeRaffleBracket"
+          to="/tournaments/$tournamentId"
+          params={{ tournamentId: antiSpamOpen.id }}
+        >
+          View bracket
+        </Link>
+      )}
       <dialog
         className="gameAnalysisPurchaseDialog homeRaffleDialog"
         ref={dialog}

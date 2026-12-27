@@ -9,6 +9,7 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
+import { antiSpamOpen } from "../../../shared/domain/tournamentRaffle";
 import { CommunityCommentsLink } from "../../components/CommunityCommentsLink/CommunityCommentsLink";
 import { MatchRecordingLinks } from "../../components/MatchRecordingLinks/MatchRecordingLinks";
 import { CommunityDiscussion } from "../../components/PuzzleCommunity/PuzzleCommunity";
@@ -26,7 +27,6 @@ import {
   hasTournamentMatchResult,
 } from "../../lib/matches/matchSchedule";
 import {
-  AWC_BRACKET_REFRESH_MS,
   tournamentBracketQueryOptions,
   tournamentCatalogQueryOptions,
 } from "../../lib/matches/tournamentQueries";
@@ -41,6 +41,7 @@ import {
   type TournamentBracketStage,
   type TournamentMatch,
 } from "../../lib/matches/tournaments";
+import { aliasesLookupQueryOptions } from "../../lib/users/aliasQueries";
 import { appAssetPath } from "../../utils/appAssetPath";
 import { setBrowserStorageItem } from "../../utils/browserStorage";
 import { countryCodeToFlagUrl } from "../../utils/countryFlags";
@@ -548,7 +549,7 @@ const TournamentMatchCard = ({
             <span>
               <PlayerLabel
                 playerName={byeAdvancePlayer}
-                seed={topSeedMap.get(byeAdvancePlayer)}
+                seed={topSeedMap.get(normalizeUsername(byeAdvancePlayer))}
                 seedCount={seedCount}
                 entryMarker={
                   match.bracket === "qualifying"
@@ -556,7 +557,7 @@ const TournamentMatchCard = ({
                     : entryMarkers.get(normalizeUsername(byeAdvancePlayer))
                 }
                 isWinner={false}
-                countryCode={countryMap.get(byeAdvancePlayer)}
+                countryCode={countryMap.get(normalizeUsername(byeAdvancePlayer))}
                 shouldSuppressClick={shouldSuppressClick}
               />
               <span className="tournamentVisuallyHidden"> advances by bye</span>
@@ -626,7 +627,7 @@ const TournamentMatchCard = ({
             ) : (
               <PlayerLabel
                 playerName={match.p1}
-                seed={topSeedMap.get(match.p1)}
+                seed={topSeedMap.get(normalizeUsername(match.p1))}
                 seedCount={seedCount}
                 entryMarker={
                   match.bracket === "qualifying"
@@ -634,7 +635,7 @@ const TournamentMatchCard = ({
                     : entryMarkers.get(normalizeUsername(match.p1))
                 }
                 isWinner={matchWinner === match.p1}
-                countryCode={countryMap.get(match.p1)}
+                countryCode={countryMap.get(normalizeUsername(match.p1))}
                 shouldSuppressClick={shouldSuppressClick}
               />
             )}
@@ -662,7 +663,7 @@ const TournamentMatchCard = ({
             ) : (
               <PlayerLabel
                 playerName={match.p2}
-                seed={topSeedMap.get(match.p2)}
+                seed={topSeedMap.get(normalizeUsername(match.p2))}
                 seedCount={seedCount}
                 entryMarker={
                   match.bracket === "qualifying"
@@ -670,7 +671,7 @@ const TournamentMatchCard = ({
                     : entryMarkers.get(normalizeUsername(match.p2))
                 }
                 isWinner={matchWinner === match.p2}
-                countryCode={countryMap.get(match.p2)}
+                countryCode={countryMap.get(normalizeUsername(match.p2))}
                 shouldSuppressClick={shouldSuppressClick}
               />
             )}
@@ -1048,7 +1049,6 @@ const BracketTournamentPage = ({
   const bracketQuery = useQuery({
     ...tournamentBracketQueryOptions(tournamentId),
     enabled: Boolean(tournamentId),
-    refetchInterval: tournamentId === "awc2026" ? AWC_BRACKET_REFRESH_MS : false,
   });
   const bracket = useMemo(() => {
     const data = bracketQuery.data ?? null;
@@ -1238,7 +1238,20 @@ const BracketTournamentPage = ({
   }, [bracket, displayedStartRounds]);
 
   const topSeedMap = useMemo(() => new Map(Object.entries(bracket?.seedMap || {})), [bracket]);
-  const countryMap = useMemo(() => new Map(Object.entries(bracket?.countryMap || {})), [bracket]);
+  const aliases = useQuery({
+    ...aliasesLookupQueryOptions(),
+    enabled: bracket?.id === antiSpamOpen.id,
+  });
+  const countryMap = useMemo(() => {
+    const countries = new Map(Object.entries(bracket?.countryMap ?? {}));
+    if (bracket?.id === antiSpamOpen.id && aliases.data) {
+      for (const [name, { primary }] of aliases.data) {
+        const code = countries.get(primary);
+        if (code) countries.set(name, code);
+      }
+    }
+    return countries;
+  }, [bracket, aliases.data]);
   const entryMarkers = useMemo(
     () =>
       bracket ? buildTournamentEntryMarkers(bracket) : new Map<string, TournamentEntryMarker>(),
@@ -1398,7 +1411,11 @@ const BracketTournamentPage = ({
         bracket.id === "awc2026" ? (
           <div className="tournamentHeadingDetails">
             {bracket.startDate ? (
-              <span>{formatCalendarDateRange(bracket.startDate, bracket.endDate)}</span>
+              <span>
+                {bracket.startDate > new Date().toISOString().slice(0, 10)
+                  ? `Starts ${formatCalendarDate(bracket.startDate)}`
+                  : formatCalendarDateRange(bracket.startDate, bracket.endDate)}
+              </span>
             ) : null}
             {bracket.timeControl ? (
               <span className="timeControlValue">
@@ -1410,6 +1427,11 @@ const BracketTournamentPage = ({
               <span>Hosted by {bracket.hostNames.join(" · ")}</span>
             ) : null}
             {bracket.id === "awc2026" ? <Link to="/betting">Betting</Link> : null}
+            {bracket.id === antiSpamOpen.id ? (
+              <a href={antiSpamOpen.rulesUrl} target="_blank" rel="noreferrer">
+                Rules
+              </a>
+            ) : null}
           </div>
         ) : null}
         <div className="tournamentHeadingAside">

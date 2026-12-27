@@ -1,9 +1,14 @@
 import { z } from "zod";
 
+export const antiSpamOpen = {
+  id: "aso2026",
+  rulesUrl: "https://lichess.org/@/seaside_tiramisu/blog/2026-atomic-anti-spam-open-rules/1rOrJ1fl",
+};
+
 export const tournamentRaffle = {
   id: "anti-spam-open-2026",
   title: "Atomic Anti-Spam Open raffle",
-  rulesUrl: "https://lichess.org/@/seaside_tiramisu/blog/2026-atomic-anti-spam-open-rules/1rOrJ1fl",
+  rulesUrl: antiSpamOpen.rulesUrl,
   registrationUrl:
     "https://lichess.org/forum/team-atomic-chess-tour/registration-for-anti-spam-open",
   drawAt: "2026-12-27T00:00:00Z",

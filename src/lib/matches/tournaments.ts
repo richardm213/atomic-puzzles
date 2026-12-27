@@ -1,4 +1,5 @@
 import { tournamentMatchColumns } from "../../../shared/domain/tournamentMatchColumns";
+import { antiSpamOpen } from "../../../shared/domain/tournamentRaffle";
 import { isMode, type Mode } from "../../constants/matches";
 import { cachedRequest } from "../../utils/requestCache";
 import { apiRequest } from "../api/postApi";
@@ -314,14 +315,16 @@ export const clearTournamentResultCaches = (): void => {
   tournamentBracketCache.clear();
 };
 
+export const isLiveBracket = (id: string) => id === "awc2026" || id === antiSpamOpen.id;
+
 const requestBracketData = <T>(
   tournamentId: string,
   cache: Map<string, Promise<T>>,
   key: string,
   request: () => Promise<T>,
 ): Promise<T> =>
-  // AWC 2026 follows live results; let the query layer own freshness for its bracket.
-  tournamentId === "awc2026" ? request() : cachedRequest(cache, [key, tournamentId], request);
+  // Let the query layer own freshness for live brackets.
+  isLiveBracket(tournamentId) ? request() : cachedRequest(cache, [key, tournamentId], request);
 
 const roundDisplayOrder: Record<string, string[]> = {
   qualifying: ["First Round", "Second Round", "Qualifying Round"],

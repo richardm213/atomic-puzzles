@@ -71,6 +71,31 @@
   color: var(--color-text);
 }
 
+.homeRaffleWinners {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.homeRaffleWinners span {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.homeRaffleWinners a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.homeRaffleBracket {
+  grid-area: action;
+  min-height: 44px;
+}
+
 .homeRaffleAction {
   grid-area: action;
   display: grid;

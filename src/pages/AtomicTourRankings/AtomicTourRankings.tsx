@@ -89,10 +89,11 @@ export const AtomicTourRankingsPage = () => {
               </button>
               <span className="atomicTourHelpTooltip" role="tooltip">
                 Rankings use a rolling two-year points total. Major championship titles carry 2,000
-                base points; Hyper, Openings, and Wolfarena titles carry 1,000. Losers-bracket wins
-                can add bonuses beyond the title base. ACL wins earn 100 points in Elite or 50 in
-                Challenger, with half points for draws. Earlier exits earn scaled points, while a
-                bye alone earns none. Fair-play disqualified players receive no points.
+                base points; Hyper, Openings, Anti-Spam Open, and Wolfarena titles carry 1,000.
+                Losers-bracket wins can add bonuses beyond the title base. ACL wins earn 100 points
+                in Elite or 50 in Challenger, with half points for draws. Earlier exits earn scaled
+                points, while a bye alone earns none. Fair-play disqualified players receive no
+                points.
               </span>
             </span>
           </div>
