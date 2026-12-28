@@ -7,7 +7,26 @@ export const FORUM = "https://lichess.org/forum/team-atomic-wc/2026-awc-rounds-a
 export const CURRENT_SUPABASE = "https://arkicplonaruvmhhvwxd.supabase.co";
 export const STOP_AT = Date.parse("2026-12-09T00:00:00Z");
 const DAY = 86_400_000;
-const organizers = new Set(["howlind", "atomicworldchamp"]);
+const AWC = {
+  name: "AWC",
+  id: "awc2026",
+  forum: FORUM,
+  firstPage: 18,
+  stopAt: STOP_AT,
+  organizers: new Set(["howlind", "atomicworldchamp"]),
+  fixtures: "tournament_matches",
+};
+export const ASO = {
+  name: "ASO",
+  id: "aso2026",
+  forum:
+    "https://lichess.org/forum/team-atomic-chess-tour/2026-atomic-anti-spam-open-rounds-and-results",
+  title: /^2026 Atomic Anti-Spam Open [–-] Rounds and Results .*?page (\d+)\/(\d+) /i,
+  firstPage: 1,
+  stopAt: Date.parse("2027-02-08T00:00:00Z"),
+  organizers: new Set(["seaside_tiramisu"]),
+  fixtures: "aso_2026_schedule_fixtures",
+};
 const months =
   "january february march april may june july august september october november december".split(
     " ",
@@ -26,8 +45,8 @@ const originalLines = (post) =>
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith(">") && !/said \[\^\]\(/.test(l));
-const trusted = (post, pair) =>
-  organizers.has(post.author) || pair.includes(canonicalPlayer(post.author));
+const trusted = (post, pair, tournament) =>
+  tournament.organizers.has(post.author) || pair.includes(canonicalPlayer(post.author));
 export const isUnplayed = (row) =>
   !row.played_on && !row.match_id && !row.outcome_type && !Number(row.s1) && !Number(row.s2);
 
@@ -64,8 +83,10 @@ function referencedSchedule(post, postsById) {
 }
 
 function parseDate(text, post) {
-  if ([...text.matchAll(/\b(20\d{2})\b/g)].some((match) => match[1] !== "2026")) return null;
-  const iso = /\b(2026)-(\d{2})-(\d{2})\b/.exec(text);
+  const posted = new Date(post.time);
+  const years = new Set([...text.matchAll(/\b(20\d{2})\b/g)].map((match) => Number(match[1])));
+  if (years.size > 1) return null;
+  const iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(text);
   const md = new RegExp(`\\b(${monthPattern})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i").exec(
     text,
   );
@@ -79,7 +100,9 @@ function parseDate(text, post) {
       ? Number(iso[2]) - 1
       : months.findIndex((m) => m.startsWith((useDayFirst ? dm[2] : md[1]).toLowerCase()));
     const date = Number(iso?.[3] ?? (useDayFirst ? dm[1] : md[2]));
-    const value = Date.UTC(2026, month, date);
+    const year = posted.getUTCFullYear() + (posted.getUTCMonth() === 11 && month === 0 ? 1 : 0);
+    if (years.size && !years.has(year)) return null;
+    const value = Date.UTC(year, month, date);
     const weekday = new RegExp(`\\b(${weekdays.join("|")})\\b`, "i").exec(text);
     if (weekday && weekdays.indexOf(weekday[1].toLowerCase()) !== new Date(value).getUTCDay())
       return null;
@@ -87,7 +110,8 @@ function parseDate(text, post) {
       ? value
       : null;
   }
-  const midnight = Date.parse(new Date(post.time).toISOString().slice(0, 10));
+  if (years.size && !years.has(posted.getUTCFullYear())) return null;
+  const midnight = Date.parse(posted.toISOString().slice(0, 10));
   if (/\btomorrow\b/i.test(text)) return midnight + DAY;
   if (/\btoday\b/i.test(text)) return midnight;
   const weekday = new RegExp(`\\b(${weekdays.join("|")})\\b`, "i").exec(text);
@@ -134,7 +158,7 @@ function kickoff(text, post) {
   return date + (hour * 60 + minute - offset) * 60_000;
 }
 
-export function parseSchedulingPost(post, postsById = new Map()) {
+export function parseSchedulingPost(post, postsById = new Map(), tournament = AWC) {
   const lines = originalLines(post);
   const schedules = [],
     review = [];
@@ -158,11 +182,11 @@ export function parseSchedulingPost(post, postsById = new Map()) {
       )
     )
       continue;
-    if (!trusted(post, pair)) {
+    if (!trusted(post, pair, tournament)) {
       review.push("Scheduling announcement is not from an organizer or either player");
       continue;
     }
-    const at = kickoff(`${organizers.has(post.author) ? heading : ""} ${details}`, post);
+    const at = kickoff(`${tournament.organizers.has(post.author) ? heading : ""} ${details}`, post);
     if (at === null || at <= post.time || at - post.time > 21 * DAY) {
       review.push("Scheduling announcement has an ambiguous or invalid kickoff");
       continue;
@@ -182,7 +206,7 @@ export function parseSchedulingPost(post, postsById = new Map()) {
   ) {
     const reference = referencedSchedule(post, postsById);
     const pair = reference?.pair;
-    if (pair && trusted(post, pair)) {
+    if (pair && trusted(post, pair, tournament)) {
       let details = lines.join(" ");
       const hasDateHint = new RegExp(
         `\\b(?:${monthPattern}|${weekdays.join("|")}|today|tomorrow|20\\d{2})\\b`,
@@ -215,13 +239,13 @@ export async function fetchSchedulingPosts(
   first = 18,
   last = Infinity,
   saveDirectory,
-  { request = fetch, createBrowser = createForumBrowserReader } = {},
+  { request = fetch, createBrowser = createForumBrowserReader, tournament = AWC } = {},
 ) {
   const posts = new Map();
   let browser;
   try {
     for (let page = first, end = first; page <= Math.min(end, last); page++) {
-      const url = `${FORUM}?page=${page}`;
+      const url = `${tournament.forum}?page=${page}`;
       let html;
       if (browser) html = await browser.read(url);
       else {
@@ -240,7 +264,7 @@ export async function fetchSchedulingPosts(
       }
       // Preserve strict title, page, original author, post ID and timestamp checks
       // for both transports. A challenge page can never become an empty success.
-      const parsed = parseForumPage(html, page);
+      const parsed = parseForumPage(html, page, tournament.title);
       if (saveDirectory) await writeFile(`${saveDirectory}/page-${page}.html`, html);
       for (const post of parsed.posts) posts.set(post.id, post);
       end = Math.max(end, parsed.lastPage);
@@ -251,14 +275,14 @@ export async function fetchSchedulingPosts(
   }
 }
 
-export async function syncSchedules({ posts, rows, publish, now = Date.now() }) {
+export async function syncSchedules({ posts, rows, publish, now = Date.now(), tournament = AWC }) {
   const lines = [],
     updates = [];
   const postsById = new Map(posts.map((p) => [p.id, p]));
   const reports = posts.flatMap((post) => {
-    const parsed = parseSchedulingPost(post, postsById);
+    const parsed = parseSchedulingPost(post, postsById, tournament);
     for (const reason of parsed.review)
-      lines.push(`- Review: ${reason} · ${FORUM}?page=${post.page}#${post.id}`);
+      lines.push(`- Review: ${reason} · ${tournament.forum}?page=${post.page}#${post.id}`);
     return parsed.schedules;
   });
   const newest = new Map();
@@ -268,14 +292,14 @@ export async function syncSchedules({ posts, rows, publish, now = Date.now() }) 
     const row = chooseScheduleFixture(rows, report);
     if (!row) {
       lines.push(
-        `- Review: no unique unplayed bracket match · ${FORUM}?page=${report.page}#${report.id}`,
+        `- Review: no unique unplayed bracket match · ${tournament.forum}?page=${report.page}#${report.id}`,
       );
       continue;
     }
     if (row.scheduled_at && Date.parse(row.scheduled_at) === report.at) continue;
     if (row.scheduled_at && !report.reschedule) {
       lines.push(
-        `- Review: changed kickoff without an explicit reschedule · ${FORUM}?page=${report.page}#${report.id}`,
+        `- Review: changed kickoff without an explicit reschedule · ${tournament.forum}?page=${report.page}#${report.id}`,
       );
       continue;
     }
@@ -287,12 +311,15 @@ export async function syncSchedules({ posts, rows, publish, now = Date.now() }) 
       scheduledAt: new Date(report.at).toISOString(),
       sourcePostId: report.id,
       sourcePostedAt: new Date(report.time).toISOString(),
-      sourceUrl: `${FORUM}?page=${report.page}#${report.id}`,
+      sourceUrl: `${tournament.forum}?page=${report.page}#${report.id}`,
       reschedule: report.reschedule,
     };
     const result = publish ? await publish(update) : "dry-run";
     updates.push({ ...update, result });
-    const expiry = result === "applied" ? " · prediction_admin orders expire at kickoff" : "";
+    const expiry =
+      result === "applied" && tournament === AWC
+        ? " · prediction_admin orders expire at kickoff"
+        : "";
     lines.push(
       `- ${result}: ${row.p1} vs ${row.p2} · ${update.scheduledAt}${expiry} · ${update.sourceUrl}`,
     );
@@ -336,8 +363,9 @@ async function run() {
     console.log(JSON.stringify(audit, null, 2));
     return;
   }
-  if (Date.now() >= STOP_AT) {
-    console.log("AWC scheduling window ended; no database changes.");
+  const tournament = process.argv.includes("--aso2026") ? ASO : AWC;
+  if (Date.now() >= tournament.stopAt) {
+    console.log(`${tournament.name} scheduling window ended.`);
     return;
   }
   const base = process.env.AWC_SUPABASE_URL;
@@ -361,8 +389,9 @@ async function run() {
     if (!response.ok) throw new Error(`Scheduling API: ${response.status} ${JSON.stringify(data)}`);
     return data;
   };
+  const rpc = `rpc/apply_${tournament.name.toLowerCase()}_2026_schedule`;
   if (live) {
-    const check = await api("rpc/apply_awc_2026_schedule", {
+    const check = await api(rpc, {
       p_fixture_id: null,
       p_p1: null,
       p_p2: null,
@@ -376,21 +405,24 @@ async function run() {
     if (check !== "credential verified") throw new Error("Scheduling credential check failed");
   }
   const rows = await api(
-    "tournament_matches?" +
+    tournament.fixtures +
+      "?" +
       new URLSearchParams({
-        tournament: "eq.awc2026",
+        tournament: `eq.${tournament.id}`,
         select: "id,p1,p2,s1,s2,played_on,match_id,outcome_type,scheduled_at",
       }),
   );
   if (new Set(rows.map((r) => r.id)).size !== rows.length) throw new Error("Duplicate bracket IDs");
-  const posts = await fetchSchedulingPosts();
+  const posts = await fetchSchedulingPosts(tournament.firstPage, Infinity, undefined, {
+    tournament,
+  });
   const result = await syncSchedules({
+    tournament,
     posts,
     rows,
     publish: live
       ? async (update) => {
-          // The schedule RPC also synchronizes the related admin order expirations atomically.
-          const outcome = await api("rpc/apply_awc_2026_schedule", {
+          const outcome = await api(rpc, {
             p_fixture_id: update.fixtureId,
             p_p1: update.p1,
             p_p2: update.p2,
@@ -405,7 +437,7 @@ async function run() {
             const [fresh] = await api(
               "tournament_matches?" +
                 new URLSearchParams({
-                  tournament: "eq.awc2026",
+                  tournament: `eq.${tournament.id}`,
                   id: `eq.${update.fixtureId}`,
                   select: "p1,p2,scheduled_at",
                 }),
@@ -422,7 +454,7 @@ async function run() {
         }
       : undefined,
   });
-  const summary = `## AWC schedule sync (${live ? "live" : "dry run"})\n\n${result.lines.join("\n") || "No new future schedules."}\n`;
+  const summary = `## ${tournament.name} schedule sync (${live ? "live" : "dry run"})\n\n${result.lines.join("\n") || "No new future schedules."}\n`;
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
 }
@@ -433,7 +465,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFile(
         process.env.GITHUB_STEP_SUMMARY,
-        `## AWC schedule sync failed\n\n${error.message}\n`,
+        `## Schedule sync failed\n\n${error.message}\n`,
       ).catch(() => {});
     process.exitCode = 1;
   });

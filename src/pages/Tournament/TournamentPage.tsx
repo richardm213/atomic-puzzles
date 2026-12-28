@@ -23,6 +23,7 @@ import { useUnderscoreUsernameCutoff } from "../../hooks/useUnderscoreUsernameCu
 import { matchRecordings } from "../../lib/matches/matchRecordings";
 import {
   formatMatchKickoff,
+  formatTimeUntilKickoff,
   getMatchKickoff,
   hasTournamentMatchResult,
 } from "../../lib/matches/matchSchedule";
@@ -87,7 +88,6 @@ import { WolfarenaTournamentPage } from "./WolfarenaTournamentPage";
 
 const TOURNAMENT_TAB_KEYS = new Set(["main", "losers", "qualifying", SEEDS_STAGE_KEY]);
 const SCHEDULE_DISPLAY_GRACE_MS = 60 * 60 * 1000;
-const MAX_TIMEOUT_MS = 2_147_483_647;
 
 const useMatchSchedule = (match: TournamentMatch) => {
   const [now, setNow] = useState(Date.now);
@@ -96,15 +96,25 @@ const useMatchSchedule = (match: TournamentMatch) => {
   const showStartTime = expiresAt !== null && now < expiresAt;
 
   useEffect(() => {
-    if (expiresAt === null || now >= expiresAt) return;
-    const delay = Math.max(0, Math.min(expiresAt - Date.now(), MAX_TIMEOUT_MS));
+    if (kickoff !== null) setNow(Date.now());
+  }, [kickoff]);
+
+  useEffect(() => {
+    if (kickoff === null || expiresAt === null || now >= expiresAt) return;
+    const remaining = kickoff - now;
+    const unit = remaining > 3_600_000 ? 3_600_000 : 60_000;
+    const nextUpdate = remaining > 0 ? now + (remaining % unit || unit) : expiresAt;
+    const delay = Math.max(0, nextUpdate - Date.now());
     const timer = window.setTimeout(() => setNow(Date.now()), delay);
     return () => window.clearTimeout(timer);
-  }, [expiresAt, now]);
+  }, [kickoff, expiresAt, now]);
 
+  const kickoffLabel = kickoff !== null && showStartTime ? formatMatchKickoff(kickoff) : "";
   return {
     hasSchedule: kickoff !== null,
-    startTime: kickoff !== null && showStartTime ? formatMatchKickoff(kickoff) : "",
+    kickoffLabel,
+    startTime:
+      kickoff !== null && kickoff > now ? formatTimeUntilKickoff(kickoff - now) : kickoffLabel,
   };
 };
 
@@ -491,7 +501,7 @@ const TournamentMatchCard = ({
   const shouldShowTrophy = showTrophy && Boolean(trophyAssetPath);
   const isDoubleBye = isTournamentDoubleByeMatch(match);
   const byeAdvancePlayer = byeAdvancePlayerName(match);
-  const { hasSchedule, startTime } = useMatchSchedule(match);
+  const { hasSchedule, startTime, kickoffLabel } = useMatchSchedule(match);
   const matchDate = startTime || (showMatchDates ? formatCalendarDate(match.played_on) : "");
   const recordings = showRecordings
     ? matchRecordings(match.match_id, match.tournament, match.id)
@@ -513,7 +523,7 @@ const TournamentMatchCard = ({
   };
   const p1LoserSource = loserSourceForPlayer(match.p1);
   const p2LoserSource = loserSourceForPlayer(match.p2);
-  const openMatchLabel = `Open ${match.p1} against ${match.p2}`;
+  const openMatchLabel = `Open ${match.p1} against ${match.p2}${kickoffLabel ? `, ${kickoffLabel}` : ""}`;
   const handleOpenMatchClick = (event: ReactMouseEvent<HTMLAnchorElement>): void => {
     if (!shouldSuppressClick()) return;
     event.preventDefault();
@@ -693,6 +703,7 @@ const TournamentMatchCard = ({
             {matchDate ? (
               <time
                 className="tournamentMatchDate"
+                title={kickoffLabel || undefined}
                 dateTime={startTime ? match.scheduled_at : match.played_on || undefined}
               >
                 {matchDate}

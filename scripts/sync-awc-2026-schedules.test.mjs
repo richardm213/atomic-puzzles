@@ -2,6 +2,7 @@ import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
+  ASO,
   chooseScheduleFixture,
   fetchSchedulingPosts,
   parseSchedulingPost,
@@ -12,6 +13,44 @@ const history = JSON.parse(
   await readFile(new URL("./fixtures/awc-2026-scheduling-history.json", import.meta.url)),
 );
 const postsById = new Map(history.map(({ post }) => [post.id, post]));
+
+test("ASO reads the two player announcements across New Year and ignores quoted and unauthorized times", async () => {
+  const time = Date.parse("2026-12-28T19:00Z");
+  const posts = [
+    {
+      id: "iny2pwqo",
+      author: "nrizwan",
+      text: "@chessnoob83445 vs @nrizwan on 29 Dec 16:30 UTC, i'm done for",
+    },
+    {
+      id: "y6raX9Cc",
+      author: "balintakiraly",
+      text: "@Quasabianth vs @Balintakiraly (R32) on 2 January, 10:00 PM UTC.",
+    },
+    {
+      id: "3loY45TR",
+      author: "masterikd",
+      text: "> @chessnoob83445 vs @nrizwan on 29 Dec 16:30 UTC",
+    },
+    {
+      id: "other123",
+      author: "howlind",
+      text: "@Quasabianth vs @Balintakiraly rescheduled for 3 January 10:00 PM UTC",
+    },
+  ].map((post) => ({ ...post, time, page: 1 }));
+  const rows = [
+    { id: "aso2026-r64-m31", p1: "chessnoob83445", p2: "nrizwan" },
+    { id: "aso2026-round-of-32-m4", p1: "balintakiraly", p2: "quasabianth" },
+  ];
+  const { updates } = await syncSchedules({ posts, rows, now: time, tournament: ASO });
+  deepEqual(
+    updates.map(({ fixtureId, scheduledAt, sourceUrl }) => [fixtureId, scheduledAt, sourceUrl]),
+    [
+      [rows[0].id, "2026-12-29T16:30:00.000Z", `${ASO.forum}?page=1#iny2pwqo`],
+      [rows[1].id, "2027-01-02T22:00:00.000Z", `${ASO.forum}?page=1#y6raX9Cc`],
+    ],
+  );
+});
 
 test("replays every scheduling announcement audited on forum pages 1–17", async () => {
   for (const { post, expectedAt, review } of history) {

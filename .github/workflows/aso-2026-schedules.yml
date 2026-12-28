@@ -1,0 +1,63 @@
+name: ASO 2026 schedule sync
+
+on:
+  schedule:
+    - cron: "37 */2 * * *"
+      timezone: UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview scheduling changes without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aso-2026-schedule-sync
+  cancel-in-progress: false
+
+jobs:
+  window:
+    if: github.repository == 'richardm213/atomic-puzzles' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    outputs:
+      active: ${{ steps.window.outputs.active }}
+    steps:
+      - name: Check the tournament scheduling window
+        id: window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $(date -u +%F) < "2027-02-08" ]]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "The ASO scheduling worker ended on February 7, 2027 UTC." >> "$GITHUB_STEP_SUMMARY"
+            gh workflow disable aso-2026-schedules.yml --repo "$GITHUB_REPOSITORY"
+          fi
+  sync:
+    needs: window
+    if: needs.window.outputs.active == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Install Firefox for challenged forum pages
+        run: npx playwright install --with-deps firefox
+      - name: Publish verified ASO kickoff announcements
+        env:
+          AWC_SUPABASE_URL: ${{ vars.AWC_SUPABASE_URL }}
+          AWC_SUPABASE_ANON_KEY: ${{ vars.AWC_SUPABASE_ANON_KEY }}
+          AWC_SCHEDULE_TOKEN: ${{ secrets.AWC_SCHEDULE_TOKEN }}
+          AWC_SCHEDULE_PUBLISH: ${{ github.event_name == 'schedule' || inputs.dry_run == false }}
+        run: node scripts/sync-awc-2026-schedules.mjs --aso2026

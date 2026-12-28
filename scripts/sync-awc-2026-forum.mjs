@@ -26,11 +26,11 @@ const played = (row) => Boolean(row.match_id || row.played_on || row.outcome_typ
 const timestamp = (value) => typeof value === "number" ? value : Date.parse(value);
 const sameInstant = (a, b) => timestamp(a) === timestamp(b);
 
-export function parseForumPage(html, page) {
+export function parseForumPage(html, page, titlePattern = /^2026 AWC Rounds and Results .*?page (\d+)\/(\d+) /i) {
   const { window } = new JSDOM(html);
   try {
     const doc = window.document;
-    const title = doc.title.match(/^2026 AWC Rounds and Results .*?page (\d+)\/(\d+) /i);
+    const title = doc.title.match(titlePattern);
     if (!title || Number(title[1]) !== page || Number(title[2]) < page || Number(title[2]) > 100) {
       throw new Error(`Unexpected Lichess pagination on page ${page}`);
     }
