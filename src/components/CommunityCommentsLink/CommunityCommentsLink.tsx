@@ -81,7 +81,7 @@ const CommunityCommentsControl = ({
   const content = (
     <>
       <FontAwesomeIcon icon={faComment} aria-hidden="true" />
-      <span>{label}</span>
+      <span className="communityCommentsLabel">{label}</span>
       <span className="communityCommentCount" aria-label={accessibleLabel}>
         {displayValue}
       </span>

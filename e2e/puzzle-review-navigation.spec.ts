@@ -853,7 +853,11 @@ test("explanations and comment reactions share emotes without extra discussion r
     );
   });
   await page.goto("/solve/101");
-  await page.getByRole("tab", { name: "Explanation", exact: true }).click();
+  await solve();
+  await expect(page.getByRole("tab", { name: "Explanation", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(page.getByRole("img", { name: "kappa", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Atomic Dark", exact: true })).toHaveCSS(
     "content",
@@ -865,7 +869,11 @@ test("explanations and comment reactions share emotes without extra discussion r
     "content",
     /atomic-logo-light\.png/,
   );
-  await page.getByRole("button", { name: "Choose an emote", exact: true }).click();
+  await page
+    .locator("form")
+    .filter({ has: editor })
+    .getByRole("button", { name: "Choose an emote", exact: true })
+    .click();
   const editorPicker = page.getByRole("dialog", { name: "Choose an emote" });
   await editorPicker.getByRole("searchbox", { name: "Search emotes" }).fill("cmonbrug");
   await editorPicker.getByRole("button", { name: ":cmonbrug:", exact: true }).click();
@@ -877,9 +885,10 @@ test("explanations and comment reactions share emotes without extra discussion r
   await editor.pressSequentially("!");
   await expect(editor.getByRole("img", { name: "kekwbrug" })).toBeVisible();
   await page.getByRole("button", { name: "Save explanation" }).click();
-  await expect(page.getByRole("img", { name: "kekwbrug", exact: true })).toBeVisible();
+  await expect(
+    page.locator(".puzzleExplanationContent").getByRole("img", { name: "kekwbrug", exact: true }),
+  ).toBeVisible();
   expect(explanation).toBe("An attack :kekwbrug:!");
-  await solve();
   await page.getByRole("tab", { name: /Chat|Comments/ }).click();
   const controls = page.getByRole("group", { name: "Comment reactions" });
   await controls.getByRole("button", { name: "Comment actions" }).click();

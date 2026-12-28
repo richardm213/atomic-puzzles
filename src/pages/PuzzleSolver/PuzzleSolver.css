@@ -1274,15 +1274,11 @@ button.puzzleRatingBadge.editable:focus-visible {
 }
 
 .puzzleInfoTabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
-}
-
-.puzzleInfoTabs:has(> :nth-child(3):last-child) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .puzzleInfoStack.hasContent .puzzleInfoTabs {
@@ -1291,6 +1287,7 @@ button.puzzleRatingBadge.editable:focus-visible {
 
 .puzzleInfoTab {
   display: inline-flex;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -1838,6 +1835,18 @@ button.puzzleRatingBadge.editable:focus-visible {
   }
 }
 
+@container puzzle-details (240px < width <= 420px) {
+  .puzzleInfoTabs:has(> :nth-child(4)) .puzzleInfoTab {
+    flex-basis: calc(50% - 4px);
+  }
+}
+
+@container puzzle-details (240px < width <= 320px) {
+  .puzzleInfoTabs:has(> :nth-child(3)) .puzzleInfoTab svg {
+    display: none;
+  }
+}
+
 @container puzzle-details (max-width: 240px) {
   .puzzleHeaderTopline {
     grid-template-areas:
@@ -1861,7 +1870,8 @@ button.puzzleRatingBadge.editable:focus-visible {
     min-height: var(--control-height-touch);
   }
 
-  .puzzleInfoTabLabel {
+  .puzzleInfoTabLabel,
+  .puzzleInfoTab .communityCommentsLabel {
     display: none;
   }
 }
@@ -1994,21 +2004,21 @@ button.puzzleRatingBadge.editable:focus-visible {
   }
 
   .mobileActionCard .puzzleInfoTabs {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    flex-wrap: nowrap;
     gap: 0;
     position: relative;
     z-index: 1;
     padding: 0 6px;
   }
 
-  .mobileActionCard .puzzleInfoTabLabel {
+  .mobileActionCard .puzzleInfoTabLabel,
+  .mobileActionCard .communityCommentsLabel {
     display: none;
   }
 
   .puzzleInfoTab {
     position: relative;
+    flex-shrink: 1;
     gap: 4px;
     min-height: 50px;
     padding-inline: 4px;

@@ -1,6 +1,6 @@
 import {
-  faCircleInfo,
   faChartColumn,
+  faCircleInfo,
   faClockRotateLeft,
   faFlag,
   faHourglassHalf,
@@ -401,6 +401,7 @@ export const PuzzleInfoSection = ({
             target={{ type: "puzzle", id: String(comments.puzzleId ?? "") }}
             hideWhenEmpty
             role="tab"
+            aria-label="Comments"
             className={`puzzleInfoTab ${showComments ? "active" : ""}`}
             onClick={comments.onSelect}
             disabled={!comments.canView}
