@@ -1,4 +1,13 @@
+User-agent: ExaSearchBot
+User-agent: Baiduspider
+User-agent: Baiduspider-render
+User-agent: ShapBot
+Disallow: /
+
 User-agent: *
-Allow: /
+Disallow: /engines/
+Disallow: /api/atomicdb-analysis
+Disallow: /api/auth/session
+Disallow: /api/opening-explorer
 
 Sitemap: https://atomicpuzzles.org/sitemap.xml

@@ -9,7 +9,6 @@ import { useAtomicDbBoardAnalysis } from "./useAtomicDbBoardAnalysis";
 
 vi.mock("../lib/practice/fairyStockfish", () => ({
   analyzeFairyStockfishPosition: vi.fn(),
-  warmLocalAnalysisEngine: vi.fn(),
 }));
 const analyzeWithEngineMock = vi.mocked(analyzeFairyStockfishPosition);
 

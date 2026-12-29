@@ -544,12 +544,6 @@ const getEngine = (kind: LocalAnalysisEngine): Promise<StockfishEngine> => {
   return enginePromises[kind];
 };
 
-export const warmLocalAnalysisEngine = (kind: LocalAnalysisEngine): void => {
-  if (document.visibilityState === "visible" && document.hasFocus()) {
-    void getEngine(kind).catch(() => undefined);
-  }
-};
-
 export const disposeInactiveLocalAnalysisEngine = (active: LocalAnalysisEngine): void => {
   const inactive: LocalAnalysisEngine =
     active === "atomic-stockfish" ? "fairy-stockfish-14" : "atomic-stockfish";

@@ -20,7 +20,6 @@ import { canonicalAtomicMoveUci, createAtomicPosition } from "../lib/chess/pgn";
 import {
   analyzeFairyStockfishPosition,
   type EngineCandidate,
-  warmLocalAnalysisEngine,
 } from "../lib/practice/fairyStockfish";
 import {
   DEFAULT_LOCAL_ANALYSIS_ENGINE,
@@ -386,10 +385,6 @@ export const useAtomicDbAnalysis = (
     if (useAtomicStockfishOnly) {
       startEngine();
       return abort;
-    }
-
-    if (!atomicDbFollowUps && fallbackToEngine) {
-      warmLocalAnalysisEngine(DEFAULT_LOCAL_ANALYSIS_ENGINE);
     }
 
     if (storedPosition?.complete) {
