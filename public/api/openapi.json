@@ -42,6 +42,7 @@
       "get": {
         "tags": ["Archive"],
         "summary": "Query the match and rating archive",
+        "description": "Match lists require a signed site session. Individual match lookups with matchId and other archive resources are public.",
         "operationId": "queryArchive",
         "parameters": [
           {
@@ -209,6 +210,9 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "A signed site session is required for match lists."
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

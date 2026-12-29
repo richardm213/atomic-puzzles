@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
+import { useAuth } from "../../context/AuthContext";
 import type { ArchiveGame } from "../../lib/archive/games";
 import {
   loadRawMatchById,
@@ -178,6 +179,7 @@ export const GameMatchCrosstable = ({
   game: ArchiveGame;
   embedded?: boolean;
 }) => {
+  const { isAuthenticated } = useAuth();
   const [unitSelection, setUnitSelection] = useState<{
     gameId: string;
     unit: "games" | "matches";
@@ -189,14 +191,12 @@ export const GameMatchCrosstable = ({
     staleTime: 10 * 60 * 1_000,
   });
   const match = matchQuery.data;
-  const unit =
-    match?.games.length === 1
-      ? "matches"
-      : unitSelection.gameId === game.game_id
-        ? unitSelection.unit
-        : "games";
-  const canToggleUnit = match?.games.length !== 1;
-  const showMatchHistory = unit === "matches";
+  const canToggleUnit = isAuthenticated && match?.games.length !== 1;
+  const showMatchHistory =
+    isAuthenticated &&
+    (match?.games.length === 1 ||
+      (unitSelection.gameId === game.game_id && unitSelection.unit === "matches"));
+  const unit = showMatchHistory ? "matches" : "games";
   const players: [string, string] = match?.players ?? [game.player_1, game.player_2];
   const historyQuery = useQuery({
     queryKey: ["games", "player-match-crosstable", game.mode, players[0], players[1]],
@@ -205,7 +205,7 @@ export const GameMatchCrosstable = ({
         filters: { usernamePair: [players[0], players[1]] },
         includeTotal: false,
       }),
-    enabled: Boolean(players[0] && players[1]),
+    enabled: isAuthenticated && Boolean(players[0] && players[1]),
     staleTime: 10 * 60 * 1_000,
   });
   const toggleUnit = () => {
@@ -306,7 +306,7 @@ export const GameMatchCrosstable = ({
       playerOne={players[0]}
       playerTwo={players[1]}
       results={results}
-      label={`${results.length} games`}
+      label={results.length === 1 ? "1 game" : `${results.length} games`}
       embedded={embedded}
       unit={unit}
       canToggleUnit={canToggleUnit}

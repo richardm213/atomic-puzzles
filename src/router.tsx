@@ -234,25 +234,27 @@ const BannedUsersPage = lazyRouteComponent(
 );
 const UsersPage = lazyRouteComponent(() => import("./pages/Users/Users"), "UsersPage");
 
-const requirePuzzleLogin = (Page: ComponentType) => {
-  const AuthenticatedPuzzlePage = () => (
-    <RequireAuthentication>
+const requireLogin = (Page: ComponentType, feature = "puzzles") => {
+  const AuthenticatedPage = () => (
+    <RequireAuthentication feature={feature}>
       <Page />
     </RequireAuthentication>
   );
-  AuthenticatedPuzzlePage.displayName = `AuthenticatedPuzzlePage(${Page.displayName || Page.name || "Page"})`;
-  return AuthenticatedPuzzlePage;
+  AuthenticatedPage.displayName = `AuthenticatedPage(${Page.displayName || Page.name || "Page"})`;
+  return AuthenticatedPage;
 };
 
-const AuthenticatedPuzzleDashboardPage = requirePuzzleLogin(PuzzleDashboardPage);
-const AuthenticatedCustomPuzzleSetsPage = requirePuzzleLogin(CustomPuzzleSetsPage);
-const AuthenticatedCustomPuzzleSetEditPage = requirePuzzleLogin(CustomPuzzleSetEditPage);
-const AuthenticatedPuzzleSetsPage = requirePuzzleLogin(PuzzleSetsPage);
-const AuthenticatedPuzzleSolverPage = requirePuzzleLogin(PuzzleSolverPage);
-const AuthenticatedPuzzleSubmissionPage = requirePuzzleLogin(PuzzleSubmissionPage);
-const AuthenticatedPuzzleReviewPage = requirePuzzleLogin(PuzzleReviewPage);
-const AuthenticatedPuzzleRecentPage = requirePuzzleLogin(PuzzleRecentPage);
-const AuthenticatedPuzzleIssuesPage = requirePuzzleLogin(PuzzleIssuesPage);
+const AuthenticatedH2HPage = requireLogin(H2HPage, "head-to-head results");
+
+const AuthenticatedPuzzleDashboardPage = requireLogin(PuzzleDashboardPage);
+const AuthenticatedCustomPuzzleSetsPage = requireLogin(CustomPuzzleSetsPage);
+const AuthenticatedCustomPuzzleSetEditPage = requireLogin(CustomPuzzleSetEditPage);
+const AuthenticatedPuzzleSetsPage = requireLogin(PuzzleSetsPage);
+const AuthenticatedPuzzleSolverPage = requireLogin(PuzzleSolverPage);
+const AuthenticatedPuzzleSubmissionPage = requireLogin(PuzzleSubmissionPage);
+const AuthenticatedPuzzleReviewPage = requireLogin(PuzzleReviewPage);
+const AuthenticatedPuzzleRecentPage = requireLogin(PuzzleRecentPage);
+const AuthenticatedPuzzleIssuesPage = requireLogin(PuzzleIssuesPage);
 
 const appBasePath = (() => {
   const baseUrl = import.meta.env.BASE_URL || "/";
@@ -379,7 +381,7 @@ const atomicTourPointsRoute = createRoute({
 const recentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/recent",
-  component: RecentMatchesPage,
+  component: requireLogin(RecentMatchesPage, "recent matches"),
 });
 
 const analysisRoute = createRoute({
@@ -697,24 +699,13 @@ const tournamentTabRoute = createRoute({
 const h2hRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/h2h",
-  component: H2HPage,
+  component: AuthenticatedH2HPage,
 });
 
 const h2hMatchupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/h2h/$matchup",
-  loader: ({ context, params }) => {
-    void Promise.all([import("./lib/matches/h2hRoutes"), import("./lib/matches/queries")]).then(
-      ([{ parseMatchupSlug }, { h2hMatchupQueryOptions }]) => {
-        const matchup = parseMatchupSlug(params.matchup);
-        if (!matchup) return;
-        return context.queryClient.prefetchQuery(
-          h2hMatchupQueryOptions(matchup.player1, matchup.player2),
-        );
-      },
-    );
-  },
-  component: H2HPage,
+  component: AuthenticatedH2HPage,
 });
 
 const matchesAliasRoute = createRoute({

@@ -2,11 +2,14 @@ import { makeFen } from "chessops/fen";
 import { parsePgn, startingPosition } from "chessops/pgn";
 import { parseSan } from "chessops/san";
 
+// Run with tsx to use the server archive reader for signed-in-only match lists.
+import { queryArchiveResource } from "../netlify/archive/queries.ts";
+
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const APPLY = process.argv.includes("--apply");
-const ARCHIVE_URL = "https://atomicpuzzles.org/api/archive-data";
+
 const LICHESS_EXPORT_URL = "https://lichess.org/api/games/export/_ids";
 const PAGE_SIZE = 200;
 const LICHESS_BATCH_SIZE = 250;
@@ -117,7 +120,7 @@ const fetchCandidateMatches = async (puzzle) => {
     if (matchId) query.set("matchId", matchId);
     if (!matchId && window.startTs) query.set("startTs", String(window.startTs));
     if (!matchId && window.endTs) query.set("endTs", String(window.endTs));
-    const result = await requestJson(`${ARCHIVE_URL}?${query}`);
+    const result = await queryArchiveResource(query);
     rows.push(...result.rows);
     if (rows.length >= result.total || result.rows.length < PAGE_SIZE) return rows;
   }

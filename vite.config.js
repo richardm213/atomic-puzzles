@@ -6,6 +6,7 @@ import { defineConfig, loadEnv } from "vite";
 
 import { homeSeoPlugin } from "./scripts/home-seo-plugin.js";
 import { localNnuePlugin } from "./scripts/local-nnue-plugin.js";
+import { isMatchListRequest } from "./shared/domain/archiveAccess.ts";
 import { fetchXiangqiCloud, XIANGQI_CLOUD_PATH } from "./shared/xiangqiCloud.ts";
 
 const MAX_LOCAL_FUNCTION_BODY_BYTES = 1_000_000;
@@ -161,7 +162,13 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
       for (const [route, modulePath] of functions) {
         server.middlewares.use(route, async (req, res) => {
           try {
-            if (route === "/api/archive-data" && !useLocalArchive) {
+            const requestUrl = new URL(req.url ?? "/", "http://localhost");
+            // Local session cookies must stay on localhost. Check them in the local handler.
+            if (
+              route === "/api/archive-data" &&
+              !useLocalArchive &&
+              !isMatchListRequest(requestUrl.searchParams)
+            ) {
               await proxyArchiveRequest(req, res, archiveOrigin);
               return;
             }
@@ -176,7 +183,6 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
                 puzzleHandlers.set(factory, handler);
               }
             }
-            const requestUrl = new URL(req.url ?? "/", "http://localhost");
             const response = await handler({
               httpMethod: req.method,
               headers: requestHeaders(req.headers),

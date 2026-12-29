@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { queryArchiveResource } from "../netlify/archive/queries";
 import {
   loadGameAnalysisOpenings,
   openingEvaluationData,
@@ -50,17 +51,15 @@ const readyPages = async function* (): AsyncGenerator<AnalysisRow[]> {
 const wolfrandomGameIds = async (): Promise<Set<string>> => {
   const result = new Set<string>();
   for (let page = 1; ; page += 1) {
-    const response = await fetch(
-      `https://atomicpuzzles.org/api/archive-data?${new URLSearchParams({
+    const body = (await queryArchiveResource(
+      new URLSearchParams({
         resource: "matches",
         mode: "wolfrandom",
         page: String(page),
         pageSize: "200",
-      })}`,
-      { signal: AbortSignal.timeout(30_000) },
-    );
-    if (!response.ok) throw new Error(`Archive API returned ${response.status}.`);
-    const body = (await response.json()) as {
+        includeTotal: "false",
+      }),
+    )) as {
       rows?: Array<{ games?: unknown }>;
       hasNextPage?: boolean;
     };

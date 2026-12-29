@@ -70,16 +70,7 @@ export const findArchivedMatches = async (
     pageSize: "200",
     includeTotal: "false",
   });
-  const data = (
-    process.env.TURSO_MATCHES_DATABASE_URL && process.env.TURSO_MATCHES_AUTH_TOKEN
-      ? await queryArchiveResource(params)
-      : await fetch(`https://atomicpuzzles.org/.netlify/functions/archive-data?${params}`, {
-          signal: AbortSignal.timeout(15000),
-        }).then(async (response) => {
-          if (!response.ok) throw new Error("Unable to read the match archive");
-          return response.json();
-        })
-  ) as { rows: ArchiveRow[] };
+  const data = (await queryArchiveResource(params)) as { rows: ArchiveRow[] };
   const player = (name: string | null) => (name ?? "").trim().toLowerCase();
   const candidates = data.rows.filter(
     (row) =>

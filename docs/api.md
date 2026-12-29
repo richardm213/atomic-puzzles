@@ -75,7 +75,7 @@ Common codes are:
 | `/api/coins`               | POST              | mixed      | Read or mutate Atomic Coin data according to the requested action.   |
 | `/api/betting`             | POST              | mixed      | Read AWC markets or place and review Atomic Coin bets.               |
 | `/api/badges`              | POST              | public     | Load earned achievements for a username.                             |
-| `/api/archive-data`        | GET               | public     | Query the read-only match and rating archive.                        |
+| `/api/archive-data`        | GET               | mixed      | Match lists require a signed site session. Individual matches and ratings are public. |
 | `/api/opening-explorer`    | GET               | public     | Query opening statistics.                                            |
 | `/api/atomicdb-analysis`   | GET, POST         | public     | Query one AtomicDB position or a bounded batch.                      |
 | `/api/atomicdb-request`    | POST              | public     | Queue one missing position for anonymous AtomicDB analysis.          |
@@ -84,6 +84,10 @@ Common codes are:
 of truth for request fields and limits; they live in `netlify/features`.
 
 ### Match archive pagination
+
+Match searches, including player histories and head-to-head queries, require a signed site
+session. A lookup with a nonempty `matchId` remains public. Match lists use private browser
+caching and bypass the shared CDN cache.
 
 `GET /api/archive-data?resource=matches` accepts `page` and `pageSize` (maximum 200). Its response
 keeps the existing `rows` and `total` fields and also includes navigation metadata:

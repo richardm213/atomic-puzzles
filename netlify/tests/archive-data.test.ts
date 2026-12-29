@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createSiteSessionCookie } from "../lib/siteSession";
+
+const signedHeaders = () => ({ cookie: createSiteSessionCookie("viewer", {}).split(";")[0] });
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), createClient: vi.fn() }));
 const mockSchema2 = () => mocks.execute.mockResolvedValueOnce({ rows: [{ value: "2" }] });
 
@@ -11,6 +14,7 @@ describe("archive-data function", () => {
     mocks.execute.mockReset().mockResolvedValue({ rows: [] });
     mocks.createClient.mockReset();
     mocks.createClient.mockReturnValue({ execute: mocks.execute });
+    process.env.SITE_SESSION_SECRET = "archive-session-test-secret".repeat(2);
     process.env.TURSO_MATCHES_DATABASE_URL = "libsql://matches.test";
     process.env.TURSO_MATCHES_AUTH_TOKEN = "read-only-test-token";
   });
@@ -58,6 +62,22 @@ describe("archive-data function", () => {
     ]);
   });
 
+  it("rejects guest match lists before opening the archive, including blank match IDs", async () => {
+    const { handler } = await import("../functions/archive-data");
+    for (const filters of [
+      { username: "alice" },
+      { pairA: "alice", pairB: "bob" },
+      { matchId: " " },
+    ]) {
+      const response = await handler({
+        queryStringParameters: { resource: "matches", ...filters },
+      });
+      expect(response.statusCode).toBe(401);
+      expect(response.headers["Cache-Control"]).toBe("no-store");
+    }
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
   it("queries a match page without inventing missing numeric filters", async () => {
     mockSchema2();
     mocks.execute.mockResolvedValueOnce({ rows: [{ total: 1 }] }).mockResolvedValueOnce({
@@ -77,6 +97,7 @@ describe("archive-data function", () => {
     const { handler } = await import("../functions/archive-data");
     const response = await handler({
       httpMethod: "GET",
+      headers: signedHeaders(),
       queryStringParameters: { resource: "matches", mode: "blitz", page: "1", pageSize: "25" },
     });
 
@@ -139,10 +160,7 @@ describe("archive-data function", () => {
     expect(mocks.execute.mock.calls[2]?.[0].sql).toContain(
       "join time_controls gtc on gtc.id=g.time_control_id",
     );
-    expect(JSON.parse(response.body).rows[0].games).toEqual([
-      "g1,,1,1,3+2",
-      "g2,,2,2,3+0",
-    ]);
+    expect(JSON.parse(response.body).rows[0].games).toEqual(["g1,,1,1,3+2", "g2,,2,2,3+0"]);
   });
 
   it("serves a schema-v4 timeline when clocks omit the final move", async () => {
@@ -337,6 +355,7 @@ describe("archive-data function", () => {
     const { handler } = await import("../functions/archive-data");
     const response = await handler({
       httpMethod: "GET",
+      headers: signedHeaders(),
       queryStringParameters: {
         resource: "matches",
         mode: "blitz",
@@ -348,6 +367,8 @@ describe("archive-data function", () => {
 
     expect(response.statusCode).toBe(200);
     expect(mocks.execute).toHaveBeenCalledTimes(2);
+    expect(response.headers["Cache-Control"]).toContain("private");
+    expect(response.headers["Netlify-CDN-Cache-Control"]).toEqual("no-store");
     expect(mocks.execute.mock.calls[1]?.[0].args).toEqual([2, 26, 0]);
     expect(JSON.parse(response.body)).toMatchObject({
       total: 26,
@@ -366,6 +387,7 @@ describe("archive-data function", () => {
     const { handler } = await import("../functions/archive-data");
     const response = await handler({
       httpMethod: "GET",
+      headers: signedHeaders(),
       queryStringParameters: {
         resource: "matches",
         mode: "blitz",
@@ -415,7 +437,11 @@ describe("archive-data function", () => {
     [{ resource: "matches", unexpected: "ignored-before" }, "Unexpected query parameter"],
   ])("rejects ambiguous match filters before querying (%#)", async (query, message) => {
     const { handler } = await import("../functions/archive-data");
-    const response = await handler({ httpMethod: "GET", queryStringParameters: query });
+    const response = await handler({
+      httpMethod: "GET",
+      headers: signedHeaders(),
+      queryStringParameters: query,
+    });
 
     expect(response.statusCode).toBe(400);
     expect(JSON.parse(response.body)).toMatchObject({
@@ -476,6 +502,7 @@ describe("archive-data function", () => {
       .mockResolvedValueOnce({ rows: [] });
     const { handler } = await import("../functions/archive-data");
     await handler({
+      headers: signedHeaders(),
       queryStringParameters: { resource: "matches", mode: "bullet", username: "Alice" },
     });
 
@@ -497,6 +524,7 @@ describe("archive-data function", () => {
       .mockResolvedValueOnce({ rows: [] });
     const { handler } = await import("../functions/archive-data");
     const response = await handler({
+      headers: signedHeaders(),
       queryStringParameters: { resource: "matches", mode: "atomic960", sources: "pychess" },
     });
 
@@ -507,12 +535,14 @@ describe("archive-data function", () => {
       .mockResolvedValueOnce({ rows: [{ total: 0 }] })
       .mockResolvedValueOnce({ rows: [] });
     const unknownResponse = await handler({
+      headers: signedHeaders(),
       queryStringParameters: { resource: "matches", mode: "blitz", sources: "unknown" },
     });
     expect(unknownResponse.statusCode).toBe(200);
     expect(mocks.execute.mock.calls[3]?.[0].sql).toContain("m.source not in (0,1,2,3,4,5)");
 
     const invalidResponse = await handler({
+      headers: signedHeaders(),
       queryStringParameters: { resource: "matches", mode: "blitz", sources: "invalid" },
     });
     expect(invalidResponse.statusCode).toBe(400);

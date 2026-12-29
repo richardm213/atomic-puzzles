@@ -22,10 +22,12 @@ import { LichessGameLink } from "../../components/LichessGameLink/LichessGameLin
 import { PlayerFlairIcon } from "../../components/PlayerFlair/PlayerFlair";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { ProfileMetricCard } from "../../components/ProfileMetricCard/ProfileMetricCard";
+import { LoginButton } from "../../components/RequireAuthentication/RequireAuthentication";
 import { Seo } from "../../components/Seo/Seo";
 import { TournamentPlayerLink } from "../../components/TournamentPlayerLink/TournamentPlayerLink";
 import { defaultMode, modeLabels, modeOptions, publicModeOptions } from "../../constants/matches";
 import { useAppSettings } from "../../context/AppSettings";
+import { useAuth } from "../../context/AuthContext";
 import type { RankHistoryMode } from "../../features/profile/favoriteOpponents";
 import { FavoriteOpponentsSection } from "../../features/profile/FavoriteOpponentsSection";
 import {
@@ -111,6 +113,7 @@ export const PlayerProfilePage = ({
   historyOnly?: boolean;
 }) => {
   const { profileRatingSlots, showProfileActionButtons } = useAppSettings();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const requestedUsername = useMemo(() => String(username ?? "").trim(), [username]);
   const normalizedUsername = useMemo(
     () => normalizeUsername(requestedUsername),
@@ -257,7 +260,7 @@ export const PlayerProfilePage = ({
   } = useFavoriteOpponentsModel({
     canonicalUsername,
     availableModes: profileModeOptions,
-    enabled: aliasesLoaded && !isExcluded && profileHistoryTab === "opponents",
+    enabled: isAuthenticated && aliasesLoaded && !isExcluded && profileHistoryTab === "opponents",
     resetKey: normalizedUsername,
   });
   useEffect(() => {
@@ -1027,14 +1030,26 @@ export const PlayerProfilePage = ({
                 </button>
               </div>
 
-              <ProfileMatchHistory
-                profileHistoryTab={profileHistoryTab}
-                profileModeOptions={profileModeOptions}
-                normalizedUsername={normalizedUsername}
-                canonicalUsername={canonicalUsername}
-                aliasesLoaded={aliasesLoaded}
-                isExcluded={isExcluded}
-              />
+              {isAuthenticated ? (
+                <ProfileMatchHistory
+                  profileHistoryTab={profileHistoryTab}
+                  profileModeOptions={profileModeOptions}
+                  normalizedUsername={normalizedUsername}
+                  canonicalUsername={canonicalUsername}
+                  aliasesLoaded={aliasesLoaded}
+                  isExcluded={isExcluded}
+                />
+              ) : (
+                <section
+                  id="profile-match-history-panel"
+                  className="profileHistorySection"
+                  role="tabpanel"
+                  aria-labelledby="profile-match-history-tab"
+                  hidden={profileHistoryTab !== "matches"}
+                >
+                  {!authLoading && <LoginButton>Log in to view match history</LoginButton>}
+                </section>
+              )}
 
               <ProfileRankHistory
                 profileHistoryTab={profileHistoryTab}
@@ -1053,7 +1068,7 @@ export const PlayerProfilePage = ({
                 handleRankHistorySort={handleRankHistorySort}
               />
 
-              {profileHistoryTab === "opponents" ? (
+              {profileHistoryTab === "opponents" && isAuthenticated ? (
                 <FavoriteOpponentsSection
                   hidden={false}
                   canonicalUsername={canonicalUsername}
@@ -1093,8 +1108,10 @@ export const PlayerProfilePage = ({
                   className="profileHistorySection"
                   role="tabpanel"
                   aria-labelledby="profile-favorite-opponents-tab"
-                  hidden
-                />
+                  hidden={profileHistoryTab !== "opponents"}
+                >
+                  {!authLoading && <LoginButton>Log in to view favorite opponents</LoginButton>}
+                </section>
               )}
 
               <section

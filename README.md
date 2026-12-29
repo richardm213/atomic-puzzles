@@ -237,9 +237,10 @@ a local SQLite file. Configure these environment variables in `.env.local` and i
 - `TURSO_AUTH_TOKEN`, from `turso db tokens create openings7 --read-only`
 
 The complete match, alias, rating, and leaderboard archive uses a separate Turso database. Local
-development proxies `/api/archive-data` to the public production endpoint by default, so profiles
-and match pages use the same read-only archive data as the live site without copying a Turso token
-into every development environment.
+development proxies public `/api/archive-data` requests to production by default. Match lists
+for Recent Matches, H2H, Match History and Favorite Opponents use the local archive function
+so it can verify the local session. These lists require the Turso credentials below even in
+remote mode.
 
 To exercise the local archive function itself, set `LOCAL_ARCHIVE_DATA_SOURCE=turso` and configure:
 

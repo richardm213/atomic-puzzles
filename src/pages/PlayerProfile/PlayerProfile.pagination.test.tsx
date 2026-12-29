@@ -13,6 +13,12 @@ import { aliasQueryKeys } from "../../lib/users/aliasQueries";
 import { userQueryKeys } from "../../lib/users/userQueries";
 import { PlayerProfilePage } from "./PlayerProfile";
 
+const auth = vi.hoisted(() => ({
+  isAuthenticated: true,
+  isLoading: false,
+  user: null,
+  login: vi.fn(),
+}));
 const loadRawMatchesByMode = vi.hoisted(() => vi.fn());
 
 const match = (id: string, startTs: number): ParsedMatch => ({
@@ -37,13 +43,14 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("../../context/AuthContext", () => ({
-  useAuth: () => ({ isAuthenticated: false, user: null }),
+  useAuth: () => auth,
 }));
 vi.mock("../../components/Seo/Seo", () => ({ Seo: () => null }));
 
 let client: QueryClient;
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  auth.isAuthenticated = true;
   loadRawMatchesByMode.mockReset();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(aliasQueryKeys.identity("alice"), null);
@@ -192,6 +199,20 @@ describe("estimated player profiles", () => {
 });
 
 describe("profile match pagination", () => {
+  it("keeps the public profile available without loading either match list for guests", async () => {
+    auth.isAuthenticated = false;
+    renderProfile({ historyOnly: false });
+    expect(
+      await screen.findByRole("button", { name: "Log in to view match history" }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Favorite Opponents" }));
+    expect(screen.getByRole("button", { name: "Log in to view favorite opponents" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Rank History" }));
+    expect(screen.getByRole("tabpanel", { name: "Rank History" })).toBeVisible();
+    expect(loadRawMatchesByMode).not.toHaveBeenCalled();
+    window.history.replaceState({}, "", "/");
+  });
+
   it("opens and closes match details from the row without a separate toggle button", async () => {
     loadRawMatchesByMode.mockResolvedValue({ matches: [match("m1", 100)], total: 1 });
     renderProfile();

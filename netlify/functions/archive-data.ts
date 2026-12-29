@@ -1,5 +1,7 @@
+import { isMatchListRequest } from "../../shared/domain/archiveAccess";
 import { nextUtcDay } from "../../shared/domain/playerOfDay";
 import { ArchiveRequestError, queryArchiveResource } from "../archive/queries";
+import { readSiteSession } from "../lib/siteSession";
 import { defineFunction, type FunctionEvent } from "../platform/defineFunction";
 import { HttpError } from "../platform/errors";
 import { jsonResponse } from "../platform/response";
@@ -10,8 +12,19 @@ const archiveDataRoute = async (event: FunctionEvent) => {
     if (value !== undefined) params.append(key, value);
   });
   try {
+    const matchList = isMatchListRequest(params);
+    if (matchList && !readSiteSession(event.headers)) {
+      throw new HttpError(401, "Log in to view match history.");
+    }
     const timestamp = Date.now();
     const data = await queryArchiveResource(params, timestamp);
+    if (matchList) {
+      return jsonResponse(200, data, {
+        "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
+        "Netlify-CDN-Cache-Control": "no-store",
+        Vary: "Cookie",
+      });
+    }
     if (params.get("resource")?.trim() === "player_of_day") {
       const maxAge = Math.max(
         0,

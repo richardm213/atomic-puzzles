@@ -5,16 +5,27 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { RouteLoadingFallback } from "../RouteLoadingFallback/RouteLoadingFallback";
 
+export const LoginButton = ({ children = "Log in with Lichess" }: { children?: ReactNode }) => {
+  const { login } = useAuth();
+  const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  return (
+    <button className="loginButton" type="button" onClick={() => void login(returnTo)}>
+      <img src="/images/brands/lichess.svg" alt="" aria-hidden="true" />
+      {children}
+    </button>
+  );
+};
+
 export const PuzzleLoginScreen = ({
+  feature = "puzzles",
   guestAction,
   focusHeading = false,
 }: {
+  feature?: string | undefined;
   guestAction?: { label: string; onClick: () => void } | undefined;
   focusHeading?: boolean;
 }) => {
-  const { login } = useAuth();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
   useEffect(() => {
     if (focusHeading) headingRef.current?.focus();
@@ -28,12 +39,9 @@ export const PuzzleLoginScreen = ({
           ref={headingRef}
           tabIndex={focusHeading ? -1 : undefined}
         >
-          Log in to access puzzles
+          Log in to access {feature}
         </h1>
-        <button type="button" onClick={() => void login(returnTo)}>
-          <img src="/images/brands/lichess.svg" alt="" aria-hidden="true" />
-          Log in with Lichess
-        </button>
+        <LoginButton />
         {guestAction ? (
           <button
             type="button"
@@ -50,9 +58,11 @@ export const PuzzleLoginScreen = ({
 
 export const RequireAuthentication = ({
   children,
-  signedOutFallback = <PuzzleLoginScreen />,
+  feature,
+  signedOutFallback = <PuzzleLoginScreen feature={feature} />,
 }: {
   children: ReactNode;
+  feature?: string | undefined;
   signedOutFallback?: ReactNode;
 }) => {
   const { isAuthenticated, isLoading } = useAuth();
