@@ -6,9 +6,16 @@ import {
   faPalette,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useNavigate } from "@tanstack/react-router";
 import { useId } from "react";
 
 import { MAX_BLIND_PUZZLE_PLIES } from "../../../shared/domain/puzzles/gameHistory";
+import {
+  CONNECT_FOUR_ANALYSIS_PATH,
+  STANDARD_ANALYSIS_PATH,
+  XIANGQI_ANALYSIS_ALIAS,
+  XIANGQI_ANALYSIS_PATH,
+} from "../../../shared/seo";
 import { modeLabels, publicModeOptions } from "../../constants/matches";
 import {
   isPuzzleReplySpeed,
@@ -49,6 +56,17 @@ export const SiteSettings = ({
   onOpenPage: (page: SettingsPage) => void;
 }) => {
   const blindModeHintId = useId();
+  const navigate = useNavigate();
+  const path = pathname.replace(/\/$/, "");
+  const practice = path === "/practice" || path.startsWith("/practice/");
+  const variants = [
+    { label: "Atomic", to: practice ? "/practice" : "/analysis" },
+    { label: "Standard", to: practice ? "/practice/standard" : STANDARD_ANALYSIS_PATH },
+    { label: "Xiangqi", to: XIANGQI_ANALYSIS_PATH },
+    { label: "Connect Four", to: CONNECT_FOUR_ANALYSIS_PATH },
+  ] as const;
+  const variantPath = path === XIANGQI_ANALYSIS_ALIAS ? XIANGQI_ANALYSIS_PATH : path;
+  const currentVariant = variants.find(({ to }) => to === variantPath) ?? variants[0];
   const { isAuthenticated, user } = useAuth();
   const normalizedAuthUsername = normalizeUsername(user?.username);
   const isProfilePage = /^\/@\/[^/]+\/?$/.test(pathname);
@@ -116,6 +134,30 @@ export const SiteSettings = ({
   return (
     <div className="navSettingsHome">
       <h2>Settings</h2>
+      {practice ||
+      path === "/analysis" ||
+      path.startsWith("/analysis/") ||
+      path === XIANGQI_ANALYSIS_ALIAS ? (
+        <div className="navSettingsField">
+          <label className="navSettingsLabel" htmlFor="variant-select">
+            Variant
+          </label>
+          <select
+            id="variant-select"
+            value={currentVariant.to}
+            onChange={(event) => {
+              const next = variants.find(({ to }) => to === event.target.value);
+              if (next) void navigate({ to: next.to });
+            }}
+          >
+            {variants.map(({ label, to }) => (
+              <option key={to} value={to}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       <nav className="navSettingsLinks" aria-label="Settings sections">
         {settingsPages
           .filter(({ page }) => availablePages[page])

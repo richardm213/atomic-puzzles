@@ -25,24 +25,69 @@
   font-size: 12px;
 }
 
-.standardMastersHeader {
+.standardAnalysisPage .analysisExplorerTabs button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.standardAnalysisPage .analysisExplorerPanel {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.standardAnalysisPage .analysisExplorerPanel .practiceSettings {
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.standardPlayerOptions {
+  display: grid;
+  gap: 8px;
+}
+
+.standardPlayerOptions label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: 8px;
+  gap: 8px;
+  color: var(--color-text);
   font-size: 13px;
-  font-weight: 650;
+}
+
+.standardPlayerOptions select {
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-ui);
+  background: var(--color-panel-strong);
   color: var(--color-heading);
+  padding: 4px 6px;
+}
+
+.standardAnalysisPage .analysisExplorerTabs button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 .standardOpeningName {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-block: 4px;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 500;
   text-align: end;
-  overflow-wrap: anywhere;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .standardPlayerOptions select {
+    min-height: 44px;
+  }
+  .standardAnalysisPage .analysisExplorerTabs button {
+    min-height: 44px;
+  }
 }
 
 .standardAnalysisPage .atomicDbEngineMove {

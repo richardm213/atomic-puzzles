@@ -1,4 +1,9 @@
-import { STANDARD_ANALYSIS_PATH } from "../../../shared/seo";
+import {
+  CONNECT_FOUR_ANALYSIS_PATH,
+  STANDARD_ANALYSIS_PATH,
+  XIANGQI_ANALYSIS_ALIAS,
+  XIANGQI_ANALYSIS_PATH,
+} from "../../../shared/seo";
 
 export type NavItem = {
   to: string;
@@ -229,6 +234,9 @@ export const navItems: NavItem[] = [
     isActive: (pathname) =>
       pathname === "/analysis" ||
       pathname === STANDARD_ANALYSIS_PATH ||
+      pathname === CONNECT_FOUR_ANALYSIS_PATH ||
+      pathname === XIANGQI_ANALYSIS_PATH ||
+      pathname === XIANGQI_ANALYSIS_ALIAS ||
       pathname === "/practice" ||
       pathname === "/practice/standard" ||
       pathname === "/openings",
@@ -239,11 +247,6 @@ export const navItems: NavItem[] = [
         isActive: (pathname) => pathname === "/analysis",
       },
       {
-        to: STANDARD_ANALYSIS_PATH,
-        label: "Standard analysis",
-        isActive: (pathname) => pathname === STANDARD_ANALYSIS_PATH,
-      },
-      {
         to: "/openings",
         label: "Openings",
         isActive: (pathname) => pathname === "/openings",
@@ -252,11 +255,6 @@ export const navItems: NavItem[] = [
         to: "/practice",
         label: "Practice",
         isActive: (pathname) => pathname === "/practice",
-      },
-      {
-        to: "/practice/standard",
-        label: "Standard practice",
-        isActive: (pathname) => pathname === "/practice/standard",
       },
     ],
   },

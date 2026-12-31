@@ -8,6 +8,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { z } from "zod";
 
 import { STANDARD_ANALYSIS_PATH } from "../../../shared/seo";
+import { standardPlayers, standardSpeeds } from "../../../shared/standardExplorer";
 import { AnalysisContinuationChoices } from "../../components/AnalysisMoveTree/AnalysisMoveTree";
 import { AnalysisEvaluationBar } from "../../components/AtomicDbEngine/AnalysisEvaluation";
 import { BoardWorkspace } from "../../components/BoardWorkspace/BoardWorkspace";
@@ -68,10 +69,12 @@ import {
   type PlaybackCommand,
   type SolutionNavigation,
 } from "../../types/chessboard";
+import { appAssetPath } from "../../utils/appAssetPath";
 import { chooseDatabaseMove } from "../../utils/boardMoveSelection";
 import { setBrowserStorageJson } from "../../utils/browserStorage";
 import { threatFenFromFen } from "../../utils/chessNotation";
 import { formatGameCount } from "../../utils/formatters";
+import { fetchExplorerApiResponse } from "../../utils/openingExplorer";
 import { PracticeSessionSettings } from "../Practice/PracticeSessionSettings";
 import { usePracticeClocks } from "../Practice/usePracticeClocks";
 import { usePracticeSettings } from "../Practice/usePracticeSettings";
@@ -79,6 +82,16 @@ import { StandardEnginePanel, standardEvaluation } from "./StandardEnginePanel";
 
 const STANDARD_PRACTICE_PATH = "/practice/standard";
 const PRACTICE_BOARD_KEY = "atomic-puzzles.standard-practice.board";
+const databases = ["Masters", "Lichess"] as const;
+const playerSchema = z.preprocess(
+  (value) => (value === true ? "MassterofMayhem" : value === false ? "" : value),
+  z.enum(["", ...standardPlayers]),
+);
+const speedSchema = z.enum(standardSpeeds);
+const databaseSchema = z.preprocess(
+  (saved) => (saved === "Lichess 1800+" ? "Lichess" : saved),
+  z.enum(databases),
+);
 const boardSchema = z.object({
   fen: z.string(),
   pgn: z.string(),
@@ -121,6 +134,26 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
   const [hoveredMove, setHoveredMove] = useState<string | null>(null);
   const [settings, setSettings] = useStandardEngineSettings(practice);
   const [notationLayout, setNotationLayout] = useMoveNotationLayout();
+  const [database, setDatabase] = usePersistedState(
+    "atomic-puzzles.standard.opening-database",
+    databaseSchema,
+    "Masters",
+  );
+  const [selectedPlayer, setSelectedPlayer] = usePersistedState(
+    "atomic-puzzles.standard.lichess-player",
+    playerSchema,
+    "",
+  );
+  const [selectedSpeed, setSelectedSpeed] = usePersistedState(
+    "atomic-puzzles.standard.lichess-speed",
+    speedSchema,
+    "all",
+  );
+  const [analysisColor, setAnalysisColor] = usePersistedState(
+    "atomic-puzzles.standard.lichess-color",
+    z.enum(["white", "black"]),
+    "white",
+  );
   const [explorerOpen, setExplorerOpen] = usePersistedState(
     practice
       ? "atomic-puzzles.standard-practice.masters-open"
@@ -149,12 +182,29 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
   const outcome = position.outcome();
   const playing = practice && !paused;
   const opponentSide = orientation === "white" ? "black" : "white";
+  const player = database === "Lichess" ? selectedPlayer : "";
+  const speed = database === "Lichess" ? selectedSpeed : "all";
+  const playerColor = practice ? opponentSide : analysisColor;
   const turn = position.turn;
   const handoffActive = handoffApplies(handoff, currentMoves);
   const moveText = currentMoves.join(" ");
-  const requestMasters = useCallback(
-    (signal: AbortSignal) => fetchMastersExplorer(rootFen, moveText, signal),
-    [rootFen, moveText],
+  const requestExplorer = useCallback(
+    (signal: AbortSignal) => {
+      if (database === "Masters") return fetchMastersExplorer(rootFen, moveText, signal);
+      if (startingPlyFromFen(rootFen) + currentPly >= 36) return null;
+      const fen = currentFen.split(" ").slice(0, 4).join(" ");
+      const params = new URLSearchParams({ fen });
+      if (speed !== "all") params.set("speed", speed);
+      if (player) {
+        params.set("player", player);
+        params.set("color", playerColor);
+      }
+      const url = `${appAssetPath("/api/standard-explorer")}?${params}`;
+      return fetchExplorerApiResponse(url, practice ? "practice" : "visible", signal).then(
+        (response) => ({ response }),
+      );
+    },
+    [database, rootFen, moveText, currentPly, currentFen, practice, player, playerColor, speed],
   );
   const explorer = useOpeningExplorer({
     enabled: explorerOpen || (practice && !handoffActive),
@@ -162,8 +212,8 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
     fen: currentFen,
     playerColor: practice ? opponentSide : orientation,
     showPerformance: false,
-    request: requestMasters,
-    cacheKey: JSON.stringify([rootFen, moveText]),
+    request: requestExplorer,
+    cacheKey: JSON.stringify([database, rootFen, moveText, player, playerColor, speed]),
     debounceMs: practice ? 0 : 150,
     timeoutMs: practice ? 2_000 : 15_000,
   });
@@ -264,6 +314,46 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
     setAlternate(false);
     setPracticeError("");
   }, []);
+  const changeSource = () => {
+    setHoveredMove(null);
+    setPracticeSettingsOpen(false);
+    clearOpponent();
+    setHandoff(null);
+  };
+  const sourceName = [player, player && playerColor, speed !== "all" && speed]
+    .filter(Boolean)
+    .join(" · ");
+  const sourceTabs = (
+    <>
+      {databases.map((source) => (
+        <button
+          key={source}
+          type="button"
+          role="tab"
+          aria-selected={database === source}
+          className={database === source ? "active" : ""}
+          title={`${source} database`}
+          onClick={() => {
+            if (source === database) return;
+            setDatabase(source);
+            changeSource();
+          }}
+        >
+          {source === "Masters" ? <FontAwesomeIcon icon={faBookOpen} /> : null}
+          {source}
+        </button>
+      ))}
+      {sourceName ? (
+        <span className="standardOpeningName" title={sourceName}>
+          {sourceName}
+        </span>
+      ) : explorer.response?.opening ? (
+        <span className="standardOpeningName" title={explorer.response.opening.name}>
+          {explorer.response.opening.eco} · {explorer.response.opening.name}
+        </span>
+      ) : null}
+    </>
+  );
   const resetSession = useCallback(
     (minutes = clockMinutes) => {
       clearOpponent();
@@ -514,8 +604,8 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
         title={practice ? "Standard Chess Practice" : "Standard chess analysis"}
         description={
           practice
-            ? "Practice standard chess against the Masters database and Stockfish."
-            : "Analyze standard chess positions with Stockfish 19 and the Masters opening database."
+            ? "Practice standard chess against Masters and Lichess openings and Stockfish."
+            : "Analyze standard chess positions with Stockfish 19, Masters and Lichess openings."
         }
         path={practice ? STANDARD_PRACTICE_PATH : STANDARD_ANALYSIS_PATH}
       />
@@ -637,9 +727,9 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
                       : "analysisExplorerPanel"
                   }
                   tableClassName="analysisOpeningTable"
-                  ariaLabel="Masters opening database"
+                  ariaLabel={`${database} opening database`}
                   displayProps={
-                    practice && practiceSettingsOpen
+                    practiceSettingsOpen
                       ? undefined
                       : {
                           moves: explorer.moves,
@@ -647,7 +737,7 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
                           summary: explorer.response?.summary,
                           status: explorer.status,
                           error: explorer.error,
-                          emptyMessage: "No Masters games in this position.",
+                          emptyMessage: `No ${player || database} games in this position.`,
                           showPerformance: false,
                           orientation,
                           currentPly,
@@ -657,68 +747,117 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
                   }
                 >
                   <OpeningExplorerResizeHandle {...split.separatorProps} />
-                  {practice ? (
-                    <section className="practiceSettings" aria-label="Opponent settings">
+                  {practice || database === "Lichess" ? (
+                    <section
+                      className="practiceSettings"
+                      aria-label={practice ? "Opponent settings" : "Explorer settings"}
+                    >
                       <OpeningExplorerCompactHeader
                         controlsId="standard-practice-settings"
                         settingsOpen={practiceSettingsOpen}
-                        settingsTitle="Practice settings"
-                        tabListLabel="Opponent source"
+                        settingsTitle={practice ? "Practice settings" : "Opening explorer settings"}
+                        tabListLabel={practice ? "Opponent source" : "Opening explorer source"}
                         onSettingsToggle={() => setPracticeSettingsOpen((value) => !value)}
                       >
-                        <button type="button" role="tab" className="active" aria-selected="true">
-                          <FontAwesomeIcon icon={faBookOpen} /> <span>Masters</span>
-                        </button>
-                        {explorer.response?.opening ? (
-                          <span
-                            className="standardOpeningName"
-                            title={explorer.response.opening.name}
-                          >
-                            {explorer.response.opening.eco} · {explorer.response.opening.name}
-                          </span>
-                        ) : null}
+                        {sourceTabs}
                       </OpeningExplorerCompactHeader>
                       {practiceSettingsOpen ? (
                         <div
                           id="standard-practice-settings"
                           className="analysisFilterPanel practiceSettingsPanel"
                         >
-                          <PracticeSessionSettings
-                            opponentMode={opponentMode}
-                            clockEnabled={clockEnabled}
-                            clockMinutes={clockMinutes}
-                            clockIncrementSeconds={clockIncrementSeconds}
-                            onModeChange={(opponentMode) => {
-                              updateSettings({ opponentMode });
-                              clearOpponent();
-                              setPaused(true);
-                            }}
-                            onClockEnabledChange={(clockEnabled) => {
-                              updateSettings({ clockEnabled });
-                              if (clockEnabled) resetSession();
-                            }}
-                            onMinutesChange={(clockMinutes) => {
-                              updateSettings({ clockMinutes });
-                              resetSession(clockMinutes);
-                            }}
-                            onIncrementChange={(clockIncrementSeconds) =>
-                              updateSettings({ clockIncrementSeconds })
-                            }
-                          />
+                          {database === "Lichess" ? (
+                            <div className="standardPlayerOptions">
+                              <label>
+                                Games
+                                <select
+                                  value={player}
+                                  onChange={(event) => {
+                                    setSelectedPlayer(playerSchema.parse(event.target.value));
+                                    changeSource();
+                                  }}
+                                >
+                                  <option value="">All players</option>
+                                  {standardPlayers.map((name) => (
+                                    <option key={name} value={name}>
+                                      {name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label>
+                                Time control
+                                <select
+                                  value={speed}
+                                  onChange={(event) => {
+                                    setSelectedSpeed(speedSchema.parse(event.target.value));
+                                    changeSource();
+                                  }}
+                                >
+                                  {standardSpeeds.map((value) => (
+                                    <option key={value} value={value}>
+                                      {value === "all"
+                                        ? "All"
+                                        : value[0]!.toUpperCase() + value.slice(1)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              {player && !practice ? (
+                                <label>
+                                  Player color
+                                  <select
+                                    value={analysisColor}
+                                    onChange={(event) => {
+                                      setAnalysisColor(
+                                        event.target.value === "black" ? "black" : "white",
+                                      );
+                                      changeSource();
+                                    }}
+                                  >
+                                    <option value="white">White</option>
+                                    <option value="black">Black</option>
+                                  </select>
+                                </label>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {practice ? (
+                            <PracticeSessionSettings
+                              opponentMode={opponentMode}
+                              clockEnabled={clockEnabled}
+                              clockMinutes={clockMinutes}
+                              clockIncrementSeconds={clockIncrementSeconds}
+                              onModeChange={(opponentMode) => {
+                                updateSettings({ opponentMode });
+                                clearOpponent();
+                                setPaused(true);
+                              }}
+                              onClockEnabledChange={(clockEnabled) => {
+                                updateSettings({ clockEnabled });
+                                if (clockEnabled) resetSession();
+                              }}
+                              onMinutesChange={(clockMinutes) => {
+                                updateSettings({ clockMinutes });
+                                resetSession(clockMinutes);
+                              }}
+                              onIncrementChange={(clockIncrementSeconds) =>
+                                updateSettings({ clockIncrementSeconds })
+                              }
+                            />
+                          ) : null}
                         </div>
                       ) : null}
                     </section>
                   ) : (
-                    <div className="analysisExplorerCompactHeader standardMastersHeader">
-                      <span>Masters</span>
-                      {explorer.response?.opening ? (
-                        <span
-                          className="standardOpeningName"
-                          title={explorer.response.opening.name}
-                        >
-                          {explorer.response.opening.eco} · {explorer.response.opening.name}
-                        </span>
-                      ) : null}
+                    <div className="analysisExplorerCompactHeader">
+                      <div
+                        className="analysisExplorerTabs"
+                        role="tablist"
+                        aria-label="Opening explorer source"
+                      >
+                        {sourceTabs}
+                      </div>
                     </div>
                   )}
                 </OpeningExplorerPanel>
@@ -733,8 +872,8 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
             canStepForward={canStepForward}
             onNavigate={navigate}
             onToggle={toggleExplorer}
-            toggleAriaLabel={explorerOpen ? "Hide Masters database" : "Show Masters database"}
-            toggleTitle="Masters database"
+            toggleAriaLabel={`${explorerOpen ? "Hide" : "Show"} ${database} database`}
+            toggleTitle={`${database} database`}
           />
         </AnalysisWorkspacePanel>
       </div>

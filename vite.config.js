@@ -143,6 +143,7 @@ const localPuzzleFunctionsPlugin = ({ archiveOrigin, useLocalArchive }) => {
     ["/api/coins", "/netlify/functions/coins.ts"],
     ["/api/discord-coins", "/netlify/functions/discord-coins.ts"],
     ["/api/openings", "/netlify/functions/openings.ts"],
+    ["/api/standard-explorer", "/netlify/functions/standard-explorer.ts"],
     ["/api/betting", "/netlify/functions/betting.ts"],
     ["/api/markets/admin", "/netlify/functions/market-admin.ts"],
     ["/api/badges", "/netlify/functions/badges.ts"],
@@ -239,6 +240,11 @@ export default defineConfig(({ mode }) => {
   setRuntimeEnv("SITE_SESSION_PREVIOUS_SECRETS", env.SITE_SESSION_PREVIOUS_SECRETS);
   setRuntimeEnv("TURSO_DATABASE_URL", env.TURSO_DATABASE_URL);
   setRuntimeEnv("TURSO_AUTH_TOKEN", env.TURSO_AUTH_TOKEN);
+  setRuntimeEnv("TURSO_STANDARD_FILTERED_DATABASE_URL", env.TURSO_STANDARD_FILTERED_DATABASE_URL);
+  setRuntimeEnv("TURSO_STANDARD_FILTERED_AUTH_TOKEN", env.TURSO_STANDARD_FILTERED_AUTH_TOKEN);
+  setRuntimeEnv("TURSO_STANDARD_FILTERED_SHARDS", env.TURSO_STANDARD_FILTERED_SHARDS);
+  setRuntimeEnv("TURSO_STANDARD_PROFILES_DATABASE_URL", env.TURSO_STANDARD_PROFILES_DATABASE_URL);
+  setRuntimeEnv("TURSO_STANDARD_PROFILES_AUTH_TOKEN", env.TURSO_STANDARD_PROFILES_AUTH_TOKEN);
   setRuntimeEnv("TURSO_MATCHES_DATABASE_URL", env.TURSO_MATCHES_DATABASE_URL);
   setRuntimeEnv("TURSO_MATCHES_AUTH_TOKEN", env.TURSO_MATCHES_AUTH_TOKEN);
   const useLocalArchive = env.LOCAL_ARCHIVE_DATA_SOURCE?.trim().toLowerCase() === "turso";

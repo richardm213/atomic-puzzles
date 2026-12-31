@@ -29,7 +29,10 @@ test("standard analysis uses ordinary chess rules, variant navigation and the Ma
       headers: { "access-control-allow-origin": "*" },
     });
   });
-  await page.goto("/analysis/standard");
+  await page.goto("/analysis");
+  await page.getByRole("button", { name: "Open settings" }).click();
+  await page.getByRole("combobox", { name: "Variant" }).selectOption({ label: "Standard" });
+  await expect(page).toHaveURL(/\/analysis\/standard$/);
   await expect(page.getByRole("region", { name: "Masters opening database" })).toHaveCount(0);
   await page.getByRole("button", { name: "Show Masters database" }).click();
   await page.getByRole("button", { name: "Play e4", exact: true }).click();
@@ -37,6 +40,32 @@ test("standard analysis uses ordinary chess rules, variant navigation and the Ma
   const pgn = page.getByRole("textbox", { name: "PGN", exact: true });
   await expect(fen).toHaveValue("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
   await expect(page.getByText("B00 · King’s Pawn Game")).toBeVisible();
+  await page.route("**/api/standard-explorer?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const uci =
+      params.get("player") === "seaside_tiramisu" && params.get("speed") === "blitz"
+        ? "d7d5"
+        : params.get("player") === "MassterofMayhem" && params.get("color") === "black"
+          ? "e7e6"
+          : "c7c5";
+    return route.fulfill({
+      json: { moves: [{ uci, whiteWins: 60, draws: 15, blackWins: 25, games: 100 }] },
+    });
+  });
+  await page.getByRole("tab", { name: "Lichess", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Play c5", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Opening explorer settings", exact: true }).click();
+  await page.getByRole("combobox", { name: "Games", exact: true }).selectOption("MassterofMayhem");
+  await page.getByRole("button", { name: "Opening explorer settings", exact: true }).click();
+  await page.getByLabel("Player color").selectOption("black");
+  await expect(page.getByRole("button", { name: "Play e6", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Opening explorer settings", exact: true }).click();
+  await page.getByRole("combobox", { name: "Games", exact: true }).selectOption("seaside_tiramisu");
+  await page.getByRole("button", { name: "Opening explorer settings", exact: true }).click();
+  await page.getByLabel("Time control").selectOption("blitz");
+  await expect(page.getByRole("button", { name: "Play d5", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Masters" }).click();
+  await expect(page.getByRole("button", { name: "Play e5", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hide Masters database" }).click();
 
   const importPgn = async (text: string) => {
@@ -118,7 +147,10 @@ test("standard practice plays Masters replies and chooses an unplayed alternativ
       headers: { "access-control-allow-origin": "*" },
     });
   });
-  await page.goto("/practice/standard");
+  await page.goto("/practice");
+  await page.getByRole("button", { name: "Open settings" }).click();
+  await page.getByRole("combobox", { name: "Variant" }).selectOption({ label: "Standard" });
+  await expect(page).toHaveURL(/\/practice\/standard$/);
   await expect(page.getByLabel("Standard practice board", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await page.getByRole("button", { name: "Play e4", exact: true }).click();
@@ -132,7 +164,19 @@ test("standard practice plays Masters replies and chooses an unplayed alternativ
   await expect(fen).toHaveValue(/^rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
   await expect(page.getByRole("link", { name: "View on AtomicDB" })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/standard-explorer?**", (route) =>
+    route.fulfill({
+      json: { moves: [{ uci: "c7c5", whiteWins: 60, draws: 15, blackWins: 25, games: 100 }] },
+    }),
+  );
+  await page.getByRole("tab", { name: "Lichess", exact: true }).click();
+  await page.getByRole("button", { name: "Choose a different opponent move" }).click();
+  await expect(fen).toHaveValue(/^rnbqkbnr\/pp1ppppp\/8\/2p5\/4P3\/8\/PPPP1PPP\/RNBQKBNR w /);
   await page.getByRole("button", { name: "Practice settings", exact: true }).click();
   await expect(page.getByRole("group", { name: "Database move selection" })).toBeVisible();
   await expect(page.getByLabel("Enable clock")).toBeVisible();
+  await page.getByRole("combobox", { name: "Games", exact: true }).selectOption("seaside_tiramisu");
+  await page.getByRole("button", { name: "Practice settings", exact: true }).click();
+  await page.getByRole("combobox", { name: "Time control" }).selectOption("rapid");
+  await expect(page.getByText("seaside_tiramisu · black · rapid")).toBeVisible();
 });

@@ -381,6 +381,11 @@
   font-weight: 700;
 }
 
+.navSettingsHome > .navSettingsField {
+  margin-block-end: var(--space-3);
+  padding-inline: var(--space-1);
+}
+
 .navSettingsLinks,
 .navShortcutSection,
 .navShortcutPreferences {
