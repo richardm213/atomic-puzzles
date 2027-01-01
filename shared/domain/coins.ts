@@ -44,7 +44,7 @@ export type ShopItemKey = (typeof SHOP_ITEM_KEYS)[number];
 
 // The temporary closure expires automatically at midnight UTC on November 3, 2026.
 export const SHOP_REOPENS_AT = "2026-11-03T00:00:00.000Z";
-export const ALT_CHECK_PRICE = 2;
+export const ALT_CHECK_PRICE = 10;
 
 export const SHOP_REDEMPTION_STATUSES = ["pending", "fulfilled", "cancelled"] as const;
 export type ShopRedemptionStatus = (typeof SHOP_REDEMPTION_STATUSES)[number];

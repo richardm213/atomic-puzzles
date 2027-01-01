@@ -10,19 +10,19 @@ declare
 begin
   insert into public.users (id, username) overriding system value
     values (-floor(random() * 9000000000000000)::bigint, buyer);
-  insert into public.coin_accounts (username, balance) values (buyer, 10);
+  insert into public.coin_accounts (username, balance) values (buyer, 26);
 
   paid := public.request_alt_check(buyer, request_id, 'alts', array['one', 'two']);
   if paid->>'status' is distinct from 'pending' or (paid->>'balance')::numeric is distinct from 6
     or not exists (select 1 from public.shop_redemptions r
-      where r.id = (paid->>'redemptionId')::bigint and r.cost = 4
+      where r.id = (paid->>'redemptionId')::bigint and r.cost = 20
         and r.item_key = 'alt_check' and r.username = buyer
         and r.request_details->'accounts' = '["one","two"]'::jsonb) then
     raise exception 'Paid request did not create a correctly priced redemption';
   end if;
   if public.request_alt_check(buyer, request_id, 'alts', array['one', 'two']) is distinct from paid
     or (select count(*) from public.coin_transactions
-      where source_key = 'redemption:' || (paid->>'redemptionId') and amount = -4) <> 1 then
+      where source_key = 'redemption:' || (paid->>'redemptionId') and amount = -20) <> 1 then
     raise exception 'Retry did not preserve the original charge and redemption';
   end if;
 

@@ -19,11 +19,19 @@ begin
     join pg_attribute as item on item.attrelid = c.conrelid and item.attname = 'item_key'
     where c.conrelid = 'public.shop_redemptions'::regclass and c.contype = 'c'
       and item.attnum = any(c.conkey)
-      and strpos(pg_get_expr(c.conbin, c.conrelid), 'link_alt') = 0
   loop
+    -- Preserve existing 2-coin batches while allowing up to 50 names at 10 coins each.
+    if strpos(rule.expression, 'link_alt') > 0 then
+      if strpos(rule.expression, 'cost <= 100)') > 0 then
+        execute format('alter table public.shop_redemptions drop constraint %I', rule.conname);
+        execute format('alter table public.shop_redemptions add constraint %I check (%s)',
+          rule.conname, replace(rule.expression, 'cost <= 100)', 'cost <= 500)'));
+      end if;
+      continue;
+    end if;
     execute format('alter table public.shop_redemptions drop constraint %I', rule.conname);
     execute format(
-      'alter table public.shop_redemptions add constraint %I check (case when item_key = %L then case when request_details->>''kind'' = ''link_alt'' then cost = 0 else cost between 2 and 100 and mod(cost, 2) = 0 end else (%s) end)',
+      'alter table public.shop_redemptions add constraint %I check (case when item_key = %L then case when request_details->>''kind'' = ''link_alt'' then cost = 0 else cost between 2 and 500 and mod(cost, 2) = 0 end else (%s) end)',
       rule.conname, 'alt_check', rule.expression
     );
   end loop;
@@ -84,7 +92,7 @@ begin
     end if;
   else
     insert into public.shop_redemptions (username, item_key, cost, request_details)
-    values (username_key, 'alt_check', case when free_link then 0 else 2 * cardinality(p_accounts) end, request_data)
+    values (username_key, 'alt_check', case when free_link then 0 else 10 * cardinality(p_accounts) end, request_data)
     returning * into redemption;
     if not free_link then
       perform public.apply_coin_transaction(
