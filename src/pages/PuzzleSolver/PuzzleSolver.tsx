@@ -836,6 +836,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     hasSolvedPuzzle,
   );
   const isAnalysisMode = sessionAccess.analysis;
+  const showPuzzleAuthor = isAnalysisMode && !isOpeningIntro;
   const { elapsedTimeMs, running: elapsedTimerRunning, readElapsedTimeMs, recordDuration } =
     usePuzzleTimer(
       `${normalizedUsername}:${activePuzzleKey}`,
@@ -2132,7 +2133,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
               ) : null}
             </div>
             <div className="puzzleHeaderMetadata">
-              {!isOpeningIntro ? (
+              {showPuzzleAuthor ? (
                 <div className="puzzleHeaderMeta" title={author}>
                   <span>By</span>
                   {authorDashboardUsername ? (
@@ -2499,7 +2500,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
                   OPA style
                 </span>
               ) : null}
-              {isOpeningIntro ? null : authorDashboardUsername ? (
+              {!showPuzzleAuthor ? null : authorDashboardUsername ? (
                 <PlayerLink
                   className="mobilePuzzleAuthor"
                   username={authorDashboardUsername}

@@ -1280,13 +1280,19 @@ describe("PuzzleSolverPage solution options", () => {
     expect(within(definition).getByRole("group", { name: "Fork replay" })).toBeInTheDocument();
   });
 
-  it("uses the player's primary nickname for the puzzle author link", async () => {
+  it("shows the author's primary nickname only in analysis", async () => {
     mocks.fetchPrimaryPlayerNicknames.mockResolvedValueOnce([
       { username: "admin", nickname: "Puzzle Curator", is_primary: true },
     ]);
 
     render(<PuzzleSolverPage />);
 
+    await screen.findByTestId("mock-board");
+    expect(screen.queryByText("By")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Puzzle Curator" })).not.toBeInTheDocument();
+    expect(screen.queryByTitle("admin")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Resign and reveal the solution" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm resignation" }));
     expect(await screen.findByRole("link", { name: "Puzzle Curator" })).toBeInTheDocument();
   });
 
@@ -1636,6 +1642,7 @@ See ${studyUrl}.`;
     render(<PuzzleSolverPage />);
 
     await screen.findByTestId("mock-board");
+    expect(screen.queryByRole("link", { name: "puzzle_author" })).not.toBeInTheDocument();
     expect(mocks.chessboardProps.at(-1)?.analysisMode).toBe(false);
     expect(mocks.chessboardProps.at(-1)?.showSolution).toBe(false);
     const gradingBadges = await screen.findAllByLabelText(/Ungraded for/);
@@ -1655,6 +1662,8 @@ See ${studyUrl}.`;
       });
     });
     expect(await screen.findByText(mocks.puzzleExplanation)).toBeVisible();
+    const details = within(screen.getByRole("region", { name: "Puzzle details" }));
+    expect(details.getByRole("link", { name: "puzzle_author" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Explain" })).toBeEnabled();
   });
 
