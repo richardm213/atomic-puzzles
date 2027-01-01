@@ -111,10 +111,9 @@ const useMatchSchedule = (match: TournamentMatch) => {
 
   const kickoffLabel = kickoff !== null && showStartTime ? formatMatchKickoff(kickoff) : "";
   return {
-    hasSchedule: kickoff !== null,
+    hasSchedule: showStartTime,
     kickoffLabel,
-    startTime:
-      kickoff !== null && kickoff > now ? formatTimeUntilKickoff(kickoff - now) : kickoffLabel,
+    countdown: kickoff !== null && kickoff > now ? formatTimeUntilKickoff(kickoff - now) : "",
   };
 };
 
@@ -501,8 +500,8 @@ const TournamentMatchCard = ({
   const shouldShowTrophy = showTrophy && Boolean(trophyAssetPath);
   const isDoubleBye = isTournamentDoubleByeMatch(match);
   const byeAdvancePlayer = byeAdvancePlayerName(match);
-  const { hasSchedule, startTime, kickoffLabel } = useMatchSchedule(match);
-  const matchDate = startTime || (showMatchDates ? formatCalendarDate(match.played_on) : "");
+  const { hasSchedule, countdown, kickoffLabel } = useMatchSchedule(match);
+  const matchDate = kickoffLabel || (showMatchDates ? formatCalendarDate(match.played_on) : "");
   const recordings = showRecordings
     ? matchRecordings(match.match_id, match.tournament, match.id)
     : [];
@@ -703,12 +702,12 @@ const TournamentMatchCard = ({
             {matchDate ? (
               <time
                 className="tournamentMatchDate"
-                title={kickoffLabel || undefined}
-                dateTime={startTime ? match.scheduled_at : match.played_on || undefined}
+                dateTime={hasSchedule ? match.scheduled_at : match.played_on || undefined}
               >
                 {matchDate}
               </time>
             ) : null}
+            {countdown && <span className="tournamentMatchCountdown">{countdown}</span>}
             <MatchRecordingLinks
               recordings={recordings}
               compact

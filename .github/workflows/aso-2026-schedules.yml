@@ -2,8 +2,15 @@ name: ASO 2026 schedule sync
 
 on:
   schedule:
-    - cron: "37 */2 * * *"
+    - cron: "13,43 * * * *"
       timezone: UTC
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/aso-2026-schedules.yml
+      - scripts/sync-awc-2026-schedules.mjs
+      - scripts/sync-awc-2026-forum.mjs
+      - scripts/awc-forum-browser.mjs
   workflow_dispatch:
     inputs:
       dry_run:
@@ -59,5 +66,5 @@ jobs:
           AWC_SUPABASE_URL: ${{ vars.AWC_SUPABASE_URL }}
           AWC_SUPABASE_ANON_KEY: ${{ vars.AWC_SUPABASE_ANON_KEY }}
           AWC_SCHEDULE_TOKEN: ${{ secrets.AWC_SCHEDULE_TOKEN }}
-          AWC_SCHEDULE_PUBLISH: ${{ github.event_name == 'schedule' || inputs.dry_run == false }}
+          AWC_SCHEDULE_PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run == false }}
         run: node scripts/sync-awc-2026-schedules.mjs --aso2026

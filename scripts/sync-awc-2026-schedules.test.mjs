@@ -52,6 +52,20 @@ test("ASO reads the two player announcements across New Year and ignores quoted 
   );
 });
 
+test("ASO recognizes numeric dates and short relative announcements from either player", () => {
+  const time = Date.parse("2026-12-31T19:00Z");
+  const post = { id: "ASOpost1", page: 3, author: "cats_are_cute_42", time };
+  const parse = (text) => parseSchedulingPost({ ...post, text }, new Map(), ASO).schedules;
+  equal(
+    parse("@mr-best - Cats_are_cute_42 Friday 1.1.2027 20 UTC")[0].at,
+    Date.parse("2027-01-01T20:00Z"),
+  );
+  equal(parse("cats_are_cute_42 - mr-best in 50 mins")[0].at, time + 50 * 60_000);
+  deepEqual(parse("mr-best - cats_are_cute_42 Friday 1.1.2027 20 UTC?"), []);
+  deepEqual(parse("mr-best - cats_are_cute_42 Friday 2.1.2027 20 UTC"), []);
+  deepEqual(parse("mr-best - cats_are_cute_42 1-5"), []);
+});
+
 test("replays every scheduling announcement audited on forum pages 1–17", async () => {
   for (const { post, expectedAt, review } of history) {
     const parsed = parseSchedulingPost(post, postsById);

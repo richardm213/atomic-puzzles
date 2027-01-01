@@ -53,7 +53,7 @@ export const isUnplayed = (row) =>
 function findPair(text, author) {
   const direct =
     /@([\w-]{2,30})\s+(?:vs\.?|against)\s+@([\w-]{2,30})\b/i.exec(text) ??
-    /^@?([\w-]{2,30})\s+vs\.?\s+@?([\w-]{2,30})\b/i.exec(text) ??
+    /^(?:match\s+)?@?([\w-]{2,30})\s+(?:vs\.?|[-–—])\s+@?([\w-]{2,30})\b/i.exec(text) ??
     /\bbetween\s+@([\w-]{2,30})\s+and\s+@([\w-]{2,30})\b/i.exec(text);
   if (direct) return [direct[1], direct[2]].map(canonicalPlayer);
   const implicit =
@@ -83,10 +83,12 @@ function referencedSchedule(post, postsById) {
 }
 
 function parseDate(text, post) {
+  text = text.replace(/\bDezember\b/gi, "December");
   const posted = new Date(post.time);
   const years = new Set([...text.matchAll(/\b(20\d{2})\b/g)].map((match) => Number(match[1])));
   if (years.size > 1) return null;
   const iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(text);
+  const numeric = /\b(\d{1,2})[./](\d{1,2})[./](20\d{2})\b/.exec(text);
   const md = new RegExp(`\\b(${monthPattern})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i").exec(
     text,
   );
@@ -94,13 +96,19 @@ function parseDate(text, post) {
     `\\b(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?\\s+(${monthPattern})\\b`,
     "i",
   ).exec(text);
-  if (iso || md || dm) {
+  if (iso || numeric || md || dm) {
     const useDayFirst = dm && (!md || dm.index < md.index);
     const month = iso
       ? Number(iso[2]) - 1
-      : months.findIndex((m) => m.startsWith((useDayFirst ? dm[2] : md[1]).toLowerCase()));
-    const date = Number(iso?.[3] ?? (useDayFirst ? dm[1] : md[2]));
-    const year = posted.getUTCFullYear() + (posted.getUTCMonth() === 11 && month === 0 ? 1 : 0);
+      : numeric
+        ? Number(numeric[2]) - 1
+        : months.findIndex((m) => m.startsWith((useDayFirst ? dm[2] : md[1]).toLowerCase()));
+    const date = Number(iso?.[3] ?? numeric?.[1] ?? (useDayFirst ? dm[1] : md[2]));
+    const year = Number(
+      iso?.[1] ??
+        numeric?.[3] ??
+        posted.getUTCFullYear() + (posted.getUTCMonth() === 11 && month === 0 ? 1 : 0),
+    );
     if (years.size && !years.has(year)) return null;
     const value = Date.UTC(year, month, date);
     const weekday = new RegExp(`\\b(${weekdays.join("|")})\\b`, "i").exec(text);
@@ -130,7 +138,7 @@ function kickoff(text, post) {
     )
   )
     return null;
-  const relative = /\b(?:starting|starts?|in)\s+(?:in\s+)?(\d{1,3})\s+minutes?\b/i.exec(text);
+  const relative = /\b(?:starting|starts?|in)\s+(?:in\s+)?(\d{1,3})\s+min(?:ute)?s?\b/i.exec(text);
   if (relative && !/UTC|GMT/i.test(text)) return post.time + Number(relative[1]) * 60_000;
   const normalized = text.replace(/\b([ap])\.\s*m\./gi, "$1m");
   const clocks = [
@@ -177,7 +185,7 @@ export function parseSchedulingPost(post, postsById = new Map(), tournament = AW
       .join(" ")
       .split(/\bIf\s+the\s+match\b/i)[0];
     if (
-      !/(?:UTC|GMT|\bCET\b|\bCEST\b|\bBST\b|\bEST\b|\bPST\b|\bIST\b|\bminutes?\b|\breschedul\w*|\bdelay\w*)/i.test(
+      !/(?:UTC|GMT|\bCET\b|\bCEST\b|\bBST\b|\bEST\b|\bPST\b|\bIST\b|\bmin(?:ute)?s?\b|\breschedul\w*|\bdelay\w*)/i.test(
         details,
       )
     )
@@ -454,7 +462,7 @@ async function run() {
         }
       : undefined,
   });
-  const summary = `## ${tournament.name} schedule sync (${live ? "live" : "dry run"})\n\n${result.lines.join("\n") || "No new future schedules."}\n`;
+  const summary = `## ${tournament.name} schedule sync (${live ? "live" : "dry run"})\n\nChecked ${posts.length} posts through page ${posts.at(-1)?.page}. Found ${result.reports.length} announcements.\n\n${result.lines.join("\n") || "No new future schedules."}\n`;
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
 }

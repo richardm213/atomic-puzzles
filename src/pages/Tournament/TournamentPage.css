@@ -536,7 +536,7 @@ a.tournamentGroupHistoryChip:focus-visible {
   color: var(--color-muted);
 }
 
-.tournamentMatchPlayers > div > span {
+.tournamentMatchPlayers > .tournamentPlayerRow > span {
   display: block;
   min-inline-size: 0;
   inline-size: 100%;
@@ -1204,7 +1204,16 @@ a.tournamentGroupHistoryChip:focus-visible {
   padding-block: var(--space-1);
 }
 
-.tournamentMatchDate {
+.tournamentMatchCardTree.hasMatchDate .tournamentMatchPlayers {
+  min-height: 0;
+}
+
+.tournamentMatchCardTree.hasMatchDate .tournamentPlayerRow {
+  min-height: 34px;
+}
+
+.tournamentMatchDate,
+.tournamentMatchCountdown {
   padding-inline: var(--space-1);
   color: var(--color-muted);
   font-size: 0.78rem;
@@ -1221,6 +1230,10 @@ a.tournamentGroupHistoryChip:focus-visible {
 
 .tournamentMatchFooter time {
   margin-inline-end: auto;
+}
+
+.tournamentMatchCountdown {
+  white-space: nowrap;
 }
 
 .tournamentDoubleByeAnchor {
