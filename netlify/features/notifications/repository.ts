@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPuzzlePublicationAwards } from "../../lib/puzzlePublicationAwards";
 import { requireSupabaseRows, requireSupabaseSuccess } from "../../platform/supabase";
 
+export const NOTIFICATION_LIST_LIMIT = 100;
+
 type NotificationWithCommentId = {
   comment_id?: number | null;
 };
@@ -95,7 +97,7 @@ export class NotificationRepository {
       .eq("recipient_username", username)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(100);
+      .limit(NOTIFICATION_LIST_LIMIT);
     const rows = requireSupabaseRows({ data, error }, "Unable to load notifications");
     const missingApprovalAmounts = rows.filter(
       (row) => row.notification_type === "puzzle_approved" && typeof row.coin_amount !== "number",

@@ -157,6 +157,29 @@ describe("notifications function", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("includes older unread notifications beyond the visible list in the count", async () => {
+    const rows = Array.from({ length: 100 }, (_, id) => ({
+      id,
+      notification_type: "coin_gift",
+      read_at: "2026-10-27T12:00:00Z",
+    }));
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: () => query,
+      limit: async () => ({ data: rows, error: null }),
+      is: async () => ({ count: 1, error: null }),
+    };
+    mocks.createClient.mockReturnValue({ from: () => query });
+    const response = await handler({
+      httpMethod: "POST",
+      headers: { cookie: createSiteSessionCookie("NotificationViewer", {}).split(";")[0] },
+      body: JSON.stringify({ action: "list" }),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body).unreadCount).toBe(1);
+  });
+
   it("restores missing approval amounts from the recipient's creation and submission tag receipts", async () => {
     const approval = { notification_type: "puzzle_approved", comment_id: null };
     const order = vi.fn(() => ({

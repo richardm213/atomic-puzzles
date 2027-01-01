@@ -1,5 +1,5 @@
 import { HttpError } from "../../platform/errors";
-import type { NotificationRepository } from "./repository";
+import { NOTIFICATION_LIST_LIMIT, type NotificationRepository } from "./repository";
 
 export type NotificationAction = "list" | "count" | "markRead" | "delete";
 
@@ -20,9 +20,12 @@ export class NotificationService {
     }
 
     const notifications = await this.repository.list(username);
-    return {
-      notifications,
-      unreadCount: notifications.filter((notification) => !notification.read_at).length,
-    };
+    const unreadCount = notifications.filter((notification) => !notification.read_at).length;
+    // Older unread notifications may be outside the visible list.
+    const markedAll = action === "markRead" && ids.length === 0;
+    if (!markedAll && notifications.length === NOTIFICATION_LIST_LIMIT) {
+      return { notifications, unreadCount: await this.repository.countUnread(username) };
+    }
+    return { notifications, unreadCount };
   }
 }

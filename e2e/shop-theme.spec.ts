@@ -4,6 +4,8 @@ test("the buyer receives the alt check findings when the admin fulfills the requ
   page,
 }) => {
   let viewer = "seaside_tiramisu";
+  let unread = true;
+  let markAllCalls = 0;
   const findings = "The names belong to the same player. Both profiles list the same main account.";
   let redemption = {
     id: 24,
@@ -21,11 +23,16 @@ test("the buyer receives the alt check findings when the admin fulfills the requ
     route.fulfill({ json: { user: { username: viewer } } }),
   );
   await page.route("**/api/notifications", (route) => {
-    const { action } = route.request().postDataJSON();
+    const { action, ids } = route.request().postDataJSON();
+    if (action === "markRead") {
+      expect(ids).toEqual([]);
+      unread = false;
+      markAllCalls++;
+    }
     const admin = viewer === "seaside_tiramisu";
     return route.fulfill({
       json: {
-        unreadCount: action === "markRead" ? 0 : 1,
+        unreadCount: unread ? 1 : 0,
         notifications: [
           {
             ...(admin
@@ -45,7 +52,7 @@ test("the buyer receives the alt check findings when the admin fulfills the requ
                 }),
             recipient_username: viewer,
             created_at: redemption.created_at,
-            read_at: action === "markRead" ? redemption.created_at : null,
+            read_at: unread ? null : redemption.created_at,
           },
         ],
       },
@@ -70,7 +77,14 @@ test("the buyer receives the alt check findings when the admin fulfills the requ
     if (input.action === "summary") return route.fulfill({ json: { result: { balance: 6 } } });
     return route.fallback();
   });
-  await page.goto("/notifications");
+  await page.goto("/");
+  await page.getByRole("button", { name: "1 unread notifications" }).click();
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
+  expect(markAllCalls).toBe(1);
   await page.getByRole("button", { name: /e2e-player requested an alt check/ }).click();
   await expect(page).toHaveURL(/\/admin\/shop-redemptions$/);
   const request = page.getByRole("listitem").filter({ hasText: "Alt check" });
@@ -84,9 +98,11 @@ test("the buyer receives the alt check findings when the admin fulfills the requ
   await page.getByRole("button", { name: /^fulfilled/i }).click();
   await expect(request).toContainText(findings);
   viewer = redemption.username;
+  unread = true;
   await page.goto("/notifications");
   const completion = page.getByRole("button", { name: /Your alt check is complete/ });
   await expect(completion).toContainText(findings);
+  await expect.poll(() => markAllCalls).toBe(2);
   await completion.click();
   await expect(page).toHaveURL(/\/shop$/);
   await expect(page.getByRole("region", { name: "Purchase history" })).toContainText(findings);
