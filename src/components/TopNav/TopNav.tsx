@@ -478,6 +478,7 @@ export const TopNav = () => {
                             key={child.to}
                             className={childActive ? "isActive" : ""}
                             to={child.to}
+                            activeOptions={{ exact: true }}
                             aria-current={childActive ? "page" : undefined}
                             role="menuitem"
                             onClick={() => {

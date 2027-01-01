@@ -18,9 +18,19 @@ export type NavItem = {
   }[];
 };
 
-const awc2026Path = "/tournaments/awc2026";
-const isAwc2026Path = (pathname: string) =>
-  pathname === awc2026Path || pathname.startsWith(`${awc2026Path}/`);
+const tournamentLink = (id: string, label: string) => {
+  const path = `/tournaments/${id}`;
+  return {
+    to: `${path}/main`,
+    label,
+    isActive: (pathname: string) => pathname === path || pathname.startsWith(`${path}/`),
+  };
+};
+
+const featuredTournaments = [
+  tournamentLink("awc2026", "AWC 2026"),
+  tournamentLink("aso2026", "ASO 2026"),
+];
 
 export const navItems: NavItem[] = [
   {
@@ -164,13 +174,10 @@ export const navItems: NavItem[] = [
         label: "Tournament archive",
         isActive: (pathname) =>
           pathname === "/tournaments" ||
-          (pathname.startsWith("/tournaments/") && !isAwc2026Path(pathname)),
+          (pathname.startsWith("/tournaments/") &&
+            !featuredTournaments.some((tournament) => tournament.isActive(pathname))),
       },
-      {
-        to: `${awc2026Path}/main`,
-        label: "AWC 2026",
-        isActive: isAwc2026Path,
-      },
+      ...featuredTournaments,
       {
         to: "/arenas",
         label: "Arena archive",
