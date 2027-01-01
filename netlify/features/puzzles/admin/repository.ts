@@ -8,13 +8,15 @@ import { HttpError } from "../../../platform/errors";
 
 const PUZZLE_COLUMNS =
   "id,fen,solution,author,event,event_name,event_date,players,white_player,black_player," +
-  "explanation,opa_style,tags,created_at,deleted_at,deleted_by";
+  "explanation,opa_style,tags,created_at,deleted_at,deleted_by,opening_intro_set_id,complete_on_any_move";
 
 type AdminPuzzleRow = {
   id: number;
   fen: string;
   solution: string;
-  author: string;
+  author: string | null;
+  opening_intro_set_id: number | null;
+  complete_on_any_move: boolean;
   event: string | null;
   event_name: string | null;
   event_date: string | null;
@@ -140,28 +142,45 @@ export class PuzzleAdminRepository {
     return puzzleTagVoteReviewSchema.parse({ reviewedAt: data });
   }
 
-  async update(puzzleId: number, puzzle: AdminPuzzleUpdate) {
-    const { data, error } = await this.supabase
+  async update(current: AdminPuzzleRow, puzzle: AdminPuzzleUpdate) {
+    // Writing players triggers set reassignment, even when the values are unchanged.
+    // Catalog participants can differ from the two optional player fields.
+    const playersChanged =
+      (current.white_player ?? "").trim() !== puzzle.whitePlayer ||
+      (current.black_player ?? "").trim() !== puzzle.blackPlayer;
+    let query = this.supabase
       .from("puzzles")
       .update({
         fen: puzzle.fen,
         solution: puzzle.solution,
-        author: puzzle.author,
+        ...(puzzle.author && { author: puzzle.author }),
         event: puzzle.event,
-        players: [puzzle.whitePlayer, puzzle.blackPlayer].filter(Boolean),
-        white_player: puzzle.whitePlayer,
-        black_player: puzzle.blackPlayer,
+        ...(playersChanged && {
+          players: [puzzle.whitePlayer, puzzle.blackPlayer].filter(Boolean),
+          white_player: puzzle.whitePlayer,
+          black_player: puzzle.blackPlayer,
+        }),
         explanation: puzzle.explanation,
         opa_style: puzzle.opaStyle,
         tags: puzzle.tags,
       })
-      .eq("id", puzzleId)
-      .is("deleted_at", null)
-      .select(PUZZLE_COLUMNS)
-      .maybeSingle();
+      .eq("id", current.id)
+      .is("deleted_at", null);
+    for (const field of ["white_player", "black_player"] as const) {
+      const value = current[field];
+      query = value === null ? query.is(field, null) : query.eq(field, value);
+    }
+    const { data, error } = await query.select(PUZZLE_COLUMNS).maybeSingle();
+    if (playersChanged && error?.code === "23514" && error.message.includes('"puzzles_check"')) {
+      throw new HttpError(
+        409,
+        "Changing these players would move the opening introduction out of its set.",
+      );
+    }
     if (error) throw new Error(`Unable to update puzzle: ${error.message}`);
-    if (!data) throw new HttpError(404, "Active puzzle not found.");
-    return data;
+    if (!data)
+      throw new HttpError(409, "The puzzle changed while saving. Reload it and try again.");
+    return data as unknown as AdminPuzzleRow;
   }
 
   async delete(puzzleId: number, username: string): Promise<void> {

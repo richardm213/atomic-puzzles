@@ -58,19 +58,42 @@ export class PuzzleAdminService {
       return this.repository.get(input.puzzleId, "exact");
     }
 
-    if (!input.author.trim()) throw new HttpError(400, "Enter an author.");
     if (!input.tags.every(isPuzzleMotifTag)) throw new HttpError(400, "Unknown puzzle motif.");
 
-    const normalized = validatePuzzleSubmission({
-      fen: input.fen,
-      solution: compactPuzzleSolution(input.solution),
-      event: input.event,
-      whitePlayer: input.whitePlayer,
-      blackPlayer: input.blackPlayer,
-      explanation: input.explanation,
-      opaStyle: input.opaStyle,
-    });
-    await this.repository.update(input.puzzleId, {
+    let normalized;
+    try {
+      // Parse headers before compacting the movetext for storage.
+      normalized = input.solution ? validatePuzzleSubmission(input) : input;
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        /^(Invalid (FEN|atomic position|PGN)|Enter |The PGN|The moves|Add an accepted move)/.test(
+          error.message,
+        )
+      ) {
+        throw new HttpError(400, error.message);
+      }
+      throw error;
+    }
+    const current = await this.repository.get(input.puzzleId, "exact");
+    if (!current.puzzle || current.puzzle.deleted_at) {
+      throw new HttpError(404, "Active puzzle not found.");
+    }
+    const intro = typeof current.puzzle.opening_intro_set_id === "number";
+    if (!input.author.trim() && (!intro || current.puzzle.author?.trim())) {
+      throw new HttpError(400, "Enter an author.");
+    }
+    if (
+      !input.solution &&
+      (!intro || !current.puzzle.complete_on_any_move || current.puzzle.solution)
+    ) {
+      throw new HttpError(400, "Enter at least one move.");
+    }
+    // Some study intros use illustrated boards without kings. Only reuse the saved board.
+    if (!input.solution && current.puzzle.fen !== input.fen) {
+      throw new HttpError(400, "Keep the original position for a study without a solution.");
+    }
+    const puzzle = await this.repository.update(current.puzzle, {
       ...normalized,
       solution: compactPuzzleSolution(normalized.solution),
       author: input.author.trim().toLowerCase(),
@@ -79,6 +102,6 @@ export class PuzzleAdminService {
       opaStyle: normalized.opaStyle === true,
       tags: normalizePuzzleMotifTags(input.tags),
     });
-    return this.repository.get(input.puzzleId, "exact");
+    return { ...current, puzzle };
   }
 }
