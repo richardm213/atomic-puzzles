@@ -27,8 +27,8 @@ import {
 import {
   approveQueuedPuzzle,
   fetchPendingPuzzleQueue,
-  rejectQueuedPuzzle,
   fetchPuzzleReviewAccess,
+  rejectQueuedPuzzle,
   updateQueuedPuzzle,
 } from "../../lib/supabase/puzzleQueue";
 import type { PuzzleQueueRow, PuzzleReviewQueueRow } from "../../lib/supabase/types";
@@ -325,7 +325,7 @@ const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
   };
 
   const reject = async (): Promise<void> => {
-    if (!selected || !rejection?.trim()) return;
+    if (!selected || rejection === null || (!adminSubmission && !rejection.trim())) return;
 
     setSaving(true);
     setMessage("");
@@ -344,7 +344,9 @@ const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
         setAuthorInput("");
         setTags([]);
       }
-      setMessage("Puzzle rejected. The submitter has been notified.");
+      setMessage(
+        rejection.trim() ? "Puzzle rejected. The submitter has been notified." : "Puzzle rejected.",
+      );
     } catch (rejectError) {
       setError(getErrorMessage(rejectError, "Unable to reject puzzle."));
     } finally {
@@ -357,6 +359,7 @@ const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
   }
 
   const selected = queue.find((row) => row.id === selectedId) ?? null;
+  const adminSubmission = selected?.submitted_by === "admin";
   return (
     <section className="puzzleQueuePage">
       <Seo title="Puzzle review queue" description="Review submitted atomic chess puzzles." />
@@ -392,8 +395,7 @@ const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
                 disabled={saving}
               >
                 <strong>
-                  Puzzle{" "}
-                  {row.id === selectedId && puzzleIdInput ? puzzleIdInput : row.next_puzzle_id}
+                  {`Puzzle ${row.id === selectedId && puzzleIdInput ? puzzleIdInput : row.next_puzzle_id}`}
                 </strong>
                 <small>{new Date(row.created_at).toLocaleDateString()}</small>
               </button>
@@ -578,7 +580,9 @@ const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
                   {rejection !== null && (
                     <div className="puzzleReviewRejection">
                       <label htmlFor="review-rejection">
-                        Rejection comment (sent to submitter)
+                        {adminSubmission
+                          ? "Rejection comment (optional)"
+                          : "Rejection comment (sent to submitter)"}
                       </label>
                       <textarea
                         id="review-rejection"
@@ -600,7 +604,7 @@ const PuzzleReviewEditor = ({ owner }: { owner: boolean }) => {
                         <button
                           type="button"
                           className="queueDangerButton"
-                          disabled={saving || !rejection.trim()}
+                          disabled={saving || (!adminSubmission && !rejection.trim())}
                           onClick={() => void reject()}
                         >
                           Confirm rejection

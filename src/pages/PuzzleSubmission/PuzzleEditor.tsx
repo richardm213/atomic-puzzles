@@ -3,7 +3,7 @@ import "./PuzzleSubmission.css";
 import { faCheck, faCircleInfo, faCopy, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { INITIAL_FEN as STARTING_FEN } from "chessops/fen";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useId, useMemo, useRef, useState } from "react";
 
 import { AtomicDbEvalBar } from "../../components/AtomicDbEngine/AtomicDbEngine";
 import { BoardWorkspace } from "../../components/BoardWorkspace/BoardWorkspace";
@@ -24,6 +24,7 @@ import {
 import { useAtomicDbBoardAnalysis } from "../../hooks/useAtomicDbBoardAnalysis";
 import { useAtomicDbEngineSettings } from "../../hooks/useAtomicDbEngineSettings";
 import { normalizeBoardFen, useBoardDocumentField } from "../../hooks/useBoardDocumentField";
+import { useBoardWheelNavigation } from "../../hooks/useBoardWheelNavigation";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import { useMoveNotationLayout } from "../../hooks/useMoveNotationLayout";
 import {
@@ -298,9 +299,9 @@ const PuzzleEditorDraft = ({
     "Invalid move line.",
   );
 
-  const navigate = (command: PlaybackCommand): void => {
+  const navigate = useCallback((command: PlaybackCommand): void => {
     setNavigation({ type: "command", command });
-  };
+  }, []);
 
   const navigateToMove = (lineIndex: number, moveIndex: number): void => {
     const line = solutionLines[lineIndex];
@@ -472,6 +473,14 @@ const PuzzleEditorDraft = ({
 
   const currentPly = boardPly(boardState);
   const moveCount = boardState?.lineMoves?.length ?? 0;
+  const canStepBack = boardState?.playback?.previous ?? currentPly > 0;
+  const canStepForward = boardState?.playback?.next ?? currentPly < moveCount;
+  useBoardWheelNavigation({
+    boardPanelRef,
+    canStepBack: !busy && canStepBack,
+    canStepForward: !busy && canStepForward,
+    onNavigate: navigate,
+  });
   const currentFen = boardState?.fen || appliedFen;
   const engine = useAtomicDbBoardAnalysis({
     currentFen,
@@ -752,7 +761,9 @@ const PuzzleEditorDraft = ({
             }}
           />
         ) : (
-          <Chessboard {...boardProps} />
+          <div ref={boardPanelRef}>
+            <Chessboard {...boardProps} />
+          </div>
         )}
         {boardFooter ? <div className="puzzleEditorBoardFooter">{boardFooter}</div> : null}
         {showAnalysisEngine ? null : editorMovePanel}
@@ -782,8 +793,8 @@ const PuzzleEditorDraft = ({
           />
           <AnalysisPlaybackBar
             ariaLabel="Solution playback"
-            canStepBack={boardState?.playback?.previous ?? currentPly > 0}
-            canStepForward={boardState?.playback?.next ?? currentPly < moveCount}
+            canStepBack={canStepBack}
+            canStepForward={canStepForward}
             onNavigate={navigate}
           />
           <div className="boardPuzzleComposerFooter">

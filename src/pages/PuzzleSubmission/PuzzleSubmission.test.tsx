@@ -473,6 +473,19 @@ describe("PuzzleEditor move tree", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toBeVisible();
   });
 
+  it("scrolls through the review board's moves without editing the puzzle", async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness allowSolutionEditing showAnalysisEngine />);
+    const original = screen.getByTestId("stored-solution").textContent;
+    await user.click(screen.getByRole("button", { name: "Navigate c5 line" }));
+    const board = screen.getByTestId("board-solution");
+    fireEvent.wheel(board, { deltaY: -120 });
+    expect(chessboardMocks.navigations.at(-1)).toEqual({ type: "command", command: "previous" });
+    fireEvent.wheel(board, { deltaY: 120 });
+    expect(chessboardMocks.navigations.at(-1)).toEqual({ type: "command", command: "next" });
+    expect(screen.getByTestId("stored-solution").textContent).toBe(original);
+  });
+
   it("does not save playback state as a puzzle edit while returning to the main line", async () => {
     const user = userEvent.setup();
     chessboardMocks.stateOnCommand = {

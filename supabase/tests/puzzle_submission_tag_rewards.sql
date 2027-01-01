@@ -71,9 +71,9 @@ begin
     if (select reward from public.puzzle_submission_tag_credits where puzzle_id=published_id) <> 0.40 then
       raise exception 'Only surviving creator tags should earn approval credit';
     end if;
-    if (select coin_amount from public.notifications where puzzle_id=published_id
-        and notification_type='puzzle_approved' and recipient_username='maracker') is distinct from 13.40 then
-      raise exception 'Approval notification must include creation and tag rewards';
+    if exists (select 1 from public.notifications where puzzle_id=published_id
+        and notification_type='puzzle_approved' and recipient_username='maracker') then
+      raise exception 'Trusted creators should not receive approval notifications';
     end if;
     if (select submitted_tags from public.puzzles where id=published_id)
         <> array['fork','material','draw'] then
@@ -112,13 +112,9 @@ begin
     if (select reward from public.puzzle_submission_tag_credits where puzzle_id=published_id) <> 0.30 then
       raise exception 'Parent and child were paid separately or visible-tag threshold changed';
     end if;
-    if (select coin_amount from public.notifications where puzzle_id=published_id
-        and notification_type='puzzle_approved' and recipient_username='wolfram_ep') <> 8.30 then
-      raise exception 'Direct publication notification omitted the combined reward';
-    end if;
-    if (select count(*) from public.notifications where puzzle_id=published_id
-        and notification_type='puzzle_approved') <> 1 then
-      raise exception 'Publication produced duplicate notifications';
+    if exists (select 1 from public.notifications where puzzle_id=published_id
+        and notification_type='puzzle_approved') then
+      raise exception 'Direct publication should not send an approval notification';
     end if;
 
     published_id := (public.publish_approved_puzzle_batch(jsonb_build_array(jsonb_build_object(
@@ -126,6 +122,16 @@ begin
       'seaside_tiramisu'))[1];
     if (select reward from public.puzzle_submission_tag_credits where puzzle_id=published_id) <> 0.20 then
       raise exception 'Curated initial vote prevented the admin creator from receiving a submission reward';
+    end if;
+    queued := public.enqueue_puzzle_with_position_history(jsonb_build_object(
+      'fen',template.fen,'solution',template.solution,'tags',jsonb_build_array('fork'),
+      'players',jsonb_build_array('alice','bob')),'admin');
+    published_id := public.approve_queued_puzzle(queued.id,'seaside_tiramisu',published_id+1,false,false,false);
+    if (select coin_amount from public.notifications where puzzle_id=published_id
+        and notification_type='puzzle_approved' and recipient_username='admin') is distinct from
+        (select amount from public.coin_transactions where source_key='puzzle:' || published_id
+          and reason='puzzle_created') + 0.20 then
+      raise exception 'Reviewed submissions must receive a notification with the full reward';
     end if;
     if puzzle_sequence is not null then
       perform setval(puzzle_sequence::regclass,saved_sequence,saved_is_called);
@@ -138,5 +144,5 @@ begin
   end;
 end;
 $$;
-select 'queue timing, approval bonuses, direct publication, combined notifications, hierarchy, idempotency and reversals passed' as checks;
+select 'queue timing, approval bonuses, trusted creator suppression, reviewed notifications, hierarchy, idempotency and reversals passed' as checks;
 rollback;

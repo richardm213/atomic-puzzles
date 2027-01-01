@@ -48,7 +48,7 @@ const reviewBodySchema = z.discriminatedUnion("action", [
     action: z.literal("reject"),
     id: z.number().int().positive(),
     revision,
-    comment: z.string().trim().min(1).max(2000),
+    comment: z.string().trim().max(2000),
   }),
   z.object({
     action: z.literal("approve"),

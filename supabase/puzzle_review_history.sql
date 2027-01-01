@@ -27,7 +27,10 @@ create table if not exists public.puzzle_queue_review_events (
   comment text,
   bonuses jsonb,
   created_at timestamptz not null default now(),
-  check (action <> 'reject' or nullif(btrim(comment), '') is not null),
+  constraint puzzle_queue_review_events_check check (
+    action <> 'reject' or before_data->>'submitted_by' is not distinct from 'admin'
+    or nullif(btrim(comment), '') is not null
+  ),
   check (action <> 'approve' or puzzle_id is not null)
 );
 create index if not exists puzzle_queue_review_events_queue_idx
@@ -303,14 +306,16 @@ begin
   values(queued.id,to_jsonb(queued)) on conflict do nothing;
 
   if p_action='reject' then
-    if length(reason) not between 1 and 2000 then
+    if length(reason) > 2000 or (reason = '' and queued.submitted_by <> 'admin') then
       raise exception using errcode='PT400',message='Enter a rejection comment (up to 2,000 characters).';
     end if;
     insert into public.puzzle_queue_review_events(queue_id,reviewer,action,before_data,comment)
-    values(queued.id,reviewer,'reject',to_jsonb(queued),reason);
-    insert into public.notifications(recipient_username,notification_type,feature_key,feature_message,feature_path)
-    values(public.canonical_user_username(queued.submitted_by),'feature',
-      'puzzle-rejected:'||queued.id,reason,'/puzzles/submit');
+    values(queued.id,reviewer,'reject',to_jsonb(queued),nullif(reason,''));
+    if reason <> '' then
+      insert into public.notifications(recipient_username,notification_type,feature_key,feature_message,feature_path)
+      values(public.canonical_user_username(queued.submitted_by),'feature',
+        'puzzle-rejected:'||queued.id,reason,'/puzzles/submit');
+    end if;
     delete from public.puzzles_queue where id=queued.id;
     return jsonb_build_object('rejected',true);
   end if;

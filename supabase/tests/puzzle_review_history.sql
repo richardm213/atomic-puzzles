@@ -83,6 +83,13 @@ begin
     end if;
     if not exists(select 1 from public.puzzle_queue_review_events where queue_id=queued.id
       and action='reject' and comment='Needs another line') then raise exception 'Rejection history missing'; end if;
+    queued := public.enqueue_puzzle_with_position_history(fixture,'admin');
+    perform public.review_queued_puzzle(queued.id,reviewer_name,'reject',0,null,null,null,'');
+    if not exists(select 1 from public.puzzle_queue_review_events where queue_id=queued.id
+      and action='reject' and comment is null) or exists(select 1 from public.notifications
+      where feature_key='puzzle-rejected:'||queued.id) then
+      raise exception 'Comment-free admin rejection should be logged without a notification';
+    end if;
     perform public.set_puzzle_reviewer('seaside_tiramisu',reviewer_name,false);
     if public.can_review_puzzles(reviewer_name) then raise exception 'Reviewer revocation failed'; end if;
   exception when others then
