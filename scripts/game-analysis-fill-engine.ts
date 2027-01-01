@@ -74,14 +74,14 @@ export const createGameAnalysisFillEngine = (binary: string, network: string, wo
     );
     // The caller will receive initialization errors on its first search.
     void queue.catch(() => undefined);
-    const search: SearchSupplementalEngine = (fen, count, roots) => {
+    const search = (fen: string, count: number, roots?: string[], nodes = 20_000 * count) => {
       const next = queue.then(async () => {
         const latest = new Map<number, SupplementalEngineLine>();
         await command(
           [
             `setoption name MultiPV value ${count}`,
             `position fen ${fen}`,
-            `go nodes ${20_000 * count}${roots?.length ? ` searchmoves ${roots.join(" ")}` : ""}`,
+            `go nodes ${nodes}${roots?.length ? ` searchmoves ${roots.join(" ")}` : ""}`,
           ],
           "bestmove",
           (line) => {
@@ -107,7 +107,7 @@ export const createGameAnalysisFillEngine = (binary: string, network: string, wo
     return { search, stop: () => child.kill() };
   });
   let next = 0;
-  const search: SearchSupplementalEngine = (...args) =>
+  const search = (...args: [...Parameters<SearchSupplementalEngine>, nodes?: number]) =>
     engines[next++ % engines.length]!.search(...args);
   return { search, stop: () => engines.forEach(({ stop }) => stop()) };
 };
