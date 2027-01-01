@@ -13,12 +13,14 @@ export const PuzzleAttemptResult = ({
   correct,
   solved = correct,
   move,
+  commonSolution,
   hideAnswers = false,
 }: {
   color: PuzzleAttemptColor;
   correct: boolean;
   solved?: boolean;
   move?: string | null;
+  commonSolution?: string | null;
   hideAnswers?: boolean;
 }) => (
   <span
@@ -32,9 +34,13 @@ export const PuzzleAttemptResult = ({
       aria-hidden={hideAnswers}
       aria-label={hideAnswers ? undefined : correct ? "Correct" : "Incorrect"}
     />
-    {!hideAnswers && move ? (
-      <span className="puzzleOtherAttemptMove" aria-label={`Played ${move}`}>
-        {move}
+    {!hideAnswers && (move || (correct && color === "green" && commonSolution)) ? (
+      <span
+        className="puzzleOtherAttemptMove"
+        aria-label={move ? `Played ${move}` : `Most common solution: ${commonSolution}`}
+        title={move ? undefined : "Most common solution"}
+      >
+        {move || commonSolution}
       </span>
     ) : null}
   </span>

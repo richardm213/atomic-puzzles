@@ -1777,6 +1777,7 @@ See ${studyUrl}.`;
 
     await user.click(await screen.findByRole("tab", { name: "Other attempts" }));
     expect(await screen.findByLabelText("Played 1. Rf8")).toBeInTheDocument();
+    expect(screen.getByLabelText("Most common solution: 1. Rf8")).toBeVisible();
     expect(screen.getByLabelText("Played 2. Nf3+")).toBeInTheDocument();
     const attempts = within(screen.getByRole("list", { name: "Other puzzle attempts" }));
     expect(attempts.queryByText("Correct")).not.toBeInTheDocument();
@@ -1787,6 +1788,7 @@ See ${studyUrl}.`;
     await user.click(screen.getByRole("checkbox", { name: "Hide answers" }));
 
     expect(screen.queryByLabelText("Played 1. Rf8")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Most common solution: 1. Rf8")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Played 2. Nf3+")).not.toBeInTheDocument();
     expect(attempts.queryByText("Correct")).not.toBeInTheDocument();
     expect(attempts.queryByText("Incorrect")).not.toBeInTheDocument();

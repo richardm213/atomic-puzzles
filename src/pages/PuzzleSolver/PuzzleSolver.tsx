@@ -1,10 +1,10 @@
 import "./PuzzleSolver.css";
 
 import {
+  faChessBoard,
   faChevronLeft,
   faChevronRight,
   faClockRotateLeft,
-  faChessBoard,
   faRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -101,8 +101,8 @@ import {
 } from "../../lib/puzzles/puzzleSets";
 import {
   fetchPuzzleAttemptsForPuzzle,
-  fetchPuzzleMoveStats,
   fetchPuzzleGradingState,
+  fetchPuzzleMoveStats,
   setOwnPuzzlePermanentlyUnrated,
 } from "../../lib/supabase/puzzleProgress";
 import type { PuzzleRatingEvent } from "../../lib/supabase/puzzleUserRatings";
@@ -1804,6 +1804,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
         puzzleKey: activePuzzleKey,
         status: otherPuzzleAttemptsStatus,
         rows: otherAttemptsQuery.data ?? [],
+        limit: OTHER_PUZZLE_ATTEMPTS_LIMIT,
         correctOnly: correctAttemptsOnly,
         onCorrectOnlyChange: setCorrectAttemptsOnly,
         singleLineMove: singleLineFirstMove

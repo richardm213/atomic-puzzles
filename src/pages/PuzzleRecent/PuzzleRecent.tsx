@@ -18,6 +18,7 @@ import { CommentEditor } from "../../components/CommentEditor/CommentEditor";
 import { CommentMarkdown } from "../../components/CommentMarkdown/CommentMarkdown";
 import { PlayerLink } from "../../components/PlayerLink/PlayerLink";
 import { PuzzleAttemptResult } from "../../components/PuzzleAttemptResult/PuzzleAttemptResult";
+import { useCommonSolution } from "../../components/PuzzleAttemptResult/useCommonSolution";
 import { PuzzleMotifsPanel } from "../../components/PuzzleMotifsPanel/PuzzleMotifsPanel";
 import { RouteLoadingFallback } from "../../components/RouteLoadingFallback/RouteLoadingFallback";
 import { Seo } from "../../components/Seo/Seo";
@@ -61,6 +62,7 @@ const formatDuration = (duration: number | null | undefined): string => {
 };
 
 const Attempts = ({ rows }: { rows: PuzzleProgressWithUsernameRow[] }) => {
+  const commonSolution = useCommonSolution(rows, 100);
   const [open, setOpen] = usePersistedState(
     "atomic-puzzles.recent-puzzles.attempts-open",
     z.boolean(),
@@ -92,8 +94,11 @@ const Attempts = ({ rows }: { rows: PuzzleProgressWithUsernameRow[] }) => {
                   color={attempt.attempt_color ?? (attempt.puzzle_correct ? "green" : "red")}
                   solved={attempt.has_solved ?? attempt.puzzle_correct}
                   correct={attempt.puzzle_correct}
+                  commonSolution={commonSolution}
                   move={
-                    (attempt.puzzle_correct ? attempt.correct_move : attempt.incorrect_move) ?? null
+                    attempt.puzzle_correct
+                      ? (attempt.correct_move ?? attempt.solved_move ?? null)
+                      : attempt.incorrect_move
                   }
                 />
                 {attempt.rated === false ? <span>Unrated</span> : null}

@@ -15,6 +15,7 @@ import { CommentEditor } from "../../components/CommentEditor/CommentEditor";
 import { CommentMarkdown } from "../../components/CommentMarkdown/CommentMarkdown";
 import { CommunityCommentsButton } from "../../components/CommunityCommentsLink/CommunityCommentsLink";
 import { PuzzleAttemptResult } from "../../components/PuzzleAttemptResult/PuzzleAttemptResult";
+import { useCommonSolution } from "../../components/PuzzleAttemptResult/useCommonSolution";
 import type { PuzzleProgressWithUsernameRow } from "../../lib/supabase/puzzleProgress";
 import type { AsyncActionStatus } from "../../types/async";
 import { formatElapsedDuration, formatLocalDateTime } from "../../utils/formatters";
@@ -60,6 +61,7 @@ type PuzzleInfoSectionProps = {
     correctOnly: boolean;
     onCorrectOnlyChange: (checked: boolean) => void;
     singleLineMove: string | null;
+    limit: number;
     onToggle: () => void;
   };
   comments: { canView: boolean; puzzleId: number | undefined; onSelect: () => void } | null;
@@ -110,6 +112,7 @@ const AttemptsPanel = ({
   correctOnly,
   onCorrectOnlyChange,
   singleLineMove,
+  limit,
 }: {
   status: PuzzleInfoSectionProps["attempts"]["status"];
   rows: PuzzleProgressWithUsernameRow[];
@@ -117,8 +120,10 @@ const AttemptsPanel = ({
   correctOnly: boolean;
   onCorrectOnlyChange: (checked: boolean) => void;
   singleLineMove: string | null;
+  limit: number;
 }) => {
   const [hideAnswers, setHideAnswers] = useState(false);
+  const commonSolution = useCommonSolution(rows, limit);
 
   return (
     <div className="puzzleOtherAttemptsPanel" aria-live="polite">
@@ -167,13 +172,14 @@ const AttemptsPanel = ({
                 color={attempt.attempt_color ?? (attempt.puzzle_correct ? "green" : "red")}
                 solved={attempt.has_solved ?? attempt.puzzle_correct}
                 correct={correctOnly || attempt.puzzle_correct}
+                commonSolution={commonSolution}
                 move={
                   correctOnly
                     ? (attempt.solved_move ??
                       (attempt.puzzle_correct ? attempt.correct_move : null) ??
-                      singleLineMove)
+                      (commonSolution ? null : singleLineMove))
                     : attempt.puzzle_correct
-                      ? (attempt.correct_move ?? null)
+                      ? (attempt.correct_move ?? attempt.solved_move ?? null)
                       : (attempt.incorrect_move ?? null)
                 }
                 hideAnswers={hideAnswers}
@@ -231,6 +237,7 @@ export const PuzzleInfoSection = ({
           correctOnly={attempts.correctOnly}
           onCorrectOnlyChange={attempts.onCorrectOnlyChange}
           singleLineMove={attempts.singleLineMove}
+          limit={attempts.limit}
         />
       </div>
     );
