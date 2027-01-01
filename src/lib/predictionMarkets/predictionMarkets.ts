@@ -174,7 +174,10 @@ const marketPresentation: Record<
   }
 > = {
   "awc2026-wb-final-5-5": fiveFivePresentation,
-  "awc2026-grand-final-set-1-5-5": fiveFivePresentation,
+  "awc2026-grand-final-set-1-5-5": {
+    ...fiveFivePresentation,
+    strikeRule: "Yes wins if the Grand Final reaches 5–5. Only the Grand Final counts.",
+  },
   "awc2026-lb-final-5-5": fiveFivePresentation,
   "awc2026-wb-final-armageddon": {
     sportsbookLabels: { yes: "Armageddon", no: "No Armageddon" },
@@ -186,7 +189,7 @@ const marketPresentation: Record<
     strikeTitle: "Armageddon",
     buttonLabels: { yes: "Yes", no: "No" },
     strikeRule:
-      "Yes wins if the Armageddon game starts. The match goes to Armageddon if it reaches 7–7.",
+      "Yes wins if Armageddon starts in the Grand Final after a 7–7 tie. Only the Grand Final counts.",
     sortPriority: 2,
   },
   "awc2026-lb-final-armageddon": {

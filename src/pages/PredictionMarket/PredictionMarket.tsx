@@ -460,7 +460,11 @@ export const PredictionMarketPage = () => {
                 />
               ) : null}
               <h1>{marketGroup.title}</h1>
-              <PredictionMarketExplainer />
+              {marketGroup.id.startsWith("awc-2026-grand-final") ? (
+                <PredictionMarketExplainer label="Market rules" text={marketGroup.description} />
+              ) : (
+                <PredictionMarketExplainer />
+              )}
             </div>
             <div className="predictionMarketMeta">
               <PredictionMarketStatus

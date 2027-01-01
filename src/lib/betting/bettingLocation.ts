@@ -2,8 +2,10 @@ export type BettingView = "markets" | "mine" | "all" | "suggestions";
 export type WinnerPosition = "yes" | "no";
 type PredictionMarketCategory = keyof typeof predictionGroupIdByCategory;
 const bettingViews: readonly BettingView[] = ["markets", "mine", "all", "suggestions"];
-const defaultMarketCategory = "AWC Finals";
+const defaultMarketCategory = "AWC Grand Final";
 export const otherMarketCategories: readonly string[] = [
+  "AWC 2027",
+  "Ban 2026",
   "AWC Losers Final",
   "AWC Losers 5",
   "AWC Winners Final",
@@ -16,10 +18,13 @@ export const otherMarketCategories: readonly string[] = [
   "AWC Losers 1",
 ];
 export const predictionGroupIdByCategory = {
-  "AWC Finals": "awc-2026-grand-final",
+  "AWC Grand Final": "awc-2026-grand-final",
+  "Grand Final Reset": "awc-2026-grand-final-reset",
+  "ASO 2026": "aso-2026-champion",
   "2026 AWC Champion": "awc-2026-champion",
   "AWC 2027": "awc-2027-champion",
-  Ban: "ban-2026",
+  Ban: "ban-2027",
+  "Ban 2026": "ban-2026",
   "AWC Losers Final": "awc-2026-losers-final",
   "AWC Winners Final": "awc-2026-finals",
   "AWC Losers 5": "awc-2026-losers-round-5",
@@ -35,7 +40,7 @@ export const predictionMarketCategories = Object.keys(
   predictionGroupIdByCategory,
 ) as PredictionMarketCategory[];
 export const isWinnerCategory = (category: string): boolean =>
-  category === "2026 AWC Champion" || category === "AWC 2027";
+  isPredictionMarketCategory(category) && predictionGroupIdByCategory[category].endsWith("-champion");
 const marketCategorySlug = (category: string): string => {
   const normalizedCategory = category
     .trim()
@@ -49,6 +54,7 @@ const marketCategorySlug = (category: string): string => {
 const marketCategoryFromSearch = (search: string): PredictionMarketCategory => {
   const requestedMarket = new URLSearchParams(search).get("market") ?? "";
   if (requestedMarket === "markets") return "Ban";
+  if (requestedMarket === "finals") return defaultMarketCategory;
   if (requestedMarket === "champion") return "2026 AWC Champion";
   return (
     predictionMarketCategories.find(

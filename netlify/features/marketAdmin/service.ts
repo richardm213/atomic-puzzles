@@ -252,6 +252,13 @@ export class MarketAdminService {
     }
 
     const related = [selected];
+    const unusedReset =
+      source?.id === "grand-final-set-1" && champion
+        ? markets.find(
+            (m) => m.id === "awc2026-grand-final-reset" && ["open", "closed"].includes(m.status),
+          )
+        : undefined;
+    if (unusedReset) related.push(unusedReset);
     if (input.kind === "binary" && champion && exclusiveGroup(selected.group_id))
       related.push(
         ...markets.filter(
@@ -321,7 +328,7 @@ export class MarketAdminService {
         : champion && lower(title(market)) === champion
           ? "yes"
           : "no";
-      const targetMethod = isSelected ? method : "binary";
+      const targetMethod = market === unusedReset ? "refund" : isSelected ? method : "binary";
       const price =
         targetMethod === "price"
           ? reference!.outcome === "yes"
@@ -330,8 +337,9 @@ export class MarketAdminService {
           : targetOutcome === "yes"
             ? 100
             : 0;
-      const refunds: Settlement["refunds"] = [];
-      if (targetMethod === "refund") {
+      const refunds: Settlement["refunds"] =
+        market === unusedReset ? await this.repository.grandFinalResetRefunds() : [];
+      if (targetMethod === "refund" && market !== unusedReset) {
         if (fills.some((f) => f.market_id === market.id))
           throw new HttpError(
             400,
@@ -392,6 +400,7 @@ export class MarketAdminService {
           : `${title(market)}: ${targetOutcome === "yes" ? "Yes" : "No"}.`;
       if (targetMethod === "price") message = `${title(market)} settled at ${price}¢.`;
       if (targetMethod === "refund") message = `${title(market)} was refunded.`;
+      if (market === unusedReset) message = "No Grand Final Reset. Bets and fees refunded.";
       settlements.push({
         id: market.id,
         method: targetMethod,

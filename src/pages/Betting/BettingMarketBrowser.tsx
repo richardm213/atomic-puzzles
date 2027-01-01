@@ -37,6 +37,7 @@ const singleColumnGroups = new Set([
   "awc-2026-semifinals",
   "awc-2026-finals",
   "awc-2026-grand-final",
+  "awc-2026-grand-final-reset",
   "awc-2026-losers-round-1",
   "awc-2026-losers-round-2",
   "awc-2026-losers-round-3",
@@ -86,6 +87,9 @@ export const BettingMarketBrowser = ({
     path: activePredictionGroup.path,
     pnl: activePredictionGroupPnl,
     title: activePredictionGroup.title,
+    rules: activePredictionGroup.id.startsWith("awc-2026-grand-final")
+      ? activePredictionGroup.description
+      : undefined,
     volume: formatCoinVolume(activePredictionVolume),
   };
 
@@ -101,7 +105,7 @@ export const BettingMarketBrowser = ({
               onClick={() => selectMarketCategory(category)}
               key={category}
             >
-              {category.replace(/^2026 /, "")}
+              {category === "2026 AWC Champion" ? "AWC 2026" : category}
             </button>
           ))}
         <select
@@ -172,7 +176,7 @@ export const BettingMarketBrowser = ({
                   </div>
                 ) : undefined
               }
-              showExplainer={false}
+              showExplainer={Boolean(groupHeader?.rules)}
             />
             {sortedActivePredictionMarkets.map((definition) => {
               const state = predictionStateByMarketId.get(definition.id);

@@ -523,6 +523,13 @@ const predictionMarketRoute = createRoute({
   component: PredictionMarketPage,
 });
 
+const marchBanPredictionMarketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/betting/ban-2027",
+  loader: loadPredictionMarketRoute,
+  component: PredictionMarketPage,
+});
+
 const atomicShieldPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/november-atomic-shield-2026",
@@ -540,6 +547,13 @@ const awcChampionPredictionMarketRoute = createRoute({
 const awc2027ChampionPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2027-champion",
+  loader: loadPredictionMarketRoute,
+  component: PredictionMarketPage,
+});
+
+const asoChampionPredictionMarketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/betting/aso-2026-champion",
   loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
@@ -611,6 +625,13 @@ const awcFinalsPredictionMarketRoute = createRoute({
 const awcGrandFinalPredictionMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/betting/awc-2026-grand-final",
+  loader: loadPredictionMarketRoute,
+  component: PredictionMarketPage,
+});
+
+const awcGrandFinalResetPredictionMarketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/betting/awc-2026-grand-final-reset",
   loader: loadPredictionMarketRoute,
   component: PredictionMarketPage,
 });
@@ -1141,10 +1162,13 @@ const routeTree = rootRoute.addChildren([
   atomicShieldPredictionMarketRoute,
   awcChampionPredictionMarketRoute,
   awc2027ChampionPredictionMarketRoute,
+  asoChampionPredictionMarketRoute,
+  marchBanPredictionMarketRoute,
   retiredAwcSideBetsRoute,
   awcSemifinalsPredictionMarketRoute,
   awcFinalsPredictionMarketRoute,
   awcGrandFinalPredictionMarketRoute,
+  awcGrandFinalResetPredictionMarketRoute,
   awcQuarterfinalsPredictionMarketRoute,
   awcLosersRound1PredictionMarketRoute,
   awcLosersRound2PredictionMarketRoute,

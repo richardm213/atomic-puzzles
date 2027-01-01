@@ -133,7 +133,11 @@ begin
         loser_score_label
       );
     else
-      result_label := format('%s won.', winner_label);
+      result_label := case
+        when market_row.group_id like 'ban-%' then
+          market_label || case when market_row.outcome = 'no' then ' was not banned.' else ' was banned.' end
+        else format('%s won.', winner_label)
+      end;
     end if;
   else
     result_label := format('%s settled at %s¢.', market_label, market_row.settlement_price_cents);

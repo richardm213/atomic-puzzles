@@ -14,9 +14,11 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   const bettingRequests: { action: string; marketIds?: string[]; scope?: string }[] = [];
   const groups = [
     ["awc-2026-finals", "AWC 2026 Winners Final"],
-    ["awc-2026-grand-final", "AWC 2026 Finals"],
+    ["awc-2026-grand-final", "AWC 2026 Grand Final"],
+    ["awc-2026-grand-final-reset", "AWC 2026 Grand Final Reset"],
     ["awc-2026-semifinals", "AWC 2026 Semifinals"],
-    ["ban-2026", "Ban markets"],
+    ["ban-2027", "Ban markets"],
+    ["aso-2026-champion", "Anti-Spam Open"],
     ["awc-2026-losers-round-1", "AWC 2026 Losers Round 1"],
     ["awc-2026-losers-round-2", "AWC 2026 Losers Round 2"],
     ["awc-2026-losers-round-3", "AWC 2026 Losers Round 3"],
@@ -92,12 +94,14 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await page.goto("/betting?market=semifinals");
   const categories = page.getByLabel("Market categories", { exact: true });
   await expect(categories.getByRole("button")).toHaveText([
-    "AWC Finals",
-    "AWC Champion",
-    "AWC 2027",
+    "AWC Grand Final",
+    "Grand Final Reset",
+    "ASO 2026",
+    "AWC 2026",
     "Ban",
   ]);
   const other = categories.getByRole("combobox", { name: "Other markets", exact: true });
+  await expect(other.getByRole("option", { name: "AWC 2027", exact: true })).toHaveCount(1);
   await expect(other.getByRole("option", { name: "AWC Losers 5", exact: true })).toHaveCount(1);
   await expect(other).toHaveValue("AWC Semifinals");
   await expect(categories.getByRole("button", { name: "AWC Semifinals", exact: true })).toHaveCount(
@@ -177,7 +181,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await expect(other).toHaveValue("AWC Losers 2");
   await expect(categories.getByRole("button", { name: "Nov Shield", exact: true })).toHaveCount(0);
   await expect(other.getByRole("option", { name: "Nov Shield", exact: true })).toHaveCount(0);
-  const champion = categories.getByRole("button", { name: "AWC Champion", exact: true });
+  const champion = categories.getByRole("button", { name: "AWC 2026", exact: true });
   await champion.click();
   await expect(champion).toHaveAttribute("aria-pressed", "true");
   await page.reload();
@@ -211,7 +215,7 @@ test("Betting categories show active groups and omit retired markets", async ({ 
   await other.selectOption("AWC Round of 16");
   await expect(other).toHaveValue("AWC Round of 16");
   await page.goto("/betting?market=shield");
-  await expect(categories.getByRole("button", { name: "AWC Finals", exact: true })).toHaveAttribute(
+  await expect(categories.getByRole("button", { name: "AWC Grand Final", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );

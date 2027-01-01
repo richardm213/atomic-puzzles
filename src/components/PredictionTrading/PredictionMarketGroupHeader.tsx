@@ -15,6 +15,7 @@ type PredictionMarketGroupHeaderProps = {
   path: string;
   pnl?: number | null | undefined;
   showExplainer?: boolean;
+  rules?: string | undefined;
   title: string;
   volume: string;
 };
@@ -27,6 +28,7 @@ export const PredictionMarketGroupHeader = ({
   path,
   pnl,
   showExplainer = true,
+  rules,
   title,
   volume,
 }: PredictionMarketGroupHeaderProps) => (
@@ -39,7 +41,9 @@ export const PredictionMarketGroupHeader = ({
       <span className="predictionSharedGroupTitle">
         {iconSrc ? <img src={iconSrc} alt="" aria-hidden="true" /> : null}
         <strong>{title}</strong>
-        {showExplainer ? <PredictionMarketExplainer /> : null}
+        {showExplainer ? (
+          <PredictionMarketExplainer label={rules ? "Market rules" : undefined} text={rules} />
+        ) : null}
       </span>
       <span className="predictionSharedGroupMeta">
         <PredictionMarketStatus status={isLoading ? "loading" : isOpen ? "open" : "closed"} />

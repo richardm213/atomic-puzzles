@@ -38,6 +38,20 @@ $$;
 revoke all on function public.refresh_atomic_tour_event_entries_for_event(text) from public,anon,authenticated;
 grant execute on function public.refresh_atomic_tour_event_entries_for_event(text) to service_role;
 
+-- An unplayed reset is void. Return net spending, including fees, without
+-- charging back profits already credited by sales or opposite-side netting.
+create or replace function public.awc_2026_reset_refunds()
+returns table(username text,amount numeric) language sql stable security definer set search_path='' as $$
+ select t.username, greatest(-sum(t.amount),sum(case when t.reason='prediction_trade_fee'
+  then -t.amount else coalesce((t.metadata->>'fee')::numeric,0) end))
+ from public.coin_transactions t
+ where t.metadata->>'marketId'='awc2026-grand-final-reset'
+ and t.reason in ('prediction_order_reserve','prediction_trade_credit','prediction_trade_fee')
+ group by t.username;
+$$;
+revoke all on function public.awc_2026_reset_refunds() from public,anon,authenticated;
+grant execute on function public.awc_2026_reset_refunds() to service_role;
+
 create or replace function public.apply_admin_market_resolution(p_plan jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -146,11 +160,26 @@ begin
   then raise exception 'Atomic Tour event totals verification failed'; end if;
  end if;
 
+ if exists(select 1 from public.tournament_matches where tournament='awc2026' and id='grand-final-set-1' and s1>s2)
+  and exists(select 1 from public.prediction_markets where id='awc2026-grand-final-reset' and status in ('open','closed'))
+  and not exists(select 1 from jsonb_array_elements(p_plan->'settlements') x where x->>'id'='awc2026-grand-final-reset' and x->>'method'='refund')
+ then raise exception 'Grand Final Reset must be refunded'; end if;
  for item in select value from jsonb_array_elements(p_plan->'settlements') loop
   if item->>'method'='binary' then perform public.resolve_prediction_market(item->>'id',item->>'outcome');
   elsif item->>'method'='price' then perform public.resolve_prediction_market_at_price(item->>'id',(item->>'referenceFillId')::bigint);
   elsif item->>'method'='refund' then
-   if exists(select 1 from public.prediction_fills where market_id=item->>'id') then raise exception 'Traded market requires fair-price settlement'; end if;
+   if item->>'id'='awc2026-grand-final-reset' then
+    if not exists(select 1 from public.tournament_matches where tournament='awc2026'
+      and id='grand-final-set-1' and lower(p1)='jakestatefarm' and s1>s2)
+     then raise exception 'The Grand Final Reset is still possible'; end if;
+    if exists(
+      select 1 from public.awc_2026_reset_refunds() expected_refund
+      full join jsonb_to_recordset(item->'refunds') as r(username text,amount numeric) using(username)
+      where expected_refund.amount is distinct from r.amount
+    ) then raise exception 'Reset refunds changed; refresh the preview'; end if;
+   elsif exists(select 1 from public.prediction_fills where market_id=item->>'id') then
+    raise exception 'Traded market requires fair-price settlement';
+   end if;
    perform public.cancel_prediction_market_orders(item->>'id');
    for payment in select * from jsonb_to_recordset(item->'refunds') as r(username text,amount numeric) loop
     if payment.amount<0 then raise exception 'Invalid refund'; end if;
@@ -184,7 +213,11 @@ begin
     (t.reason='prediction_market_payout' and t.metadata->>'marketId'=m.id)
     or (t.reason='prediction_order_refund' and t.source_key='prediction-market-refund:'||m.id||':'||participant.username)
    );
-   message:=upper(left(item->>'message',1))||substr(item->>'message',2)||case when payout>0
+   message:=case
+    when m.group_id like 'ban-%' and m.outcome in ('yes','no') then
+     m.display_name||case when m.outcome='no' then ' was not banned.' else ' was banned.' end
+    else upper(left(item->>'message',1))||substr(item->>'message',2)
+   end||case when payout>0
     then ' +'||case when round(payout,2)=trunc(round(payout,2)) then to_char(round(payout,2),'FM999,999,999,990')
      else to_char(round(payout,2),'FM999,999,999,990.00') end||' coins' else ' No payout' end;
    key:='prediction-market-payout:tournament:'||m.id||':'||participant.username;

@@ -126,7 +126,7 @@ export const useBettingWorkspace = () => {
     user?.username,
     view,
   );
-  const predictionMarketOnlyCategory = marketCategory === "Ban";
+  const predictionMarketOnlyCategory = groupId.startsWith("ban-");
   const activePredictionDisplayMode: PredictionDisplayMode = predictionMarketOnlyCategory
     ? "market"
     : predictionDisplayMode;

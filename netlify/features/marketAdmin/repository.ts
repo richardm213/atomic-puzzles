@@ -22,6 +22,12 @@ export class MarketAdminRepository {
     }, 1000);
   }
 
+  async grandFinalResetRefunds(): Promise<{ username: string; amount: number }[]> {
+    const { data, error } = await this.client.rpc("awc_2026_reset_refunds");
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
   async receipt(operationKey: string) {
     const { data, error } = await this.client
       .from("market_admin_resolution_receipts")
