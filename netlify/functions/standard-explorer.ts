@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 
 import { type Client, createClient } from "@libsql/client/web";
 import { Chess } from "chessops/chess";
@@ -14,10 +15,17 @@ type StandardShard = { end: number; url: string; authToken: string };
 const generalClients = new Map<string, Client>();
 let playerClient: Client | undefined;
 
+const readShards = (): StandardShard[] | undefined => {
+  const value = process.env.TURSO_STANDARD_FILTERED_SHARDS;
+  if (!value) return undefined;
+  const json = value.startsWith("[") ? value : gunzipSync(Buffer.from(value, "base64")).toString();
+  return JSON.parse(json) as StandardShard[];
+};
+const shards = readShards();
+
 const generalDatabase = (key: Buffer) => {
-  const shards = process.env.TURSO_STANDARD_FILTERED_SHARDS;
   const config = shards
-    ? (JSON.parse(shards) as StandardShard[]).find(({ end }) => key[0]! >> 2 < end)
+    ? shards.find(({ end }) => key[0]! >> 2 < end)
     : {
         url: process.env.TURSO_STANDARD_FILTERED_DATABASE_URL,
         authToken: process.env.TURSO_STANDARD_FILTERED_AUTH_TOKEN,

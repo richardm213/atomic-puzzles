@@ -191,7 +191,7 @@ const StandardBoardPage = ({ practice = false }: { practice?: boolean }) => {
   const requestExplorer = useCallback(
     (signal: AbortSignal) => {
       if (database === "Masters") return fetchMastersExplorer(rootFen, moveText, signal);
-      if (startingPlyFromFen(rootFen) + currentPly >= 36) return null;
+      if (startingPlyFromFen(rootFen) + currentPly >= 48) return null;
       const fen = currentFen.split(" ").slice(0, 4).join(" ");
       const params = new URLSearchParams({ fen });
       if (speed !== "all") params.set("speed", speed);
