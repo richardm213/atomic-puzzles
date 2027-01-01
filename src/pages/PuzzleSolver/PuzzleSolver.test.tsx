@@ -490,7 +490,7 @@ describe("PuzzleSolverPage solution options", () => {
       expect(mocks.fetchPuzzleProgressRowsForUsername).not.toHaveBeenCalled();
       expect(mocks.recordPuzzleProgress).not.toHaveBeenCalled();
       expect(
-        window.localStorage.getItem("atomic-puzzles.puzzle-attempt-started-at.v1:1369"),
+        window.localStorage.getItem("atomic-puzzles.puzzle-timer.v2:solver:1369"),
       ).toBeNull();
     },
   );
@@ -2264,19 +2264,36 @@ See ${studyUrl}.`;
     }
   });
 
-  it("keeps the original puzzle start time after the solver remounts", async () => {
+  it("resumes only time spent on the puzzle after the solver remounts", async () => {
     mocks.attemptedPuzzleIds = new Set();
     let now = 1_000_000;
     const dateNow = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const performanceNow = vi.spyOn(window.performance, "now").mockImplementation(() => now);
 
     const firstRender = render(<PuzzleSolverPage />);
     await screen.findByTestId("mock-board");
+    now += 65_000;
     firstRender.unmount();
 
-    now += 65_000;
+    now += 30 * 60 * 1000;
     render(<PuzzleSolverPage />);
 
     expect(await screen.findByLabelText("Elapsed time 1:05")).toBeInTheDocument();
+    now += 2_000;
+    act(() =>
+      mocks.chessboardProps.at(-1)?.onAttemptResolved?.({
+        puzzleId: 1369,
+        puzzleCorrect: false,
+        incorrectMove: "12... Kd7",
+        correctMove: null,
+      }),
+    );
+    await waitFor(() =>
+      expect(mocks.recordPuzzleProgress).toHaveBeenCalledWith(
+        expect.objectContaining({ attemptDurationMs: 67_000 }),
+      ),
+    );
+    performanceNow.mockRestore();
     dateNow.mockRestore();
   });
 
@@ -2284,15 +2301,18 @@ See ${studyUrl}.`;
     mocks.attemptedPuzzleIds = new Set();
     let now = 1_000_000;
     const dateNow = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const performanceNow = vi.spyOn(window.performance, "now").mockImplementation(() => now);
 
     const firstRender = render(<PuzzleSolverPage />);
     await screen.findByTestId("mock-board");
+    now += 12_000;
     firstRender.unmount();
 
     now += 30 * 60 * 1000 + 1;
     render(<PuzzleSolverPage />);
 
     expect(await screen.findByLabelText("Elapsed time 0:00")).toBeInTheDocument();
+    performanceNow.mockRestore();
     dateNow.mockRestore();
   });
 
@@ -2320,12 +2340,19 @@ See ${studyUrl}.`;
     now = 1000;
     resolve(false);
     await waitFor(() => expect(mocks.recordPuzzleProgress).toHaveBeenCalledTimes(1));
-    now = 5000;
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    now += 360_000;
+    act(() => {
+      window.dispatchEvent(new Event("pageshow"));
+    });
+    now += 4000;
     act(() => ticks.forEach((tick) => tick()));
     expect(screen.getByLabelText("Elapsed time 0:05")).toBeInTheDocument();
     resolve(false);
     await waitFor(() => expect(mocks.recordPuzzleProgress).toHaveBeenCalledTimes(2));
-    now = 9000;
+    now += 4000;
     resolve(true);
     await waitFor(() => expect(mocks.recordPuzzleProgress).toHaveBeenCalledTimes(3));
     expect(mocks.recordPuzzleProgress.mock.calls.map(([input]) => input.attemptDurationMs)).toEqual(

@@ -1,43 +1,9 @@
 import type { Puzzle } from "../../lib/puzzles/puzzleLibrary";
 import { type ChessboardState, initialBoardView } from "../../types/chessboard";
-import { getBrowserStorageItem, setBrowserStorageItem } from "../../utils/browserStorage";
 import { parsePuzzleId } from "./usePuzzleCatalog";
-
-const PUZZLE_ATTEMPT_STORAGE_DURATION_MS = 30 * 60 * 1_000;
-const PUZZLE_ATTEMPT_STARTED_AT_STORAGE_PREFIX = "atomic-puzzles.puzzle-attempt-started-at.v1";
 
 export const toPuzzleKey = (puzzleId: unknown): string =>
   puzzleId === undefined || puzzleId === null ? "" : String(puzzleId).trim();
-
-export const getPuzzleAttemptStartedAt = (puzzleId: string): number => {
-  const storageKey = `${PUZZLE_ATTEMPT_STARTED_AT_STORAGE_PREFIX}:${puzzleId}`;
-  const now = Date.now();
-  const storedStartedAt = Number.parseInt(getBrowserStorageItem("local", storageKey) ?? "", 10);
-  const storedAttemptAge = now - storedStartedAt;
-
-  if (
-    Number.isFinite(storedStartedAt) &&
-    storedAttemptAge >= 0 &&
-    storedAttemptAge <= PUZZLE_ATTEMPT_STORAGE_DURATION_MS
-  ) {
-    return storedStartedAt;
-  }
-
-  setBrowserStorageItem("local", storageKey, String(now));
-  return now;
-};
-
-// An existing attempt keeps its wall-clock start across visits, but not replay time.
-export const excludePuzzleIntroTime = (puzzleId: string, durationMs: number): void => {
-  if (!puzzleId || durationMs <= 0) return;
-  const storageKey = `${PUZZLE_ATTEMPT_STARTED_AT_STORAGE_PREFIX}:${puzzleId}`;
-  const startedAt = Number.parseInt(getBrowserStorageItem("local", storageKey) ?? "", 10);
-  const now = Date.now();
-  const ageBeforeIntro = now - durationMs - startedAt;
-  if (ageBeforeIntro >= 0 && ageBeforeIntro <= PUZZLE_ATTEMPT_STORAGE_DURATION_MS) {
-    setBrowserStorageItem("local", storageKey, String(startedAt + durationMs));
-  }
-};
 
 export const addValueToSet = (currentSet: Set<string>, value: string): Set<string> => {
   if (!value) return currentSet;

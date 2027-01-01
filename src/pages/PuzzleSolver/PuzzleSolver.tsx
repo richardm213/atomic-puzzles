@@ -138,8 +138,6 @@ import {
   addValueToSet,
   createInitialBoardSnapshot,
   createInitialBoardState,
-  excludePuzzleIntroTime,
-  getPuzzleAttemptStartedAt,
   puzzleIndexFromParam,
   removeValueFromSet,
   toPuzzleKey,
@@ -148,6 +146,7 @@ import { previewPuzzleRatingChanges, testPuzzleCoinDelta } from "./puzzleTestFee
 import { usePuzzleCatalog } from "./usePuzzleCatalog";
 import { SERVER_CUSTOM_SET_ID_PATTERN, usePuzzleProgress } from "./usePuzzleProgress";
 import { PUZZLE_PREFETCH_COUNT, usePuzzleSelection } from "./usePuzzleSelection";
+import { usePuzzleTimer } from "./usePuzzleTimer";
 
 const ATTEMPTED_PUZZLE_BADGE_LABEL = "You've already attempted this puzzle before";
 const SOLVED_BEFORE_BADGE_LABEL = "You've solved this puzzle before";
@@ -156,7 +155,6 @@ const PUZZLE_GRADING_EXPLANATION =
 const OPA_STYLE_BADGE_LABEL =
   "Only the best moves are accepted. Weaker alternatives are rejected even if they also lead to mate.";
 const OTHER_PUZZLE_ATTEMPTS_LIMIT = 30;
-const MAX_PUZZLE_ATTEMPT_DURATION_MS = 60 * 60 * 1000;
 const PUZZLE_EXPLANATION_LEGACY_AUTHOR = "admin";
 const PUZZLE_EXPLANATION_LEGACY_EDITOR = "seaside_tiramisu";
 
@@ -353,13 +351,8 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   const [visitedPuzzleIds, setVisitedPuzzleIds] = useState<Set<string>>(() => new Set());
   const isMountedRef = useRef(true);
   const activePuzzleKeyRef = useRef("");
-  const elapsedTimeMsRef = useRef(0);
-  const elapsedTimerStartedAtRef = useRef<number | null>(null);
-  const elapsedTimerExpiredRef = useRef(false);
   const testMissesRef = useRef(0);
   const [finishedIntroKey, setFinishedIntroKey] = useState("");
-  const [elapsedTimeMs, setElapsedTimeMs] = useState(0);
-  const [elapsedTimerRunning, setElapsedTimerRunning] = useState(false);
   const [customSetRefreshState, setCustomSetRefreshState] = useState<
     | { status: "idle" }
     | { status: "loading" }
@@ -820,11 +813,10 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
   );
   const introPending = autoplayIntro && finishedIntroKey !== activePuzzleKey;
   const handleIntroEnd = useCallback(
-    (durationMs: number, completed: boolean) => {
-      if (!testMode && !hasSolvedPuzzle) excludePuzzleIntroTime(activePuzzleKey, durationMs);
+    (_durationMs: number, completed: boolean) => {
       if (completed) setFinishedIntroKey(activePuzzleKey);
     },
-    [activePuzzleKey, hasSolvedPuzzle, testMode],
+    [activePuzzleKey],
   );
   const shouldShowPuzzleTimer =
     showPuzzleTimer && !isStudyIntro && attemptedPuzzleIdsReady && !hasSolvedPuzzle;
@@ -844,6 +836,23 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     hasSolvedPuzzle,
   );
   const isAnalysisMode = sessionAccess.analysis;
+  const { elapsedTimeMs, running: elapsedTimerRunning, readElapsedTimeMs, recordDuration } =
+    usePuzzleTimer(
+      `${normalizedUsername}:${activePuzzleKey}`,
+      Boolean(
+        activePuzzleKey &&
+        fen &&
+        attemptedPuzzleIdsReady &&
+        gradingReady &&
+        !hasSolvedPuzzle &&
+        !recentSolve &&
+        !resumeAnalysis &&
+        !introPending &&
+        !dailyLimitBlocksActivePuzzle &&
+        !isStudyIntro,
+      ),
+      !testMode,
+    );
   const showGradingEligibility =
     !isAnalysisMode &&
     !isOpeningIntro &&
@@ -1038,23 +1047,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       )
         return;
 
-      const elapsedAtAttempt = Math.max(
-        0,
-        elapsedTimerStartedAtRef.current === null
-          ? elapsedTimeMsRef.current
-          : window.performance.now() - elapsedTimerStartedAtRef.current,
-      );
-      const attemptDurationMs =
-        elapsedTimerExpiredRef.current || elapsedAtAttempt >= MAX_PUZZLE_ATTEMPT_DURATION_MS
-          ? null
-          : Math.round(elapsedAtAttempt);
-      elapsedTimeMsRef.current = Math.min(elapsedAtAttempt, MAX_PUZZLE_ATTEMPT_DURATION_MS);
-      elapsedTimerExpiredRef.current = attemptDurationMs === null;
-      if (puzzleCorrect || attemptDurationMs === null) {
-        elapsedTimerStartedAtRef.current = null;
-        setElapsedTimerRunning(false);
-      }
-      setElapsedTimeMs(elapsedTimeMsRef.current);
+      const attemptDurationMs = recordDuration(puzzleCorrect);
       dispatchPuzzleSession({
         type: "attempt-resolved",
         correct: puzzleCorrect,
@@ -1094,6 +1087,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       activePuzzleRating,
       enqueuePuzzleProgressWrite,
       openPuzzleAnalysis,
+      recordDuration,
       testMode,
       uiVisit,
       userPuzzleRatingQuery.data,
@@ -1152,68 +1146,6 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     }
     setSolutionNavigation({ type: "restoreAnalysis", snapshot: puzzleAnalysisReturn.snapshot });
   }, [puzzleAnalysisReturn, puzzleVisitKey, resumeAnalysis, uiVisitKey]);
-
-  useLayoutEffect(() => {
-    const shouldStartTimer = Boolean(
-      activePuzzleKey &&
-      fen &&
-      attemptedPuzzleIdsReady &&
-      gradingReady &&
-      !hasSolvedPuzzle &&
-      !recentSolve &&
-      !resumeAnalysis &&
-      !introPending,
-    );
-    const elapsedBeforePageLoad =
-      shouldStartTimer && !testMode
-        ? Math.max(0, Date.now() - getPuzzleAttemptStartedAt(activePuzzleKey))
-        : 0;
-    const initialElapsedTime = Math.min(elapsedBeforePageLoad, MAX_PUZZLE_ATTEMPT_DURATION_MS);
-    const timerExpired = elapsedBeforePageLoad >= MAX_PUZZLE_ATTEMPT_DURATION_MS;
-
-    elapsedTimeMsRef.current = initialElapsedTime;
-    elapsedTimerExpiredRef.current = timerExpired;
-    elapsedTimerStartedAtRef.current =
-      shouldStartTimer && !timerExpired ? window.performance.now() - initialElapsedTime : null;
-    setElapsedTimeMs(initialElapsedTime);
-    setElapsedTimerRunning(shouldStartTimer && !timerExpired);
-  }, [
-    activePuzzleKey,
-    attemptedPuzzleIdsReady,
-    gradingReady,
-    fen,
-    hasSolvedPuzzle,
-    introPending,
-    puzzleVisitKey,
-    recentSolve,
-    resumeAnalysis,
-    testMode,
-  ]);
-
-  useEffect(() => {
-    if (!elapsedTimerRunning || elapsedTimerStartedAtRef.current === null) return undefined;
-    const remainingTime = Math.max(
-      0,
-      MAX_PUZZLE_ATTEMPT_DURATION_MS -
-        (window.performance.now() - elapsedTimerStartedAtRef.current),
-    );
-    const timeout = window.setTimeout(() => {
-      elapsedTimeMsRef.current = MAX_PUZZLE_ATTEMPT_DURATION_MS;
-      elapsedTimerExpiredRef.current = true;
-      elapsedTimerStartedAtRef.current = null;
-      setElapsedTimeMs(MAX_PUZZLE_ATTEMPT_DURATION_MS);
-      setElapsedTimerRunning(false);
-    }, remainingTime);
-
-    return () => window.clearTimeout(timeout);
-  }, [elapsedTimerRunning]);
-
-  const readElapsedTimeMs = useCallback((): number => {
-    if (elapsedTimerStartedAtRef.current === null) return elapsedTimeMsRef.current;
-    const elapsed = window.performance.now() - elapsedTimerStartedAtRef.current;
-    elapsedTimeMsRef.current = Math.min(elapsed, MAX_PUZZLE_ATTEMPT_DURATION_MS);
-    return elapsedTimeMsRef.current;
-  }, []);
 
   useEffect(() => {
     if (!mobileFeedback) return undefined;
@@ -1323,14 +1255,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     }
     setResignArmed(false);
 
-    const elapsedAtGiveUp =
-      elapsedTimerStartedAtRef.current === null
-        ? elapsedTimeMsRef.current
-        : Math.max(0, window.performance.now() - elapsedTimerStartedAtRef.current);
-    elapsedTimeMsRef.current = Math.min(elapsedAtGiveUp, MAX_PUZZLE_ATTEMPT_DURATION_MS);
-    elapsedTimerStartedAtRef.current = null;
-    setElapsedTimeMs(elapsedTimeMsRef.current);
-    setElapsedTimerRunning(false);
+    const attemptDurationMs = recordDuration(true);
     const reveal = () => {
       if (activeUiVisitRef.current !== uiVisit) return;
       dispatchPuzzleSession({ type: "reveal-solution" });
@@ -1342,7 +1267,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
     enqueuePuzzleProgressWrite({
       puzzleId: activePuzzleKey,
       puzzleCorrect: false,
-      attemptDurationMs: elapsedTimerExpiredRef.current ? null : Math.round(elapsedAtGiveUp),
+      attemptDurationMs,
       incorrectMove: null,
       correctMove: null,
       ...(boardState.attemptPgn ? { attemptPgn: boardState.attemptPgn } : {}),
