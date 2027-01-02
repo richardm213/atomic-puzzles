@@ -23,7 +23,7 @@ const solvingRewards = [
   ["V2", 2, -3],
   ["V3", 3, -1.5],
   ["V4", 5, -0.5],
-  ["V5", 10, 0],
+  ["V5–V6", 10, 0],
 ] as const;
 
 const attemptExamples: {

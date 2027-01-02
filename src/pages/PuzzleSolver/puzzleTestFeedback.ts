@@ -1,7 +1,7 @@
 import type { PuzzleLevel } from "../../../shared/domain/puzzles/puzzleRating";
 
-const rewardByLevel = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 10 };
-const penaltyByLevel = { 1: 5, 2: 3, 3: 1.5, 4: 0.5, 5: 0 };
+const rewardByLevel = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 10, 6: 10 };
+const penaltyByLevel = { 1: 5, 2: 3, 3: 1.5, 4: 0.5, 5: 0, 6: 0 };
 const microcoins = 1_000_000;
 
 // Preview a fresh graded run using the stakes in supabase/puzzle_grading_runs.sql.

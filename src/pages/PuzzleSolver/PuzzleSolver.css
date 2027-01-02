@@ -528,6 +528,15 @@ body:has(.puzzlePage) {
   --puzzle-level-color: var(--color-puzzle-v5);
 }
 
+.puzzleRatingBadge[data-level="6"] {
+  --puzzle-level-color: var(--color-puzzle-v6);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--puzzle-level-color) 18%, var(--color-panel-strong)),
+    color-mix(in srgb, var(--puzzle-level-color) 6%, var(--color-panel-strong))
+  );
+}
+
 .puzzleRatingBadge strong {
   color: inherit;
   font-size: 13px;

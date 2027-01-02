@@ -1867,7 +1867,7 @@ const PuzzleSolver = ({ testMode }: { testMode: boolean }) => {
       </>
     );
 
-    return canManagePuzzleRating ? (
+    return canManagePuzzleRating && activePuzzleRating.level !== 6 ? (
       <button
         type="button"
         className={`puzzleRatingBadge editable ${changeDirection} ${mobile ? "mobile" : ""}`.trim()}

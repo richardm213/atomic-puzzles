@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { puzzleRatingFromRow } from "./puzzleRating";
 
 describe("puzzleRatingFromRow", () => {
+  it("displays an automatically calculated V6 without falling back to V3", () => {
+    expect(
+      puzzleRatingFromRow({
+        rating_state: { rating: 2765, computed_level: 6, human_level: null, attempts: 14 },
+      }),
+    ).toMatchObject({ level: 6, rating: 2765, source: "ai" });
+  });
+
   it("keeps a human V label while showing the attempt-adjusted rating", () => {
     expect(
       puzzleRatingFromRow({

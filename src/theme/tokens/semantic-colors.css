@@ -64,6 +64,9 @@
   --color-puzzle-v5: oklch(
     var(--puzzle-level-lightness) var(--puzzle-level-chroma) var(--puzzle-level-hue-5)
   );
+  --color-puzzle-v6: oklch(
+    var(--puzzle-level-lightness) var(--puzzle-level-chroma) var(--puzzle-level-hue-6)
+  );
 
   /* A consistent grading palette, with a brighter green for clean repeat solves. */
   --color-grading-green: #8dceaa;

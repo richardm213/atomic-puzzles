@@ -20,6 +20,7 @@
   --puzzle-level-hue-3: 85;
   --puzzle-level-hue-4: 25;
   --puzzle-level-hue-5: 310;
+  --puzzle-level-hue-6: 125;
   --opa-badge-hue: 252;
 
   --market-side-a-hue: 225;
@@ -164,6 +165,7 @@
   --puzzle-level-hue-3: 210;
   --puzzle-level-hue-4: 27;
   --puzzle-level-hue-5: 290;
+  --puzzle-level-hue-6: 145;
 
   --opening-chroma: 0.16;
   --opening-fill-strength: 11%;
@@ -191,6 +193,7 @@
   --puzzle-level-hue-3: 90;
   --puzzle-level-hue-4: 355;
   --puzzle-level-hue-5: 305;
+  --puzzle-level-hue-6: 205;
 
   --opening-hue-1: 161;
   --opening-hue-2: 219;
@@ -211,6 +214,7 @@
   --puzzle-level-hue-3: 55;
   --puzzle-level-hue-4: 335;
   --puzzle-level-hue-5: 125;
+  --puzzle-level-hue-6: 220;
 
   --opening-hue-1: 309;
   --opening-hue-2: 287;
@@ -466,6 +470,7 @@
 
 /* Inception pairs steel-blue architecture with a pale blue horizon. */
 :root[data-theme="dark"][data-palette="inception"] {
+  --puzzle-level-hue-6: 345;
   --color-puzzle-feedback-correct: #34b98b;
   --color-puzzle-feedback-incorrect: #f05a54;
   --color-puzzle-feedback-retry: #d89d3c;
@@ -1015,6 +1020,7 @@
   --puzzle-level-hue-3: 85;
   --puzzle-level-hue-4: 25;
   --puzzle-level-hue-5: 305;
+  --puzzle-level-hue-6: 157;
 
   --market-side-a-hue: 250;
   --market-side-b-hue: 70;
